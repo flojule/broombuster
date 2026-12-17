@@ -66,10 +66,11 @@ function applySheet(animate = true) {
 }
 
 // The map's padding for the sheet, so the target is the middle of the map left free.
+const SIGNS_ROOM = 96;  // px kept clear above the sheet for the street card (phone)
 function mapPadding() {
   const desk = isDesktop(), h = !desk && detentHeights();
   return { top: 0, right: 0, left: desk ? sheet.offsetLeft + sheet.offsetWidth : 0,
-           bottom: desk ? 0 : Math.min(h[_shown()], h.medium) + sheetGap(!desk && _shown() === 'hidden') };
+           bottom: desk ? 0 : Math.min(h[_shown()], h.medium) + sheetGap(_shown() === 'hidden') + SIGNS_ROOM };
 }
 function applyMapInsets(animate = true) {
   const pad = mapPadding();
@@ -99,6 +100,7 @@ function _readGeo() {
 }
 // --sheet-h places the banner and toasts over the sheet at rest; they ride on it while it moves.
 const toastsEl = document.getElementById('toast-container');
+const mapBox = document.getElementById('map-container');  // --lift: the banner, card and Save car ride on the sheet
 let _sheetH = 0;
 function _setSheetH(px) {
   _sheetH = px;
@@ -119,7 +121,7 @@ function _show(height, max, h) {
   _setMorph(m);
   const lift = _sheetH - (g.open + r + shown - sink);
   toastsEl.style.transform = `translateY(${lift}px)`;
-  placeBanner.style.setProperty('--lift', lift + 'px');
+  mapBox.style.setProperty('--lift', lift + 'px');
 }
 function _moveBegin(max) {
   _geo = _readGeo();
@@ -129,7 +131,7 @@ function _moveBegin(max) {
 function _moveEnd(height) {
   sheet.style.height = height + 'px';
   sheet.style.transform = sheet.style.clipPath = tabbar.style.transform = tabbar.style.clipPath = toastsEl.style.transform = '';
-  placeBanner.style.removeProperty('--lift');
+  mapBox.style.removeProperty('--lift');
   void sheet.offsetHeight;
   sheet.classList.remove('dragging');
 }

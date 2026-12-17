@@ -557,7 +557,7 @@ function applyUrgencyStates() {
 const _featVerdict = id => _verdicts.get(_featKey.get(id))?.u;
 
 // ── Curb schedules ("Tu Th 6-8AM") beside each curb, zoomed in: a GeoJSON source ──
-const LABEL_ZOOM = 17.5;
+const LABEL_ZOOM = 17;
 const LABELS_SOURCE = 'zones-sched-src';
 const _noFeatures = { type: 'FeatureCollection', features: [] };
 let _labelsKey = '';  // view, minute and state pass the labels are for

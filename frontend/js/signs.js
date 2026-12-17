@@ -286,7 +286,7 @@ function whenOf(entries, now, skip) {
   return { u, text: d?.at ? `Tonight ${d.at === 'midnight' ? '12AM' : d.at}` : 'Tonight' };
 }
 
-// The card keeps its first rows when it would reach the target; --signs-h places the chip under it.
+// The card keeps its first rows when it would reach the target; --signs-h places Save car and toasts above it.
 let _fitRaf = 0;
 function fitSigns() {
   if (!_fitRaf) _fitRaf = requestAnimationFrame(() => { _fitRaf = 0; _fitSigns(); });
@@ -296,8 +296,8 @@ function _fitSigns() {
   const box = signsEl.hidden ? null : signsEl.getBoundingClientRect();
   if (box && !isDesktop()) {
     const area = document.getElementById('map-container').getBoundingClientRect();
-    const targetTop = area.top + (area.height - mapPadding().bottom) / 2 - 14;
-    if (box.bottom > targetTop) signsEl.classList.add('compact');
+    const targetBottom = area.top + (area.height - mapPadding().bottom) / 2 + 14;
+    if (box.top < targetBottom) signsEl.classList.add('compact');
   }
   const h = signsEl.hidden ? 0 : signsEl.offsetHeight + 6;
   document.documentElement.style.setProperty('--signs-h', h + 'px');

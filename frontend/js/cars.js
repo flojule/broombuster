@@ -158,6 +158,7 @@ addMenu.addEventListener('click', e => {
   closeMenu();
   startPlacing(null, b.dataset.add);
 });
+document.getElementById('fab-car').addEventListener('click', () => startPlacing(null, 'car'));
 
 // ── "...": the open item's settings, rebuilt each time it opens ───────────────
 const itemMenu = document.getElementById('item-menu');

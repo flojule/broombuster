@@ -127,7 +127,7 @@ function _dayIdx(range, p) {
   return BroomUrgency.diffDays(range.start, p);
 }
 
-// The selected day's details: its cars, homes and holidays; nothing saved: Add car.
+// The selected day's details: its cars, homes and holidays.
 function _detailHTML(layers, sel) {
   const row = (mark, label, right, muted = false) =>
     `<div class="cal-row">${mark}<span class="cal-rl">${label}</span><span class="cal-rr${muted ? ' muted' : ''}">${right}</span></div>`;
@@ -138,11 +138,8 @@ function _detailHTML(layers, sel) {
     ...[[layers.hol, 'No sweeping', '<s class="cal-key cal-key-hol" aria-hidden="true">1</s>'], [layers.savedHolDay, 'No daytime sweeping', '']]
       .filter(([m]) => m.has(sel)).map(([m, what, mark]) => row(mark, what, esc(m.get(sel)), true)),
   ];
-  const empty = lines.length ? ''
-    : cars.length || homes.length ? ''
-    : `<div class="cal-empty"><button class="btn btn-sm btn-tinted" data-add="car">${icon('car')} Add car</button></div>`;
   return `<span class="sr-only">${esc(_dayLabel(_keyDay(sel)))}</span>`
-       + (rows.length ? `<div class="cal-rows">${rows.join('')}</div>` : '') + empty;
+       + (rows.length ? `<div class="cal-rows">${rows.join('')}</div>` : '');
 }
 
 // Week rows [w0, w1) as day buttons; `sel`: the selected day key.
@@ -383,7 +380,6 @@ tabCal.addEventListener('click', e => {
   const nav = e.target.closest('[data-cal-nav]');
   if (nav) { calStep(Number(nav.dataset.calNav)); return; }
   if (e.target.closest('[data-cal-today]')) { calToday(); return; }
-  if (e.target.closest('[data-add]')) { startPlacing(null, 'car'); return; }
   const day = e.target.closest('[data-cal-day]');
   if (!day) return;
   const k = Number(day.dataset.calDay);

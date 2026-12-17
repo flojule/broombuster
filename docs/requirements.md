@@ -128,7 +128,7 @@ profile (150 ms round trip, 1.6 Mbit/s, 4x CPU slowdown). Not yet measured.
 |---|---|---|
 | L1 | Web app (PWA, Progressive Web App), not native. | One codebase, no app store (S2, S3). |
 | L2 | A fixed target at the map center picks the street. | One-handed, no precise tap (F2). |
-| L3 | Bottom sheet with tabs: Calendar, Saved, Settings. | Map stays visible (U8). |
+| L3 | Phone: bottom sheet with tabs (Calendar, Saved, Settings); street card and Save car above it; map controls top right. Desktop: left panel. | Every action within thumb reach (S1); map stays visible (U8). |
 | L4 | Legend lives in the Layers menu. | U3. |
 | L5 | Sign-in by passkey only. | O1. |
 | L6 | Calendar subscription by ICS (iCalendar) feed. | Works with every calendar app (F13). |
