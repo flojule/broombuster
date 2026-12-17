@@ -242,30 +242,40 @@ COUNTY_CENTERLINES = {
 
 
 def centerlines(path, county: str) -> geopandas.GeoDataFrame:
-    """A county centerline GeoJSON as STREET_NAME, STREET_KEY, L_F_ADD .. R_T_ADD, geometry
-    (EPSG:4326); lines without a name are dropped."""
+    """A county centerline file as standard_lines plus STREET_KEY; lines without a name are
+    dropped."""
     spec = COUNTY_CENTERLINES[county]
-    raw = geopandas.read_file(path, where=spec.get("read_where")).to_crs("EPSG:4326")
-    name = raw[spec["name"]] if isinstance(spec["name"], str) else _join(raw, spec["name"])
-    out = geopandas.GeoDataFrame(
-        {"STREET_NAME": name.fillna("").astype(str).str.split().str.join(" ").str.upper()},
-        geometry=raw.geometry,
-        crs="EPSG:4326",
-    )
-    for col, src in zip(("L_F_ADD", "L_T_ADD", "R_F_ADD", "R_T_ADD"), spec["ranges"], strict=True):
-        n = pd.to_numeric(raw[src], errors="coerce")
-        out[col] = n.where(n > 0)
+    raw = geopandas.read_file(path, where=spec.get("read_where"))
+    out = standard_lines(raw, raw[spec["name"]], spec["ranges"])
     out["STREET_KEY"] = out["STREET_NAME"].map(normalize.street_name)
     return out[(out["STREET_NAME"] != "") & out.geometry.notna()].reset_index(drop=True)
 
 
-def _join(raw, cols) -> pd.Series:
-    """Name parts (prefix, name, type, suffix) joined with single spaces."""
-    parts = [raw[c].fillna("").astype(str).str.strip() for c in cols]
-    joined = parts[0]
-    for p in parts[1:]:
-        joined = joined + " " + p
-    return joined.str.split().str.join(" ")
+ADDR_COLS = ("L_F_ADD", "L_T_ADD", "R_F_ADD", "R_T_ADD")
+
+
+def standard_lines(raw: geopandas.GeoDataFrame, name: pd.Series, ranges=()):
+    """raw's geometry (EPSG:4326) with STREET_NAME (name upper-cased, single-spaced) and,
+    from the 4 `ranges` columns, L_F_ADD .. R_T_ADD (positive numbers, else NaN)."""
+    out = geopandas.GeoDataFrame(
+        {"STREET_NAME": name.fillna("").astype(str).str.split().str.join(" ").str.upper()},
+        geometry=raw.geometry,
+        crs=raw.crs,
+    ).to_crs("EPSG:4326")
+    for col, src in zip(ADDR_COLS if ranges else (), ranges, strict=True):
+        n = pd.to_numeric(raw[src], errors="coerce")
+        out[col] = n.where(n > 0)
+    return out
+
+
+def set_sides(df, entries):
+    """Both sides' DAY / DESC / TIME columns from one (code, desc[, time]) entry per row, in
+    place; returns df."""
+    entries = [(*e, None)[:3] for e in entries]
+    for side in ("EVEN", "ODD"):
+        for i, col in enumerate(("DAY", "DESC", "TIME")):
+            df[f"{col}_{side}"] = [e[i] for e in entries]
+    return df
 
 
 def zones_to_blocks(
@@ -304,27 +314,18 @@ def routes_to_blocks(
 def both_sides(blocks: geopandas.GeoDataFrame, entries) -> geopandas.GeoDataFrame:
     """Standard-schema rows: each block with its (code, desc, time) entry on both sides;
     each side's range low to high (TIGER runs some high to low)."""
-    cols = ["STREET_NAME", "L_F_ADD", "L_T_ADD", "R_F_ADD", "R_T_ADD", "geometry"]
-    out, entries = blocks[cols].reset_index(drop=True), list(entries)
+    out = blocks[["STREET_NAME", *ADDR_COLS, "geometry"]].reset_index(drop=True)
     for f, t in (("L_F_ADD", "L_T_ADD"), ("R_F_ADD", "R_T_ADD")):
         lo, hi = out[[f, t]].min(axis=1, skipna=False), out[[f, t]].max(axis=1, skipna=False)
         out[f], out[t] = lo, hi
-    for side in ("EVEN", "ODD"):
-        for i, col in enumerate(("DAY", "DESC", "TIME")):
-            out[f"{col}_{side}"] = [e[i] for e in entries]
+    set_sides(out, entries)
     return out[out["DAY_EVEN"].notna()].reset_index(drop=True)
 
 
 def zone_blocks(lines: geopandas.GeoDataFrame, zones: geopandas.GeoDataFrame, entry, min_share=0.5):
     """Standard-schema rows: lines in a zone (zones_to_blocks) take entry(zone row) ->
     (code, desc, time) on both sides; zones whose entry has no code are left out."""
-    entries = [entry(r) for _, r in zones.iterrows()]
-    cols = {
-        f"{col}_{side}": [e[i] for e in entries]
-        for side in ("EVEN", "ODD")
-        for i, col in enumerate(("DAY", "DESC", "TIME"))
-    }
-    zones = zones[["geometry"]].assign(**cols)
+    zones = set_sides(zones[["geometry"]].copy(), [entry(r) for _, r in zones.iterrows()])
     out = zones_to_blocks(lines, zones[zones["DAY_EVEN"].notna()], min_share)
     return out.drop(columns="STREET_KEY").reset_index(drop=True)
 

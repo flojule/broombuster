@@ -3,10 +3,8 @@
 Build data/milpitas/StreetSweeping.geojson from the city's residential sweeping routes and the
 county's street centerlines (both fetched by scripts/rebuild_city_data.py milpitas).
 
-Usage (from repo root):  python scripts/build_milpitas_geojson.py
 Input:  data/milpitas/routes.geojson       route lines: ResSweepDay ("A- Monday 1st & 3rd Week")
         data/milpitas/centerlines.geojson  county centerlines in the city
-Output: data/milpitas/StreetSweeping.geojson
 
 Each county block along a route line takes its schedule on both sides. A boundary street
 ("B-Tuesday Left D-Tuesday Right") takes both routes' schedules on both sides. No hours
@@ -49,9 +47,7 @@ def build(routes, lines) -> geopandas.GeoDataFrame:
     rows = rows.explode("_words").dropna(subset=["_words"])
     along = citykit.lines_along(lines, rows[["_words", "STREETNAME", "geometry"]], "STREETNAME")
     along = along.drop_duplicates(subset=["_src", "_words"])
-    entries = [citykit.side_entry(w) for w in along["_words"]]
-    for side in ("EVEN", "ODD"):
-        along[[f"DAY_{side}", f"DESC_{side}", f"TIME_{side}"]] = entries
+    citykit.set_sides(along, [citykit.side_entry(w) for w in along["_words"]])
     along["STREET_NAME"] = along["STREET_NAME"].map(pdf_city.street_label)
     keep = ["STREET_NAME", "L_F_ADD", "L_T_ADD", "R_F_ADD", "R_T_ADD", "geometry"]
     keep += [f"{p}_{s}" for p in ("DAY", "DESC", "TIME") for s in ("EVEN", "ODD")]

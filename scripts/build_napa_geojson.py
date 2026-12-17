@@ -3,10 +3,8 @@
 Build data/napa/StreetSweeping.geojson from the city's sweeper routes and its swept
 street segments (both fetched by scripts/rebuild_city_data.py napa).
 
-Usage (from repo root):  python scripts/build_napa_geojson.py
 Input:  data/napa/zones.geojson        route areas: StandardRt (Feb-Sep), Leaf_Rte (Oct-Jan)
         data/napa/centerlines.geojson  segments the sweeping contract covers, address ranges
-Output: data/napa/StreetSweeping.geojson
 
 Routes are swept once a month Feb-Sep and twice a month Oct-Jan, so they get DATES codes;
 a sweep on a no-sweep holiday moves to the next weekday. Downtown route "MF" lists Mondays
@@ -50,11 +48,7 @@ def rows(lines, zones, years, off) -> geopandas.GeoDataFrame:
     entries = [by_route[r] for r in blocks["RouteName"]]
     out = blocks[["STREET_NAME", "L_F_ADD", "L_T_ADD", "R_F_ADD", "R_T_ADD", "geometry"]].copy()
     out["STREET_NAME"] = out["STREET_NAME"].map(pdf_city.street_label)
-    for side in ("EVEN", "ODD"):
-        out[f"DAY_{side}"] = [e[0] for e in entries]
-        out[f"DESC_{side}"] = [e[1] for e in entries]
-        out[f"TIME_{side}"] = None
-    return out
+    return citykit.set_sides(out, entries)
 
 
 def main():

@@ -3,10 +3,8 @@
 Build data/menlo_park/StreetSweeping.geojson from the city's sweeping districts and the
 county centerlines (both fetched by scripts/rebuild_city_data.py menlo_park).
 
-Usage (from repo root):  python scripts/build_menlo_park_geojson.py
 Input:  data/menlo_park/districts.geojson    district polygons: weekday, seasonal frequency
         data/menlo_park/centerlines.geojson  San Mateo County centerlines in Menlo Park
-Output: data/menlo_park/StreetSweeping.geojson
 
 The city posts no hours and asks residents to park off the street: swept, nobody ticketed
 (NT), with the weekday and the seasonal frequency in words. Both sides alike.

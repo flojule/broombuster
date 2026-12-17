@@ -4,9 +4,6 @@ Build data/corte_madera/StreetSweeping.geojson from Mill Valley Refuse Service's
 lists (scripts/mvrs.py), the Town's own public works schedule (DPW_PDF) and the county's road
 centerlines (fetched by scripts/rebuild_city_data.py corte_madera).
 
-Usage (from repo root):  python scripts/build_corte_madera_geojson.py
-Output: data/corte_madera/StreetSweeping.geojson
-
 "Street sweeping is conducted by Mill Valley Refuse Service (MVRS) and by our Department of
 Public Works (DPW). This means your street is swept twice a month."
 """

@@ -3,10 +3,8 @@
 Build data/emeryville/StreetSweeping.geojson from the city's sweeping route lines and the
 county's street centerlines (both fetched by scripts/rebuild_city_data.py emeryville).
 
-Usage (from repo root):  python scripts/build_emeryville_geojson.py
 Input:  data/emeryville/routes.geojson       route lines: DayOfMonth, DayOfWeek, TimeOfDay
         data/emeryville/centerlines.geojson  county blocks with address ranges
-Output: data/emeryville/StreetSweeping.geojson
 
 A route line drawn along a curb ("1st" or "2nd" Thursday) gives that side; one on the
 centerline gives the sides left without a curb line. "1st or 2nd" Thursday on the

@@ -214,7 +214,7 @@ def sweeps(
         if car.get("side") in ("even", "odd"):
             entries = {car["side"]: entries.get(car["side"], [])}
         name = car.get("name") or "Car"
-        days_ = schedule.iter_sweep_days(
+        days_ = schedule.sweep_days(
             entries, spot.city, today, today + datetime.timedelta(days=days)
         )
         for day, items in days_:

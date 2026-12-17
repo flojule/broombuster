@@ -3,9 +3,7 @@
 Build data/sonoma_county/StreetSweeping.geojson from Recology's 2026 sweeping layer for
 unincorporated Sonoma County (fetched by scripts/rebuild_city_data.py sonoma_county).
 
-Usage (from repo root):  python scripts/build_sonoma_county_geojson.py
 Input:  data/sonoma_county/schedule.geojson  street lines with Day_Week, Week
-Output: data/sonoma_county/StreetSweeping.geojson
 
 Week 1-4 is a slot of a 4-week rotation (Recology's 2026 calendar), not a week of the
 month, so those streets get DATES codes; "1234" streets are swept every week. The source
@@ -52,15 +50,7 @@ def entry(day: str, week: str, years) -> tuple[str, str]:
 def rows(src: geopandas.GeoDataFrame, years) -> geopandas.GeoDataFrame:
     """Standard-schema rows, one per swept line."""
     entries = [entry(d, w, years) for d, w in zip(src["Day_Week"], src["Week"], strict=True)]
-    out = geopandas.GeoDataFrame(
-        {"STREET_NAME": src["st_name"].fillna("").str.split().str.join(" ").str.upper()},
-        geometry=src.geometry,
-        crs="EPSG:4326",
-    )
-    for side in ("EVEN", "ODD"):
-        out[f"DAY_{side}"] = [e[0] for e in entries]
-        out[f"DESC_{side}"] = [e[1] for e in entries]
-        out[f"TIME_{side}"] = None
+    out = citykit.set_sides(citykit.standard_lines(src, src["st_name"]), entries)
     return out[out["STREET_NAME"] != ""].reset_index(drop=True)
 
 

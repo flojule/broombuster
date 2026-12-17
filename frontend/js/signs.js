@@ -1,18 +1,8 @@
-// ── Street card: what applies on the street at the target ─────────────────────
-// Top left: the street's name (after a broom when it has sweeping), then one row per side
-// and set of days (the side lying higher on screen first), in the words of the posted
-// sign (the calendar gives the dates), marked by one bar down each side's rows in its map
-// line color. Under a hairline, the rules from /api/rules (permit area, time limit,
-// meter, winter ban, closure), each marked by its glyph in sign colors (a
-// permit: its area's map color). Every row is at most two lines. The rules arrive once
-// the map stops (one request per spot); the turned-on map layers' areas at the target (a
-// permit area) show at once.
+// ── Street card: the street at the target, its sweeping per side, then its rules ──
 const signsEl = document.getElementById('signs');
 let _signsKey = '';
 
-// One side's tile entries as lines [{days, time}] (urgency.js formatScheduleSide: "Mon, Wed
-// · 8AM–10AM", "Tue 2nd & 4th", Chicago's next dates), split at the time; one line per
-// set of days, its times in order ("9–11AM, 12–2PM"). Shared with the car's page.
+// One side's entries as lines [{days, time}]: one per set of days, its times in order.
 function sourceLines(entries, now) {
   const byDays = new Map();  // days (+ '|' when untimed: kept apart) -> times
   for (const l of BroomUrgency.formatScheduleSide(entries, now)) {
@@ -26,14 +16,13 @@ function sourceLines(entries, now) {
   }));
 }
 
-// Direction [dx, dy] (y down) in which the street at the target is drawn, at its point
-// nearest the target: on screen, or by compass ([east, south]) when `geo`; null for a zone.
+// The drawing direction [dx, dy] of the street at the target: on screen, or [east, south] when `geo`.
 function _streetDirection(f, geo = false) {
   const n = nearestSegment(f, map.project(map.getCenter()));
   return n ? (geo ? n.geo : n.dir) : null;
 }
 
-// Compass side label ("North", "Southwest", ...) -> direction [east, south]; null if none.
+// A compass side name ("Southwest") -> [east, south]; null if none.
 function _compassVector(label) {
   const l = String(label).toLowerCase();
   const v = [(l.includes('east') ? 1 : 0) - (l.includes('west') ? 1 : 0),
@@ -47,15 +36,13 @@ function _turn([x, y], deg) {
   return [x * c - y * s, x * s + y * c];
 }
 
-// A compass direction [east, south] as a compass point ("North", "Southwest").
+// [east, south] -> "North", "Southwest", ...
 const _COMPASS = ['East', 'Southeast', 'South', 'Southwest', 'West', 'Northwest', 'North', 'Northeast'];
 function _compassName([dx, dy]) {
   return _COMPASS[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8];
 }
 
-// [even, odd] side names of the street at the target by compass: the data's ("North"),
-// else where each side lies (even/odd data), else "Even" / "Odd". Shared with the
-// calendar's day details.
+// [even, odd] side names: the data's, else by compass where each side lies, else Even / Odd.
 function sideNames(f) {
   const p = f.properties;
   if (p.side_even) return [p.side_even, p.side_odd || 'Odd'];
@@ -63,8 +50,7 @@ function sideNames(f) {
   return ev ? [_compassName(ev), _compassName([-ev[0], -ev[1]])] : ['Even', 'Odd'];
 }
 
-// Where the even side lies, on screen or by compass (`geo`), from the drawing direction and
-// which side the even addresses are on, else from the side's compass name; null if unknown.
+// Where the even side lies, on screen or by compass (`geo`); null if unknown.
 function _evenSideDirection(f, geo = false) {
   const p = f.properties;
   if ('even_left' in p) {
@@ -78,10 +64,7 @@ function _evenSideDirection(f, geo = false) {
   return v && !geo ? _turn(v, -map.getBearing()) : v;  // north turns with the map
 }
 
-// A row: a mark (`bar` for sweeping, else a rule's glyph) in its color, the side when the
-// sides differ, what applies, a muted detail and a "Today" / "Tomorrow" badge; `said`
-// for screen readers. A side's next rows (`cont`) run its bar on and hide its name
-// (`ghost`), keeping the text in line. `divider`: the hairline above the rules.
+// A card row: mark, side, text, detail, badge; `said` for screen readers; `cont` rows continue a side.
 function _rowHTML({ divider, cont, side, ghost, when, color, mark, text, detail = '', said }) {
   if (divider) return '<hr class="sc-rule">';
   return `<div class="sc-row${cont ? ' sc-cont' : ''}">${markHTML({ color, mark })}`
@@ -90,24 +73,20 @@ function _rowHTML({ divider, cont, side, ghost, when, color, mark, text, detail 
        + `<span class="sc-text" aria-hidden="true">${esc(text)}${detail ? ` <span class="sc-detail">${_keepTimes(esc(detail))}</span>` : ''}</span>`
        + `${when ? _whenBadge(when, true) : ''}</div>`;
 }
-// Escaped text with each time range ("8am–9pm", "7 - 9AM") kept on one line.
-const _TIME_RANGE = /\d{1,2}(?::\d\d)?\s*(?:[ap]\.?m\.?)?\s*[-–]\s*\d{1,2}(?::\d\d)?\s*[ap]\.?m\.?/gi;
-const _keepTimes = html => html.replace(_TIME_RANGE, t => `<span class="sc-time">${t}</span>`);
+// Escaped text with each time range kept on one line.
+const _keepTimes = html => html.replace(_RANGE, t => `<span class="sc-time">${t}</span>`);
 
-// A side's verdict: today, tomorrow, safe or none.
 function _sideUrgency({ entries }, now, skip) {
   return entries.length ? BroomUrgency.checkDaySweeping(entries, now, skip) : 'none';
 }
 
-// A side's sweeping rows (one per set of days, as the sign words it), each marked in the
-// side's map line color; when the sides differ, the first row names the side ("North")
-// and carries "Today" / "Tomorrow" when that side is swept then.
+// A side's sweeping rows in its line color; when the sides differ the first names the side and its badge.
 function _sweepRows(sec, now, skip) {
   const { lines, side, tag, entries } = sec, u = _sideUrgency(sec, now, skip), soon = isSoon(u);
   const color = `var(--line-${lines.length ? u : u === 'check' ? 'check' : 'none'})`;
   const first = { mark: 'bar', color, ...(tag ? { side: tag, when: soon && whenOf(entries, now, skip) } : {}) };
   const more = { mark: 'bar', color, cont: true, ...(tag ? { side: tag, ghost: true } : {}) };
-  if (!lines.length) {  // none, or none left: Chicago's season is over, or its dates ran out
+  if (!lines.length) {  // none, or none left
     const text = !entries.length ? 'No sweeping' : u === 'check' ? noDatesText(entries, now)
       : BroomUrgency.seasonOver(entries, now) ? 'Season over' : 'No sweeping';
     return [{ ...first, text, said: `${side}: ${text.toLowerCase()}` }];
@@ -118,23 +97,17 @@ function _sweepRows(sec, now, skip) {
   }));
 }
 
-// Beside the street's name: "Today" / "Tomorrow" when the street (both sides alike, or a
-// zone) is swept then. When the sides differ, each side's row carries its own.
+// The badge beside the street's name when its sides are alike.
 function _whenHTML(secs, now, skip) {
   if (secs.length !== 1) return '';
   return isSoon(_sideUrgency(secs[0], now, skip)) ? _whenBadge(whenOf(secs[0].entries, now, skip)) : '';
 }
-// The badge: {u, text} (whenOf).
-// `said`: the row's words already say it (screen readers skip the badge).
+// The badge {u, text}; `said`: the row already says it.
 function _whenBadge({ u, text }, said = false) {
   return `<b class="sc-when" style="background:var(--urg-${u}-bg)"${said ? ' aria-hidden="true"' : ''}>${esc(text)}</b>`;
 }
 
-// Nothing due: until when a street's sides (rows as /check gives them; [] for a side that
-// does not count) stay clear, from the next sweep within 60 days ("Clear until Thu 9AM";
-// a week or more away, with the date; a sweep at midnight is the night before's: "Clear
-// until Sun midnight"); "Season over" past a city's last date; null when none. {short, long}.
-// Shared with the car's page (js/cars.js clearUntilText).
+// {short, long} "Clear until Thu 9AM" from the next sweep within 60 days, "Season over", or null.
 function clearUntilWords(even, odd, now, skip, entries) {
   const todayK = BroomUrgency.dayKey(now);
   let day = BroomUrgency.sweepDays(even, odd, now, BroomUrgency.addDays(now, 60), skip)
@@ -145,18 +118,17 @@ function clearUntilWords(even, odd, now, skip, entries) {
   if (at === ' midnight') day = BroomUrgency.addDays(day, -1);
   const far = BroomUrgency.diffDays(now, day) >= 7;
   const wd = far ? BroomUrgency.dayLabel(day) : BroomUrgency.WEEKDAYS[BroomUrgency.weekday(day)];
-  const short = far ? BroomUrgency.dayLabel(day).replace(/^\S+ /, '') : wd;  // "Nov 22" a week or more away
+  const short = far ? monthDay(day) : wd;
   return { short: `Clear until ${short}`, long: `Clear until ${wd}${at}` };
 }
 
-// A mark: a bar (sweeping) in its color, or a rule's glyph (index.html i-<kind>).
+// A mark: a bar (sweeping) in its color, or a rule's glyph (i-<kind>).
 function markHTML({ color, mark }) {
   if (mark === 'bar') return `<i class="sc-mark sc-bar" style="background:${esc(color)}" aria-hidden="true"></i>`;
   return `<i class="sc-mark sc-glyph sc-${mark}" style="--k:${esc(color)}" aria-hidden="true">${icon(mark)}</i>`;
 }
 
-// The rules' glyph colors, as street signs: green allows, red forbids, blue for snow,
-// gray for meters (styles.css --rule-*, lighter in dark mode; the map layers match).
+// Rule glyph colors, as street signs (styles.css --rule-*).
 const _MARK = {
   permit: 'var(--rule-allow)',  // when the area has no color of its own
   limit:  'var(--rule-allow)',
@@ -165,7 +137,7 @@ const _MARK = {
   ban:    'var(--rule-ban)',
 };
 
-// /api/rules' rules as rows: the mark of their kind, and the rule in a few words (ruleText).
+// A rule as a row: the mark of its kind, the rule in a few words.
 function _ruleRow(r) {
   const { text, detail } = ruleText(r);
   const kind = r.theme === 'meters' ? 'meter' : r.theme === 'winter' ? 'winter' : r.theme === 'closures' ? 'ban'
@@ -174,11 +146,9 @@ function _ruleRow(r) {
   return { mark: kind, color: (kind === 'permit' || kind === 'ev' || kind === 'market') && r.color || _MARK[kind], text, detail, said: detail ? `${text}: ${detail}` : text };
 }
 
-// Rules at the target, by spot (~10 m): fetched once the map stops, zoomed in to street
-// level (one request per stop; the server makes no address lookups for these), kept
-// RULES_TTL_MS (closures come and go; core.js).
+// Rules at the target per ~10 m spot: fetched once the map stops, kept RULES_TTL_MS.
 const RULES_ZOOM = 14;
-const RULES_STREET_M = 25;  // the server's rules show within this distance of a street
+const RULES_STREET_M = 25;  // rules show within this distance of a street
 const _rulesCache = new Map();  // "lat,lon" -> [rules ([] while loading), fetched at]
 let _rulesTimer = 0;
 function _spotKey() {
@@ -192,7 +162,7 @@ function targetRules(live) {
   clearTimeout(_rulesTimer);
   if (live) return [];
   _rulesTimer = setTimeout(async () => {
-    _rulesCache.delete(key);  // re-inserted last: the oldest go first
+    _rulesCache.delete(key);  // re-inserted last (LRU)
     _rulesCache.set(key, [[], Date.now()]);
     if (_rulesCache.size > 200) _rulesCache.delete(_rulesCache.keys().next().value);
     const [lat, lon] = key.split(',');
@@ -208,9 +178,7 @@ function targetRules(live) {
   return hit ? hit[0] : [];
 }
 
-// A tile feature's sides, parsed and worded once per schedule and minute (the card is
-// re-read every frame while the map moves; a street's segments share one schedule):
-// {sides: [{entries, rows, lines}] (even, odd), same: both alike on screen}.
+// A tile feature's {sides: [{entries, rows, lines}] (even, odd), same}, memoized per schedule and minute.
 const _sidesMemo = new Map();
 function _tileSides(p, now) {
   const key = `${_tilesRegion}|${p.city}|${p.sched}|${BroomUrgency.dayKey(now)}|${now.min}`;
@@ -228,14 +196,11 @@ function _tileSides(p, now) {
   return hit;
 }
 
-// The street's sections ({entries, rows: [even, odd], lines, side, tag}) and their rows,
-// in screen order: one section where the sides read alike (or a zone), else one per side,
-// the side higher (or further left) on screen first.
+// The street's sections (one, or one per side, higher on screen first) and their card rows.
 function _streetRows(f, now, skip) {
   const p = f.properties, memo = _tileSides(p, now), { sides, same } = memo;
   let secs, order = '';
   if (p.render_type === 'polygon' || same) {
-    // Alike on screen; the verdict still reads both sides' entries (codes can differ).
     secs = [{ ...sides[0], entries: [...sides[0].entries, ...sides[1].entries], rows: [sides[0].rows, sides[1].rows],
               side: p.render_type === 'polygon' ? 'Zone' : 'Both sides', tag: '' }];
   } else {
@@ -248,10 +213,7 @@ function _streetRows(f, now, skip) {
   return { secs, rows: memo.rows.get(order) };
 }
 
-// The server's rules at the target: a street's only (none with no street within
-// RULES_STREET_M: a parking lane is 10-20 m off the line the calendar reads; a block's
-// middle is farther). While the map moves, only those already fetched for this spot
-// (no lookup of a street nearby either).
+// The server's rules at the target, near a street only; while moving, only those already fetched.
 function _serverRules(p, live) {
   if (live) {
     clearTimeout(_rulesTimer);
@@ -261,7 +223,7 @@ function _serverRules(p, live) {
   return p || streetNear(RULES_STREET_M) !== false ? targetRules(live) : [];
 }
 
-// f = the feature at the target (null: none); live: the map is moving (no new lookups).
+// f: the feature at the target (null: none); live: the map is moving (no new lookups).
 let _signsFeature = null;
 function renderSigns(f, live = false) {
   _signsFeature = f;
@@ -269,9 +231,7 @@ function renderSigns(f, live = false) {
   const now = p && _tilesRegion ? regionNow(_tilesRegion) : null;
   const skip = p && _tilesRegion ? sweepSkip(_tilesRegion, p.city) : null;
   const { secs, rows: sweep } = now ? _streetRows(f, now, skip) : { secs: [], rows: [] };
-  // A marker at the target first (a charger, a market), then the server's (they carry the
-  // rule's words; a permit curb's area wins over the area drawn around it), then the map's
-  // areas of the themes it lacks.
+  // A marker first, then the server's rules, then the map's areas of the themes those lack.
   const seen = new Set(), server = _serverRules(p, live), themes = new Set(server.map(r => r.theme));
   const rules = [...overlayMarkersAtTarget(), ...server, ...overlayAreasAtTarget().filter(r => !themes.has(r.theme))]
     .filter(r => r.label && !seen.has(r.label) && seen.add(r.label)).slice(0, 4);
@@ -287,15 +247,14 @@ function renderSigns(f, live = false) {
     _showSigns(html);
     signsEl.setAttribute('aria-label', street ? `${street}, at the target` : 'Street at the target');
   }
-  if (placing && !live) _placeBannerStreet(f);  // read out once the map stops (role=status)
-  // Screen readers hear the street and its first rows once the map stops (not while panning).
+  if (placing && !live) _placeBannerStreet(f);
+  // Screen readers hear the street and its first rows once the map stops.
   const said = rows.length ? [street, ...rows.filter(r => r.said).slice(0, 3).map(r => r.said)].filter(Boolean).join('. ') : '';
   if (!live && signsLive.textContent !== said) signsLive.textContent = said;
 }
 const signsLive = document.getElementById('signs-live');
 
-// The card: a new one fades in where none showed; none fades the last one out, then hides
-// it (styles.css #signs.sc-out). Never left showing a street the target has left.
+// A new card fades in; none fades the last out, then hides it.
 let _signsOutTimer = 0;
 function _showSigns(html) {
   clearTimeout(_signsOutTimer);
@@ -319,8 +278,7 @@ function _showSigns(html) {
   }, 150);
 }
 
-// "Today", "Tonight 12AM" (the sweep that makes it today starts after midnight: today's
-// own window is over) or "Tomorrow": {u, text} for entries swept today or tomorrow.
+// {u, text}: "Today", "Tonight 12AM" (only tomorrow's early sweep is left) or "Tomorrow".
 function whenOf(entries, now, skip) {
   const u = BroomUrgency.checkDaySweeping(entries, now, skip);
   if (u !== 'today' || BroomUrgency.sweptLaterToday(entries, now, skip)) return { u, text: URGENCY[u].short };
@@ -328,10 +286,7 @@ function whenOf(entries, now, skip) {
   return { u, text: d?.at ? `Tonight ${d.at === 'midnight' ? '12AM' : d.at}` : 'Tonight' };
 }
 
-// Short screens: the card keeps its first rows when it would reach the target (styles.css
-// #signs.compact); the connection chip sits under it (--signs-h). Measured once per frame,
-// in the next one (a new card, a resize and the sheet moving can all ask in one frame),
-// so the card's layout is not forced while its rows are written.
+// The card keeps its first rows when it would reach the target; --signs-h places the chip under it.
 let _fitRaf = 0;
 function fitSigns() {
   if (!_fitRaf) _fitRaf = requestAnimationFrame(() => { _fitRaf = 0; _fitSigns(); });
@@ -349,8 +304,7 @@ function _fitSigns() {
 }
 window.addEventListener('resize', fitSigns);
 
-// Placing: the banner names the street the target is on ("On Valencia St"), or says there
-// is none, so the car is never matched to a street silently.
+// Placing: the banner names the street at the target ("On Valencia St"), or says there is none.
 function _placeBannerStreet(f) {
   const el = placeBannerText.querySelector('.pb-street');
   if (!el) return;

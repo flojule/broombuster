@@ -3,11 +3,9 @@
 Build data/pittsburg/StreetSweeping.geojson from the city's sweeping layer and the
 county's TIGER/Line streets (all fetched by scripts/rebuild_city_data.py pittsburg).
 
-Usage (from repo root):  python scripts/build_pittsburg_geojson.py
 Input:  data/pittsburg/residential.geojson        zones: Schedule, SweepingTime, Code_Enforcement
         data/pittsburg/commercial.geojson         route lines: Schedule "C - Every Wednesday"
         data/pittsburg/tl_2026_06013_edges.zip    Contra Costa County streets
-Output: data/pittsburg/StreetSweeping.geojson
 
 Each street block takes the commercial route it runs along, else the residential zone
 holding most of it, on both sides. A zone without code enforcement is NT.

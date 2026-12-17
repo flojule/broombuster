@@ -40,27 +40,21 @@ def _gdf_from_rows(rows):
     return gdf
 
 
-def _xy(lon, lat):
-    return _TO_3857.transform(lon, lat)
-
-
 def _ll(x, y):
     return _TO_4326.transform(x, y)  # returns (lon, lat)
 
 
-# ---------------------------------------------------------------------------
 # Cardinal-direction side tests
-# ---------------------------------------------------------------------------
 #
-# A single east-west street segment running west→east at y = 0 in 3857 space.
-# Left side (driver-left when walking A→B) is y > 0, i.e. NORTH.
+# A single east-west street segment running west->east at y = 0 in 3857 space.
+# Left side (driver-left when walking A->B) is y > 0, i.e. NORTH.
 # We pin the north side as EVEN (L_F_ADD/L_T_ADD both even),
 # and the south side as ODD (R_F_ADD/R_T_ADD both odd).
 #
 #      NORTH (even)
-#           ▲
-#   A ────────────── B          (y = 0, centerline)
-#           ▼
+#           ^
+#   A -------------- B          (y = 0, centerline)
+#           v
 #      SOUTH (odd)
 #
 
@@ -95,7 +89,7 @@ def east_west_street():
 
 
 def test_car_north_of_line_resolves_to_even(east_west_street):
-    # Car 10 m north of the centerline → LEFT → EVEN.
+    # Car 10 m north of the centerline -> LEFT -> EVEN.
     car_lon, car_lat = _ll(50.0, 10.0)
     resolved = resolve_car_segment(east_west_street, car_lat, car_lon)
     assert resolved.side == "even"
@@ -125,7 +119,7 @@ def test_car_south_at_end_of_line(east_west_street):
 def test_car_on_centerline_tiebreaks_deterministically(east_west_street):
     car_lon, car_lat = _ll(50.0, 0.0)
     resolved = resolve_car_segment(east_west_street, car_lat, car_lon)
-    # Exactly-on-centerline convention: treat as right side → odd.
+    # Exactly-on-centerline convention: treat as right side -> odd.
     assert resolved.side == "odd"
 
 
@@ -139,8 +133,8 @@ def test_bent_line_uses_the_segment_under_the_car(east_west_street):
 
 
 def test_reversed_segment_still_assigns_sides_correctly():
-    # Same physical street, but directed B→A. The cross-product sign flips,
-    # but L_F_ADD / R_F_ADD flip with it — net side must stay consistent.
+    # Same physical street, but directed B->A. The cross-product sign flips,
+    # but L_F_ADD / R_F_ADD flip with it - net side must stay consistent.
     line = LineString([(100.0, 0.0), (0.0, 0.0)])  # west-bound
     rows = [
         {
@@ -163,15 +157,13 @@ def test_reversed_segment_still_assigns_sides_correctly():
         }
     ]
     gdf = _gdf_from_rows(rows)
-    # Car north → should still map to EVEN (address-range metadata is correct).
+    # Car north -> should still map to EVEN (address-range metadata is correct).
     car_lon, car_lat = _ll(50.0, 10.0)
     resolved = resolve_car_segment(gdf, car_lat, car_lon)
     assert resolved.side == "even"
 
 
-# ---------------------------------------------------------------------------
 # Missing / ambiguous address ranges
-# ---------------------------------------------------------------------------
 
 
 def test_no_address_ranges_returns_none_side():
@@ -230,13 +222,11 @@ def test_one_side_range_infers_other_side():
     assert resolved.side == "odd"  # inferred complement
 
 
-# ---------------------------------------------------------------------------
 # Out-of-range and polygon behavior
-# ---------------------------------------------------------------------------
 
 
 def test_far_coord_raises_no_segment_nearby(east_west_street):
-    # 1 km north of the segment — well beyond max_distance_m.
+    # 1 km north of the segment - well beyond max_distance_m.
     car_lon, car_lat = _ll(50.0, 1_000.0)
     with pytest.raises(NoSegmentNearby):
         resolve_car_segment(east_west_street, car_lat, car_lon, max_distance_m=40.0)
@@ -273,9 +263,7 @@ def test_polygon_containment_returns_zone():
     assert resolved.street_name == "ZONE 42"
 
 
-# ---------------------------------------------------------------------------
 # Border street drawn by two cities
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(("twin_y", "city"), [(-3.0, "berkeley"), (-8.0, "oakland")])
@@ -297,13 +285,11 @@ def test_border_twin_only_within_max_distance(twin_y, city):
     assert resolved.segment["_city"] == city
 
 
-# ---------------------------------------------------------------------------
-# Per-region smoke — uses real Bay Area data, same coord as test_pipeline.py
-# ---------------------------------------------------------------------------
+# Per-region smoke - uses real Bay Area data, same coord as test_pipeline.py
 
 
 def test_oakland_known_coord_snaps_to_chestnut(bay_area_3857):
-    # 2931 Chestnut St, Oakland — same fixture used in test_pipeline.py.
+    # 2931 Chestnut St, Oakland - same fixture used in test_pipeline.py.
     lat, lon = 37.821326, -122.280705
     resolved = resolve_car_segment(bay_area_3857, lat, lon, max_distance_m=50.0)
     # Match is street-name only; we do not assert side here because the
@@ -316,10 +302,8 @@ def test_oakland_known_coord_snaps_to_chestnut(bay_area_3857):
     assert resolved.distance_m < 40.0
 
 
-# ---------------------------------------------------------------------------
 # Real data: the card schedule (union over the physical segment) includes the
 # resolved segment's own entries.
-# ---------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(

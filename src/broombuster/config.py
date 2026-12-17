@@ -1,20 +1,14 @@
-"""Paths and environment settings, in one place.
+"""Paths and environment settings, read on each call so tests can change them:
 
-Settings are read on each call (not cached at import) so tests and the service
-environment can change them. Variables:
-
-  BB_BASE_URL                                          public site URL; turns passkey sign-in on
-  BB_DB                                                SQLite user database path
-  BB_VAPID_KEY                                         Web Push signing key (PEM; made on first
-                                                       use; default: next to BB_DB)
-  BB_RATE_LIMIT                                        "0" turns rate limits off
-  BB_LIVE_FEEDS                                        "0" turns the closures refresh off (tests)
-  BB_CSP                                               "report-only" relaxes the enforced CSP
-  BB_NREL_API_KEY                                      EV stations (layer build; DEMO_KEY if unset)
-  BB_511_API_KEY                                       511 SF Bay work zones (off if unset)
-  BB_CACHE_DIR                                         startup cache of the loaded cities
-                                                       (default: systemd's STATE_DIRECTORY;
-                                                       none when neither is set)
+BB_BASE_URL      public site URL; turns passkey sign-in on
+BB_DB            SQLite user database path
+BB_VAPID_KEY     Web Push signing key (PEM; made on first use; default: next to BB_DB)
+BB_RATE_LIMIT    "0" turns rate limits off
+BB_LIVE_FEEDS    "0" turns the closures refresh off (tests)
+BB_CSP           "report-only" relaxes the enforced CSP
+BB_NREL_API_KEY  EV stations (layer build; DEMO_KEY if unset)
+BB_511_API_KEY   511 SF Bay work zones (off if unset)
+BB_CACHE_DIR     startup cache of the loaded cities (default: systemd's STATE_DIRECTORY)
 """
 
 import os

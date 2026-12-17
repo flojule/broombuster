@@ -3,12 +3,10 @@
 Build data/san_leandro/StreetSweeping.geojson from the city's sweeping layers and the
 county's street centerlines (all fetched by scripts/rebuild_city_data.py san_leandro).
 
-Usage (from repo root):  python scripts/build_san_leandro_geojson.py
 Input:  data/san_leandro/zones.geojson        residential zones, "3rd Thursday" each
         data/san_leandro/commercial.geojson   commercial route lines, "Monday, Wednesday, Friday"
         data/san_leandro/posted.geojson       streets with posted alternate-side signs
         data/san_leandro/centerlines.geojson  county blocks with address ranges
-Output: data/san_leandro/StreetSweeping.geojson
 
 A block takes its commercial route's days, else (posted street) the check-the-sign code,
 else its residential zone's day; both sides alike. "Every other" weeks are check-the-sign.
@@ -43,9 +41,7 @@ def build(lines, zones, commercial, posted) -> geopandas.GeoDataFrame:
     for i, r in citykit.blocks_along(lines, commercial):
         entry[i] = citykit.side_entry(schedule_words(commercial.loc[r, "SWEEPING_SCHEDULE"]))
     out = lines.loc[sorted(entry)].copy()
-    for side in ("EVEN", "ODD"):
-        for k, col in enumerate(("DAY", "DESC", "TIME")):
-            out[f"{col}_{side}"] = [entry[i][k] for i in out.index]
+    citykit.set_sides(out, [entry[i] for i in out.index])
     out["STREET_NAME"] = out["STREET_NAME"].map(pdf_city.street_label)
     return out
 

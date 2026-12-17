@@ -49,7 +49,6 @@ def test_core_layers_are_committed():
         ("san_francisco", "parking"),
         ("oakland", "meters"),
         ("chicago_all", "winter"),
-        ("berkeley", "evac"),
     ]:
         assert layers.fgb_path(city, theme).exists(), (city, theme)
     assert (layers.city_dir("chicago_all") / "permit_zones.csv").exists()
@@ -107,47 +106,38 @@ def test_rules_at_a_berkeley_permit_area(app_client, monkeypatch):
     assert hit[0]["asof"] and hit[0]["city"] == "berkeley"
 
 
-def test_home_rules_are_area_facts(app_client):
-    lat, lon, label = _inside("berkeley", "evac")
-    rules = app_client.get("/api/rules", params={"lat": lat, "lon": lon, "kind": "home"}).json()
-    assert label in {r["label"] for r in rules["rules"]}
-    assert all(r["theme"] == "evac" for r in rules["rules"])
-
-
 def _zones_3857(city, theme):
-    return geopandas.read_file(layers.fgb_path(city, theme)).to_crs(3857).set_index("label")
+    return geopandas.read_file(layers.fgb_path(city, theme)).to_crs(3857)
 
 
-def _home_labels(x, y):
+def _labels(x, y, theme):
     lon, lat = pyproj.Transformer.from_crs(3857, 4326, always_xy=True).transform(x, y)
-    return {r["label"] for r in layers.rules_at("bay_area", lat, lon, "home")}
+    return {r["label"] for r in layers.rules_at("bay_area", lat, lon) if r["theme"] == theme}
 
 
-def test_home_zone_applies_just_outside_it(app_client):
-    zones = _zones_3857("oakland", "evac")
-    label = "Evacuation zone US-CA-XAL-OKL-E235"
-    k = 1 / math.cos(math.radians(37.8))  # EPSG:3857 units per meter
-    ring = zones.geometry[label].buffer(1.6 * k).exterior
+def test_polygon_applies_just_outside_it(app_client):
+    zones = _zones_3857("san_francisco", "meters")
+    a, label = zones.geometry[0], zones["label"][0]
+    k = 1 / math.cos(math.radians(37.77))  # EPSG:3857 units per meter
+    ring = a.buffer(1.6 * k).exterior
     outside = (ring.interpolate(f / 50, normalized=True) for f in range(50))
     p = next(p for p in outside if not zones.geometry.intersects(p).any())
-    assert label in _home_labels(p.x, p.y)
+    assert label in _labels(p.x, p.y, "meters")
 
 
-def test_home_inside_a_zone_lists_it_not_its_neighbor(app_client):
-    zones = _zones_3857("berkeley", "evac")
-    a, b = (zones.geometry[f"Evacuation zone BER-{n}"] for n in (44, 38))
-    edge = a.boundary.intersection(b.boundary)  # the shared edge
-    k = 1 / math.cos(math.radians(37.87))
-    mid = edge.interpolate(0.5, normalized=True)
-    p = shapely.ops.nearest_points(a.buffer(-0.5 * k), mid)[0]  # 0.5 m inside BER-44
-    assert 0 < b.distance(p) < 1 * k
-    got = _home_labels(p.x, p.y)
-    assert "Evacuation zone BER-44" in got and "Evacuation zone BER-38" not in got
-
-
-def test_rules_reject_bad_kind(app_client):
-    params = {"lat": 37.8, "lon": -122.2, "kind": "x"}
-    assert app_client.get("/api/rules", params=params).status_code == 422
+def test_inside_a_polygon_lists_it_not_its_neighbor(app_client):
+    zones = _zones_3857("san_francisco", "meters")
+    k = 1 / math.cos(math.radians(37.77))
+    g, lab = zones.geometry, zones["label"]
+    i, j = next(
+        (i, j)
+        for i, j in itertools.combinations(range(200), 2)
+        if lab[i] != lab[j] and g[i].distance(g[j]) < 0.5 * k and g[i].buffer(-0.5 * k).area
+    )
+    p = shapely.ops.nearest_points(g[i].buffer(-0.5 * k), g[j])[0]  # 0.5 m inside i
+    assert 0 < g[j].distance(p) < 1.5 * k
+    got = _labels(p.x, p.y, "meters")
+    assert lab[i] in got and lab[j] not in got
 
 
 def test_sf_rule_text():

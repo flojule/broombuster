@@ -3,10 +3,8 @@
 Build data/sausalito/StreetSweeping.geojson from the city's sweeping table and the county's
 road centerlines (fetched by scripts/rebuild_city_data.py sausalito).
 
-Usage (from repo root):  python scripts/build_sausalito_geojson.py
 Input:  PAGE (table: street, or street - limits | "Monday - Week 1" or "Tuesday - Weekly")
         data/sausalito/centerlines.geojson
-Output: data/sausalito/StreetSweeping.geojson
 
 The city asks residents to "please try to minimize on-street parking" on their day: every
 swept block is COURTESY. A street listed in several rows gets all of them.
@@ -101,9 +99,7 @@ def join(table: list[tuple], lines: geopandas.GeoDataFrame) -> geopandas.GeoData
         for i in idx:
             words.setdefault(i, []).append(sched)
     out = lines.loc[sorted(words)].copy()
-    entries = [citykit.courtesy_entry(words[i]) for i in out.index]
-    for side in ("EVEN", "ODD"):
-        out[f"DAY_{side}"], out[f"DESC_{side}"], out[f"TIME_{side}"] = zip(*entries, strict=True)
+    citykit.set_sides(out, [citykit.courtesy_entry(words[i]) for i in out.index])
     return out.drop(columns=["STREET_KEY"]).reset_index(drop=True)
 
 

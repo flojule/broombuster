@@ -62,7 +62,7 @@ def _point(key: ec.EllipticCurvePublicKey) -> bytes:
     )
 
 
-# ── Keys ──────────────────────────────────────────────────────────────────────
+# -- Keys
 _keys: dict[str, ec.EllipticCurvePrivateKey] = {}  # path -> key
 _keys_lock = threading.Lock()
 
@@ -113,7 +113,7 @@ def valid_keys(p256dh: str, auth_secret: str) -> bool:
         return False
 
 
-# ── Message ───────────────────────────────────────────────────────────────────
+# -- Message
 def encrypt(
     payload: bytes,
     p256dh: str,
@@ -179,7 +179,7 @@ def deliver(sub, message: dict, ttl: int) -> None:
         log.warning("push to %s refused: %d %s", host, r.status_code, r.text[:200])
 
 
-# ── Reminders ─────────────────────────────────────────────────────────────────
+# -- Reminders
 def due(
     prefs: dict,
     locate: Callable[[float, float], calfeed.CarSpot | None],

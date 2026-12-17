@@ -3,11 +3,9 @@
 Build data/daly_city/StreetSweeping.geojson from the city's sweeping schedule page and the
 county centerlines (both fetched by scripts/rebuild_city_data.py daly_city).
 
-Usage (from repo root):  python scripts/build_daly_city_geojson.py
 Input:  data/daly_city/schedule.html   schedule page: per street, the odd and even
                                                    side's weekday and posted hours
         data/daly_city/centerlines.geojson         San Mateo County centerlines in Daly City
-Output: data/daly_city/StreetSweeping.geojson
 
 Every listed side is posted and ticketed weekly. A street listed in parts ("Peoria Street
 to Pope Street") gives each block the part whose cross streets bracket it.

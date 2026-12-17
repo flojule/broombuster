@@ -3,10 +3,8 @@
 Build data/belvedere/StreetSweeping.geojson from the city's sweeping page and the county's
 road centerlines (fetched by scripts/rebuild_city_data.py belvedere).
 
-Usage (from repo root):  python scripts/build_belvedere_geojson.py
 Input:  PAGE (four routes, route N swept in week N on Thursday or Friday)
         data/belvedere/centerlines.geojson
-Output: data/belvedere/StreetSweeping.geojson
 
 The page asks nothing of parked cars and no sign is posted: every swept block is COURTESY.
 """
@@ -52,9 +50,7 @@ def join(listed: dict[str, list[str]], lines: geopandas.GeoDataFrame) -> geopand
         for i in hit.index:
             words.setdefault(i, []).extend(texts)
     out = lines.loc[sorted(words)].copy()
-    entries = [citykit.courtesy_entry(words[i]) for i in out.index]
-    for side in ("EVEN", "ODD"):
-        out[f"DAY_{side}"], out[f"DESC_{side}"], out[f"TIME_{side}"] = zip(*entries, strict=True)
+    citykit.set_sides(out, [citykit.courtesy_entry(words[i]) for i in out.index])
     return out.drop(columns=["STREET_KEY"]).reset_index(drop=True)
 
 

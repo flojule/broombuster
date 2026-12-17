@@ -4,10 +4,8 @@ Build data/albany/StreetSweeping.geojson from the city's zone pages (transcribed
 data/albany/zones.yaml) and the county's street centerlines (fetched by
 scripts/rebuild_city_data.py albany).
 
-Usage (from repo root):  python scripts/build_albany_geojson.py
 Input:  data/albany/zones.yaml            zone schedules and [zone, street, where] rows
         data/albany/centerlines.geojson   county blocks with address ranges
-Output: data/albany/StreetSweeping.geojson
 
 The odd side is swept one week, the even side the next. A block takes the row of its
 street whose limit holds: an address range before a Solano/Marin/San Pablo limit before

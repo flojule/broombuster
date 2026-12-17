@@ -3,11 +3,9 @@
 Build data/hayward/StreetSweeping.geojson from the city's schedule PDF and the county's
 street centerlines (both fetched by scripts/rebuild_city_data.py hayward).
 
-Usage (from repo root):  python scripts/build_hayward_geojson.py
 Input:  data/hayward/Street-Sweeping-Schedule-2025-Updated-250507.pdf
             "300 CENTRAL BLVD 2 999998 EVEN 2ND & 4TH THU AS POSTED"
         data/hayward/centerlines.geojson  county blocks with address ranges
-Output: data/hayward/StreetSweeping.geojson
 
 Each block side takes the narrowest PDF range of its street and parity (ODD, EVEN or
 BOTH). The posted window is 7:00-11:30 or 11:30-2:30 by neighborhood and not in the

@@ -165,7 +165,7 @@ def _edge(color: str) -> str | None:
     return "#" + "".join(f"{int(c * 0.6):02x}" for c in (r, g, b))
 
 
-# Faces of the street network over this size (EPSG:3857 m², ~60,000 m² on the ground in
+# Faces of the street network over this size (EPSG:3857 m2, ~60,000 m2 on the ground in
 # the Bay Area) are parks and hills, not blocks: areas keep their own shape there.
 BIG_FACE = 100_000
 # Holes in an area up to this size (a few blocks: a commercial strip, a school) are filled,
@@ -351,7 +351,7 @@ def build_region_geojson(region_key: str) -> None:
                 g["city"] = ck
                 parts.append(g)
         target = out_dir / f"{theme}.geojson"
-        if not parts or not layers.THEMES[theme]["map"]:
+        if not parts:
             target.unlink(missing_ok=True)
             continue
         gdf = geopandas.GeoDataFrame(pd.concat(parts, ignore_index=True), crs="EPSG:4326")

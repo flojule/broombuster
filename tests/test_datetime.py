@@ -49,7 +49,7 @@ def now(d: datetime.date, hh: int = 12, mm: int = 0) -> dict:
 
 WED = datetime.date(2026, 10, 14)
 
-# ── Independent oracles ──────────────────────────────────────────────────────
+# -- Independent oracles
 
 _TOKENS = {"M": 0, "T": 1, "W": 2, "TH": 3, "F": 4, "S": 5, "SU": 6}
 
@@ -91,7 +91,7 @@ def parse_label(line: str):
     return days, (ords or None)
 
 
-# ── Data under test ──────────────────────────────────────────────────────────
+# -- Data under test
 
 
 @pytest.fixture(scope="module")
@@ -139,7 +139,7 @@ SYNTHETIC_CODES = [
 ]
 
 
-# ── Sweep days: JS vs oracle ─────────────────────────────────────────────────
+# -- Sweep days: JS vs oracle
 
 
 @needs_node
@@ -155,7 +155,7 @@ def test_dates_in_range_match_oracle_for_every_code(data_codes):
         assert dates == want, code
 
 
-# ── Region-local clock ───────────────────────────────────────────────────────
+# -- Region-local clock
 
 
 @needs_node
@@ -179,7 +179,7 @@ def test_now_for_time_zone_matches_zoneinfo(region):
         }, t
 
 
-# ── Time windows ─────────────────────────────────────────────────────────────
+# -- Time windows
 
 TIME_CASES = [
     # raw, display, [start, end] minutes (end < start: runs past midnight)
@@ -248,7 +248,7 @@ def test_every_data_time_window_parses_and_matches_python(data_times):
             assert re.fullmatch(r"\d{1,2}(:\d\d)?[AP]M–\d{1,2}(:\d\d)?[AP]M", disp), t
 
 
-# ── Urgency verdict around window edges and calendar edges ───────────────────
+# -- Urgency verdict around window edges and calendar edges
 
 THU = WED + datetime.timedelta(1)
 URGENCY_CASES = [
@@ -342,7 +342,7 @@ def test_lead_counts_real_time_across_dst(iso, want):
     assert (start - t <= datetime.timedelta(hours=6)) == (want == "today")  # the Python oracle
 
 
-# ── Schedule display ─────────────────────────────────────────────────────────
+# -- Schedule display
 
 
 @needs_node
@@ -408,7 +408,7 @@ def test_day_label_and_iso_day():
     assert got == [d.strftime("%a %b %-d") for d in days] + [d.isoformat() for d in days]
 
 
-# ── Frontend reads the clock only through the region-local helper ────────────
+# -- Frontend reads the clock only through the region-local helper
 
 
 def test_frontend_uses_region_clock():
@@ -430,7 +430,7 @@ def test_frontend_uses_region_clock():
     assert not bad, "\n".join(bad)
 
 
-# ── Source normalizers ───────────────────────────────────────────────────────
+# -- Source normalizers
 
 
 def _sf(**kw):

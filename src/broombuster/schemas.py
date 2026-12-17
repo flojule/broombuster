@@ -2,6 +2,7 @@
 documented in data/README.md. SCHEMA_PROFILES maps a manifest `schema` name
 to its normalizer."""
 
+import datetime
 import math
 
 import geopandas
@@ -23,24 +24,15 @@ SCHEMA_COLS = (
     "SIDE_ODD",
 )
 
-# ---------------------------------------------------------------------------
-# Oakland
-# ---------------------------------------------------------------------------
 
-
-def _add_key_and_display(out: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
-    """Upper-case STREET_NAME; derive STREET_KEY and STREET_DISPLAY from it (in place)."""
+def _add_key_and_display(out: geopandas.GeoDataFrame) -> None:
+    """Upper-case STREET_NAME; STREET_KEY and STREET_DISPLAY from it (in place)."""
     out["STREET_NAME"] = out["STREET_NAME"].map(lambda v: v.upper() if isinstance(v, str) else v)
+    out["STREET_KEY"] = out["STREET_NAME"].map(normalize.street_name)
+    out["STREET_DISPLAY"] = out["STREET_NAME"].map(normalize.street_display)
 
-    def _key(v):
-        return normalize.street_name(v) if isinstance(v, str) else ""
 
-    def _disp(v):
-        return normalize.street_display(v) if isinstance(v, str) else ""
-
-    out["STREET_KEY"] = out["STREET_NAME"].map(_key)
-    out["STREET_DISPLAY"] = out["STREET_NAME"].map(_disp)
-    return out
+# -- Oakland
 
 
 # The city layer's coded values (its ArcGIS domains): DAY_* code -> description.
@@ -128,12 +120,8 @@ def _normalize_oakland(gdf: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
         return out[col].fillna("").astype(str).str.strip()
 
     parts = [text(c) for c in ("PREFIX", "NAME", "TYPE", "SUFFIX")]
-    out["STREET_NAME"] = (
-        (parts[0] + " " + parts[1] + " " + parts[2] + " " + parts[3])
-        .str.split()
-        .str.join(" ")
-        .str.upper()
-    )
+    full = parts[0] + " " + parts[1] + " " + parts[2] + " " + parts[3]
+    out["STREET_NAME"] = full.str.split().str.join(" ").str.upper()
     _add_key_and_display(out)
     for s in ("EVEN", "ODD"):
         raw = text(f"DAY_{s}").str.upper()
@@ -148,47 +136,26 @@ def _normalize_oakland(gdf: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
     return out
 
 
-# ---------------------------------------------------------------------------
-# San Francisco  (DataSF – Street Sweeping Schedule, yhqp-riqs)
-# ---------------------------------------------------------------------------
-# Key columns (from DataSF metadata):
-#   corridor       street name  e.g. "MARKET ST"
-#   cnn            centerline id; one geometry (and direction) per cnn
-#   cnnrightleft   "L" / "R": side of the centerline's digitized direction
-#   blockside      compass side ("North", "SouthEast", ...); "ODD" / "EVEN" /
-#                  "BOTH" also accepted
-#   week_day       integer 1–7  (1 = Monday … 7 = Sunday)
-#   from_hour      integer hour (24-h)
-#   to_hour        integer hour (24-h)
-#   week_1_of_month … week_5_of_month   integer 1 or 0
+# -- San Francisco (DataSF street sweeping schedule, yhqp-riqs): corridor (street), cnn
+# (centerline id), cnnrightleft (L / R of its digitized direction), blockside (compass side,
+# or ODD / EVEN / BOTH), weekday 1-7 or a name, from / to hour, week 1-5 of month flags.
 
 _SF_DAY_MAP = {
-    "1": "M",
-    "2": "T",
-    "3": "W",
-    "4": "TH",
-    "5": "F",
-    "6": "S",
-    "7": "SU",
-    "monday": "M",
-    "tuesday": "T",
-    "wednesday": "W",
-    "thursday": "TH",
-    "friday": "F",
-    "saturday": "S",
-    "sunday": "SU",
-    # 3-4 letter abbreviations used by DataSF (e.g. "Tues", "Thurs")
-    "mon": "M",
-    "tue": "T",
-    "tues": "T",
-    "wed": "W",
-    "weds": "W",
-    "thu": "TH",
-    "thur": "TH",
-    "thurs": "TH",
-    "fri": "F",
-    "sat": "S",
-    "sun": "SU",
+    key: tok
+    for tok, keys in zip(
+        ("M", "T", "W", "TH", "F", "S", "SU"),
+        (
+            "1 monday mon",
+            "2 tuesday tue tues",
+            "3 wednesday wed weds",
+            "4 thursday thu thur thurs",
+            "5 friday fri",
+            "6 saturday sat",
+            "7 sunday sun",
+        ),
+        strict=True,
+    )
+    for key in keys.split()
 }
 
 
@@ -214,28 +181,13 @@ def _sf_desc(code, time) -> str:
     return f"{desc}, {time}" if time else desc
 
 
-_OPPOSITE_SIDE = {
-    "North": "South",
-    "South": "North",
-    "East": "West",
-    "West": "East",
-    "NorthEast": "SouthWest",
-    "SouthWest": "NorthEast",
-    "NorthWest": "SouthEast",
-    "SouthEast": "NorthWest",
-}
-_COMPASS_CANON = {k.upper(): k for k in _OPPOSITE_SIDE}
-# 45° sectors counter-clockwise from east.
+# 45 deg sectors counter-clockwise from east.
 _COMPASS_SECTORS = (
-    "East",
-    "NorthEast",
-    "North",
-    "NorthWest",
-    "West",
-    "SouthWest",
-    "South",
-    "SouthEast",
+    *("East", "NorthEast", "North", "NorthWest"),
+    *("West", "SouthWest", "South", "SouthEast"),
 )
+_OPPOSITE_SIDE = {c: _COMPASS_SECTORS[(i + 4) % 8] for i, c in enumerate(_COMPASS_SECTORS)}
+_COMPASS_CANON = {k.upper(): k for k in _OPPOSITE_SIDE}
 
 
 def _left_compass(geom):
@@ -279,11 +231,8 @@ def _side_label(compass):
 
 
 def _normalize_sf(gdf: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
-
     out = gdf.copy()
-
-    # Case-insensitive column lookup
-    c = {col.lower(): col for col in out.columns}
+    c = {col.lower(): col for col in out.columns}  # case-insensitive lookup
 
     def col(*alts):
         for n in alts:
@@ -302,10 +251,6 @@ def _normalize_sf(gdf: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
     _add_key_and_display(out)
     out[list(ADDR_COLS)] = np.nan
 
-    # -----------------------------------------------------------------------
-    # Vectorised derivation of code / time / desc / side — avoids iterrows.
-    # -----------------------------------------------------------------------
-    # --- DAY code (letter + ordinal suffix) ---
     raw_day = (
         out[day_col].fillna("").astype(str).str.strip().str.lower()
         if day_col
@@ -313,7 +258,6 @@ def _normalize_sf(gdf: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
     )
     letter_series = raw_day.map(_SF_DAY_MAP).fillna("")  # "" where unmapped
 
-    # Determine ordinal suffix from week_N_of_month flags (vectorised)
     on_flags = pd.DataFrame(index=out.index)
     for n, wc in week_cols:
         if wc:
@@ -328,7 +272,7 @@ def _normalize_sf(gdf: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
         on_flags = on_flags.groupby(key).transform("max")
         dup = key.duplicated()
 
-    # Build suffix: "E" if no flags or all 4 set; else sorted digit string
+    # "E" when no week or weeks 1-4 are flagged, else the flagged weeks' digits.
     def _suffix(row_flags):
         on = [n for n, v in row_flags.items() if v]
         if not on or set(on) >= {1, 2, 3, 4}:
@@ -338,7 +282,7 @@ def _normalize_sf(gdf: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
     suffix_series = on_flags.apply(_suffix, axis=1)
     code_series = (letter_series + suffix_series).where(letter_series != "", other=None)
 
-    # --- TIME string ("" when the source has no hours) ---
+    # "" when the source has no hours.
     def _hours(c):
         return (
             pd.to_numeric(out[c], errors="coerce")
@@ -355,14 +299,12 @@ def _normalize_sf(gdf: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
         dtype=object,
     )
 
-    # --- DESC string ---
     desc_series = pd.Series(
         [_sf_desc(c, t) for c, t in zip(code_series, time_series, strict=False)],
         index=out.index,
         dtype=object,
     )
 
-    # --- Side classification ---
     raw_side = (
         out[side_col].fillna("").astype(str).str.strip().str.upper()
         if side_col
@@ -371,10 +313,8 @@ def _normalize_sf(gdf: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
     is_even = raw_side == "EVEN"
     is_odd = raw_side == "ODD"
 
-    # Left of the centerline -> even bucket, right -> odd bucket. Synthetic
-    # address parity (left 0, right 1) lets resolve._determine_side map the
-    # car's geometric side onto the buckets; SIDE_EVEN / SIDE_ODD carry the
-    # compass labels shown instead of "Even" / "Odd".
+    # Left of the centerline -> even, right -> odd: synthetic parity (left 0, right 1) maps
+    # the car's side onto them; SIDE_EVEN / SIDE_ODD carry the compass labels shown.
     lr_col = col("cnnrightleft")
     if lr_col:
         on_left = [
@@ -405,169 +345,90 @@ def _normalize_sf(gdf: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
         out["SIDE_ODD"] = right.map(_side_label).where(known)
     is_both = ~is_even & ~is_odd
 
-    out["DAY_EVEN"] = code_series.where(is_even | is_both, other=None)
-    out["DAY_ODD"] = code_series.where(is_odd | is_both, other=None)
-    out["DESC_EVEN"] = desc_series.where(is_even | is_both, other=None)
-    out["DESC_ODD"] = desc_series.where(is_odd | is_both, other=None)
-    out["TIME_EVEN"] = time_series.where(is_even | is_both, other=None)
-    out["TIME_ODD"] = time_series.where(is_odd | is_both, other=None)
-
+    for side, on in (("EVEN", is_even | is_both), ("ODD", is_odd | is_both)):
+        for col_, series in (("DAY", code_series), ("DESC", desc_series), ("TIME", time_series)):
+            out[f"{col_}_{side}"] = series.where(on, other=None)
     return out[~dup]
 
 
-# ---------------------------------------------------------------------------
-# Chicago  (zones from geospatial export + schedule from Socrata JSON API)
-# ---------------------------------------------------------------------------
+# -- Chicago (zones with their sweep days as month columns: april .. november hold
+# comma-separated day-of-month numbers, no year)
 
-# Chicago sweep months present in the dataset (no Jan-Mar / Dec sweeping).
-_CHICAGO_MONTHS = {
-    "april": 4,
-    "may": 5,
-    "june": 6,
-    "july": 7,
-    "august": 8,
-    "september": 9,
-    "october": 10,
-    "november": 11,
+_CHICAGO_MONTHS = {m: i for i, m in enumerate(("april", "may", "june", "july", "august"), 4)} | {
+    m: i for i, m in enumerate(("september", "october", "november"), 9)
 }
-
-# A year whose sweep days exceed this share on weekends is rejected by year
-# inference. Chicago sweeps Mon-Fri by ordinance; the correct year sits far
-# below this (~0.3% observed), a mislabeled year far above (~20%).
+# Chicago sweeps Mon-Fri: the right year puts ~0.3 % of days on weekends, a wrong one ~20 %.
 _CHICAGO_MAX_WEEKEND_RATIO = 0.10
 
 
 def _infer_chicago_year(month_day_pairs, ref_year: int) -> int:
-    """Calendar year the sweep day-numbers belong to, by weekday alignment.
-
-    The dataset gives day-of-month numbers but no year. Chicago street sweeping
-    runs Mon-Fri, so each number lands on a weekday in exactly one recent year.
-    Among ref_year-1 .. ref_year+1, pick the year placing the fewest dates on
-    weekends (ties favour ref_year). Raise when no recent year fits — that means
-    the dataset lags more than a year and the manifest id needs updating, rather
-    than silently emitting sweep dates on the wrong weekdays.
-
-    ``month_day_pairs`` is an iterable of ``(month_int, day_int)``.
-    """
-    import datetime as _dt
-
+    """The year in ref_year +- 1 placing the fewest (month, day) pairs on weekends (ties:
+    nearest ref_year); raises when even it fails _CHICAGO_MAX_WEEKEND_RATIO (a stale
+    dataset id in data/manifests/chicago_all.yaml)."""
     pairs = list(month_day_pairs)
-    if not pairs:
-        return ref_year
     scored = []
     for year in (ref_year, ref_year - 1, ref_year + 1):
-        total = weekend = 0
-        for m, d in pairs:
-            try:
-                when = _dt.date(year, m, d)
-            except ValueError:
-                continue  # e.g. day 31 in a 30-day month — invalid every year
-            total += 1
-            weekend += when.weekday() >= 5
-        if total:
-            scored.append((weekend / total, abs(year - ref_year), year))
+        days = [_date(year, m, d) for m, d in pairs]
+        days = [d for d in days if d]
+        if days:
+            weekend = sum(d.weekday() >= 5 for d in days) / len(days)
+            scored.append((weekend, abs(year - ref_year), year))
     if not scored:
         return ref_year
-    scored.sort()  # lowest weekend share, then closest to ref_year
-    best_ratio, _dist, best_year = scored[0]
-    if best_ratio > _CHICAGO_MAX_WEEKEND_RATIO:
+    ratio, _, year = min(scored)
+    if ratio > _CHICAGO_MAX_WEEKEND_RATIO:
         raise ValueError(
-            f"Chicago sweep dates align with no recent year (best {best_year}: "
-            f"{best_ratio:.0%} on weekends). The dataset id in "
-            f"data/manifests/chicago_all.yaml is stale — update it."
+            f"Chicago sweep dates align with no recent year (best {year}: {ratio:.0%} on"
+            " weekends). The dataset id in data/manifests/chicago_all.yaml is stale; update it."
         )
-    return best_year
+    return year
+
+
+def _date(year: int, month: int, day: int) -> datetime.date | None:
+    try:
+        return datetime.date(year, month, day)
+    except ValueError:  # Apr 31
+        return None
 
 
 def _normalize_chicago(gdf: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
-    """
-    Chicago normalizer for the zones schema (e.g. dataset 2r7q-emq3).
-
-    The zones GeoJSON embeds the sweeping schedule directly as month columns
-    (april, may, …, november), each holding comma-separated day-of-month
-    numbers. No separate schedule API call is needed.
-
-    The numbers carry no year, so the calendar year is inferred from the data
-    by weekday alignment (see _infer_chicago_year) rather than assumed to be the
-    current year — a lagging dataset must not be mislabeled. Chicago publishes
-    a new dataset each spring; update the id in data/manifests/chicago_all.yaml
-    when that happens.
-    """
-    import datetime as _dt
-
-    # Normalize column names to lowercase for consistent access.
+    """Chicago's sweeping zones (dataset 2r7q-emq3): a DATES code per zone, its year inferred
+    from the days (_infer_chicago_year)."""
     out = gdf.copy()
     out.columns = [c.lower() for c in out.columns]
-
-    def _row_pairs(row):
-        """[(month, day), ...] from a row's month columns; skips blanks/junk."""
-        pairs = []
-        for col, m in _CHICAGO_MONTHS.items():
-            val = str(row.get(col, "") or "").strip()
-            if not val:
-                continue
-            for tok in val.split(","):
-                tok = tok.strip()
-                if not tok:
-                    continue
-                try:
-                    pairs.append((m, int(tok)))
-                except ValueError:
-                    pass  # non-numeric day token (data artifact)
-        return pairs
-
-    rows = list(out.iterrows())
-    per_row = [_row_pairs(row) for _, row in rows]
-    schedule_year = _infer_chicago_year(
-        (md for pairs in per_row for md in pairs), _dt.datetime.now(_dt.UTC).year
+    per_row = [
+        [
+            (m, int(tok))
+            for col, m in _CHICAGO_MONTHS.items()
+            for tok in str(row.get(col, "") or "").split(",")
+            if tok.strip().isdecimal()
+        ]
+        for _, row in out.iterrows()
+    ]
+    year = _infer_chicago_year(
+        (md for pairs in per_row for md in pairs), datetime.datetime.now(datetime.UTC).year
     )
-
-    def _schedule(pairs):
-        dates = []
-        for m, d in sorted(pairs):
-            try:
-                dates.append(_dt.date(schedule_year, m, d))
-            except ValueError:
-                pass  # invalid day for this month (e.g. Apr 31)
-        if not dates:
-            return None, None
-        code = "DATES:" + ",".join(d.isoformat() for d in dates)
-        # Full-season description (e.g. "Apr 1, 2; May 13"). The UI recomputes
-        # upcoming dates from the code at render time, so this is storage only.
-        return code, analysis.format_dates_by_month(dates)
-
-    day_codes, descs, names = [], [], []
-    for pairs, (_, row) in zip(per_row, rows, strict=False):
-        code, desc = _schedule(pairs)
-        day_codes.append(code)
-        descs.append(desc)
-        w = str(row.get("ward", "?")).zfill(2)
-        s = str(row.get("section", "?")).zfill(2)
-        names.append(f"Ward {w}, Section {s}")  # display: "Ward 05, Section 03"
-
-    out["STREET_NAME"] = names
+    codes, descs = [], []
+    for pairs in per_row:
+        dates = [d for m, day in sorted(pairs) if (d := _date(year, m, day))]
+        codes.append("DATES:" + ",".join(d.isoformat() for d in dates) if dates else None)
+        descs.append(analysis.format_dates_by_month(dates) if dates else None)
+    ward, sec = (
+        out[c] if c in out else pd.Series("?", index=out.index) for c in ("ward", "section")
+    )
+    out["STREET_NAME"] = [
+        f"Ward {str(w).zfill(2)}, Section {str(n).zfill(2)}" for w, n in zip(ward, sec, strict=True)
+    ]
     _add_key_and_display(out)
-    out["DAY_EVEN"] = day_codes
-    out["DAY_ODD"] = day_codes
-    out["DESC_EVEN"] = descs
-    out["DESC_ODD"] = descs
-    out["TIME_EVEN"] = None
-    out["TIME_ODD"] = None
+    out["DAY_EVEN"] = out["DAY_ODD"] = codes
+    out["DESC_EVEN"] = out["DESC_ODD"] = descs
+    out["TIME_EVEN"] = out["TIME_ODD"] = None
     out[list(ADDR_COLS)] = np.nan
     return out
 
 
-# ---------------------------------------------------------------------------
-# Berkeley / Alameda  (pre-built GeoJSON — all columns already present)
-# ---------------------------------------------------------------------------
-
-
 def _normalize_prebuilt(gdf: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
-    """
-    Normalizer for cities whose GeoJSON is pre-built by a build script
-    (e.g. scripts/build_berkeley_geojson.py, scripts/build_alameda_geojson.py).
-    All standard columns are already present; this just ensures nothing is missing.
-    """
+    """A GeoJSON built by scripts/build_<city>_geojson.py: missing standard columns added."""
     out = gdf.copy()
     for col in SCHEDULE_COLS:
         if col not in out.columns:
@@ -575,26 +436,17 @@ def _normalize_prebuilt(gdf: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
     for col in ADDR_COLS:
         if col not in out.columns:
             out[col] = np.nan
-    # Ensure STREET_KEY and STREET_DISPLAY exist and are derived from STREET_NAME
     if "STREET_NAME" in out.columns:
         _add_key_and_display(out)
     else:
-        out["STREET_KEY"] = ""
-        out["STREET_DISPLAY"] = ""
+        out["STREET_KEY"] = out["STREET_DISPLAY"] = ""
     return out
 
 
-# ---------------------------------------------------------------------------
-# Schema profiles — named normalizers selected by a city manifest's `schema`.
-# Each keeps its source format distinct; manifests never remap columns.
-# Add an entry here when a new city introduces a novel source format.
-# ---------------------------------------------------------------------------
-
+# Manifest `schema` -> its normalizer.
 SCHEMA_PROFILES = {
     "oakland": _normalize_oakland,
     "sf": _normalize_sf,
     "chicago": _normalize_chicago,
-    "berkeley": _normalize_prebuilt,
-    "alameda": _normalize_prebuilt,
-    "prebuilt": _normalize_prebuilt,  # any city built by scripts/build_<city>_geojson.py
+    "prebuilt": _normalize_prebuilt,
 }

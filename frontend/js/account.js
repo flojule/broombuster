@@ -5,8 +5,7 @@ let family     = [];     // names of everyone in the account
 let _syncTimer = null;
 let _saving    = Promise.resolve();  // account saves and reads, one at a time
 let _prefsRev  = null;   // the account's prefs version our lists build on (auth.me prefs_rev)
-// The sync base: {cars, homes} as this page last read from or saved to the account (null:
-// none). What differs from it is this device's unsaved edits. Kept across launches.
+// The sync base: {cars, homes} as last read from or saved to the account (null: none).
 const SYNC_BASE_KEY = 'bb_sync_base';
 let _base = null;
 let calendarOn = false;  // the account has a calendar subscription link
@@ -14,14 +13,12 @@ let _calendarUrl = null; // a freshly made link, shown once: {url, webcal}
 let _joinToken = null;   // an invite's token, from a join link, until a sign-in uses it
 let _inviteLink = null;  // a freshly made invite, shown once: {url, days}
 
-// Sign-in state. A signed-in user gets the account's lists with this device's unsaved
-// edits re-applied on top (all of its lists, for an account without any yet).
+// Sign-in state; a signed-in user gets the account's lists with this device's edits on top.
 async function loadAccount() {
   const join = new URLSearchParams(location.search).get('join');
   _joinToken = /^bbi_[\w-]+$/.test(join || '') ? join : null;
   if (join !== null) history.replaceState(null, '', '/');
-  // The base of the lists this page starts on (another tab may save before /api/me answers).
-  try { _base = JSON.parse(_read(SYNC_BASE_KEY)); } catch (_) { _base = null; }
+  _base = _readJSON(SYNC_BASE_KEY);  // read first: another tab may save before /api/me answers
   try {
     const res = await fetch('/api/me', { cache: 'no-store' });
     if (!res.ok) return;
@@ -35,7 +32,7 @@ async function loadAccount() {
       showToast('Sign out first', true);
       _joinToken = null;
     }
-    // The session ended on its own (30 days unused): say so; cars stay on this device only.
+    // The session ended on its own (30 days unused).
     if (!account && accountEnabled && _read('bb_signed_in')) showToast('Signed out', true, { sticky: true });
     _store('bb_signed_in', account ? '1' : null);
     if (!account) { _setBase(null); return; }
@@ -58,10 +55,8 @@ function _unsaved() {
 // PUT the lists, based on version _prefsRev; on success they are the new sync base.
 async function _sendPrefs() {
   const sent = JSON.stringify({ cars, homes }), rev = _prefsRev;
-  const res = await fetch('/api/me/prefs', {
-    method: 'PUT', headers: { 'Content-Type': 'application/json' }, keepalive: true,
-    body: JSON.stringify({ cars, homes, rev: rev ?? undefined }),
-  }).catch(() => null);
+  const res = await sendJSON('/api/me/prefs', { cars, homes, rev: rev ?? undefined }, 'PUT', { keepalive: true })
+    .catch(() => null);
   if (res?.ok && _prefsRev === rev) {  // else a newer save or read moved on meanwhile
     _setBase(sent);
     try { _prefsRev = (await res.json()).rev ?? null; } catch (_) { _prefsRev = null; }
@@ -69,16 +64,14 @@ async function _sendPrefs() {
   return res;
 }
 
-// Save the lists to the account. Another device saved first (409): re-read, re-apply
-// our edits on top of its lists, and save once more.
+// Saves the lists; on a 409 (another device saved first) rebases and saves once more.
 async function _pushPrefs(retry = true) {
   const res = await _sendPrefs();
   if (res?.status === 409 && retry && await _pullPrefs()) return _pushPrefs(false);
   if (!res?.ok) showToast('Couldn’t save to your account', true);
 }
 
-// The page is being hidden (iOS may freeze or end it): send unsaved edits at once,
-// outside the queue. A refusal is rebased at the next launch or return.
+// The page is being hidden: send unsaved edits at once, outside the queue.
 function sendPrefsNow() {
   if (!account) return;
   clearTimeout(_syncTimer);
@@ -86,7 +79,7 @@ function sendPrefsNow() {
   if (_unsaved()) _sendPrefs();
 }
 
-// Called by savePrefs(): upload cars and homes shortly after the last change.
+// Uploads cars and homes shortly after the last change.
 function syncPrefs() {
   if (!account) return;
   clearTimeout(_syncTimer);
@@ -109,9 +102,8 @@ const _sameList = (a, b) => a.length === b.length && a.every((x, i) => _itemKey(
 // Where a car or home is: these fields change together.
 const _SPOT = ['lat', 'lon', 'loc_rev', 'side', 'address'];
 
-// Three-way merge into the local item `m` (kept as the same object): each field this
-// device changed since `b` keeps its value, the others take the server's (`s`). The
-// spot goes as one, and a server spot with a higher version wins (auth._merge_cars).
+// Three-way merge into `m` in place: fields changed since `b` keep theirs, others take `s`'s;
+// the spot goes as one, a server spot with a higher version winning (auth._merge_cars).
 function _mergeItem(m, b, s) {
   const changed = k => JSON.stringify(m[k]) !== JSON.stringify(b[k]);
   const spotHere = _SPOT.some(changed) && !((s.loc_rev || 0) > (m.loc_rev || 0));
@@ -124,9 +116,7 @@ function _mergeItem(m, b, s) {
   return Object.assign(m, out);
 }
 
-// `local` with this device's edits since `base` re-applied on top of `server`: its
-// additions and removals by id, its changed fields per item. An item removed on the
-// server stays removed. Local items are updated in place.
+// `local`'s edits since `base` re-applied on top of `server` (additions, removals, fields).
 function _rebase(local, base, server) {
   const was = new Map(base.map(x => [x.id, x]));
   const mine = new Map(local.map(x => [x.id, x]));
@@ -141,9 +131,8 @@ function _rebase(local, base, server) {
   return out;
 }
 
-// Take the account's lists (`me`: /api/me) with this device's unsaved edits re-applied,
-// against the saved sync base. Without one, the account's lists win; an account
-// without any takes this device's. Draws the result once the app is up.
+// Takes the account's lists with this device's edits on top (no base: the account's win,
+// unless it has none).
 function _takeAccountLists(me) {
   const server = me.prefs || { cars: [], homes: [] };
   const base = _base || (me.prefs ? JSON.parse(JSON.stringify({ cars, homes })) : { cars: [], homes: [] });
@@ -165,7 +154,7 @@ function _takeAccountLists(me) {
   for (const h of homes) if (homeAt.get(h.id) !== spot(h)) { delete homeSchedules[h.id]; checkHome(h.id); }
 }
 
-// Read the account's lists and take them (_takeAccountLists); false if that failed.
+// Reads and takes the account's lists; false if that failed.
 async function _pullPrefs() {
   const res = await fetch('/api/me', { cache: 'no-store' }).catch(() => null);
   if (!res?.ok) return false;
@@ -183,9 +172,7 @@ async function _pullPrefs() {
   return true;
 }
 
-// Back in the foreground: another device may have changed the lists.
-// Push our own edits first, then take the account's; edits still unsaved (a failed
-// or refused save) are saved again.
+// Back in the foreground: push our edits, then take the account's lists.
 async function refreshFromAccount() {
   if (!account) return;
   await _flushPrefs();
@@ -195,9 +182,9 @@ async function refreshFromAccount() {
 
 // ── Account sections of the Settings tab ──────────────────────────────────────
 // A row: a button with onClick, else plain text.
-function _menuItem(text, onClick) {
+function _menuItem(text, onClick, danger = false) {
   const el = document.createElement(onClick ? 'button' : 'div');
-  el.className = 'menu-item';
+  el.className = danger ? 'menu-item danger' : 'menu-item';
   if (onClick) { el.type = 'button'; el.addEventListener('click', onClick); }
   el.textContent = text;
   return el;
@@ -222,19 +209,17 @@ async function _leaveAccount(request) {
   location.reload();
 }
 
-// Asks first, as removing a car does. In a shared account this leaves it; the others keep it.
+// Deletes the account, or leaves a shared one (asked first).
 function _deleteAccountItem() {
   const shared = family.length > 1;
-  const el = _menuItem(shared ? 'Leave account' : 'Delete account', async () => {
+  return _menuItem(shared ? 'Leave account' : 'Delete account', async () => {
     const ok = shared
       ? await askConfirm('Leave this account?', 'You lose access to its cars and homes. The others keep them.', 'Leave')
       : await askConfirm('Delete your account?', 'Its saved cars and homes are deleted too. This can’t be undone.', 'Delete');
     if (!ok) return;
     _syncTimer = null;
     _leaveAccount(() => fetch('/api/me', { method: 'DELETE' }));
-  });
-  el.classList.add('danger');
-  return el;
+  }, true);
 }
 
 // ── Passkeys (WebAuthn): sign in, or make an account ──
@@ -244,21 +229,11 @@ const _b64uToBuf = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, 
 const _bufToB64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf)))
   .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 
-async function _errorText(res, fallback) {
-  try {
-    const detail = (await res.json()).detail;
-    if (typeof detail === 'string') return detail;
-  } catch (_) {}
-  return fallback;
-}
-
 // One WebAuthn ceremony: the server's options, the browser's answer, the server's check.
 // Throws with a message for the person; a prompt they cancel throws NotAllowedError.
 async function _passkeyCeremony(create, optionsUrl, body, verifyUrl) {
-  const res = await fetch(optionsUrl, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: body ? JSON.stringify(body) : undefined });
-  if (!res.ok) throw new Error(await _errorText(res, 'Passkeys aren’t available'));
+  const res = await sendJSON(optionsUrl, body);
+  if (!res.ok) throw new Error(await errorText(res, 'Passkeys aren’t available'));
   const opts = await res.json();
   opts.challenge = _b64uToBuf(opts.challenge);
   for (const c of [...(opts.excludeCredentials || []), ...(opts.allowCredentials || [])]) {
@@ -274,11 +249,9 @@ async function _passkeyCeremony(create, optionsUrl, body, verifyUrl) {
         transports: r.getTransports?.() || [] }
     : { authenticatorData: _bufToB64u(r.authenticatorData), clientDataJSON: _bufToB64u(r.clientDataJSON),
         signature: _bufToB64u(r.signature), userHandle: r.userHandle ? _bufToB64u(r.userHandle) : null };
-  const done = await fetch(verifyUrl, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ id: cred.id, rawId: _bufToB64u(cred.rawId), type: cred.type,
-      response: answer, clientExtensionResults: cred.getClientExtensionResults() }) });
-  if (!done.ok) throw new Error(await _errorText(done, 'Couldn’t verify the passkey'));
+  const done = await sendJSON(verifyUrl, { id: cred.id, rawId: _bufToB64u(cred.rawId), type: cred.type,
+    response: answer, clientExtensionResults: cred.getClientExtensionResults() });
+  if (!done.ok) throw new Error(await errorText(done, 'Couldn’t verify the passkey'));
 }
 
 // Canceled: nothing to say. The browser's own errors (DOMException) are not for people.
@@ -288,7 +261,7 @@ function _passkeyFailed(e) {
 }
 async function _passkeySignIn() {
   try {
-    await _passkeyCeremony(false, '/auth/passkey/login/options', null, '/auth/passkey/login/verify');
+    await _passkeyCeremony(false, '/auth/passkey/login/options', undefined, '/auth/passkey/login/verify');
     location.reload();
   } catch (e) { _passkeyFailed(e); }
 }
@@ -303,12 +276,11 @@ async function _passkeyCreate(name) {
 // ── Invites: a single-use link that adds someone to this account ──────────────
 async function _makeInvite() {
   const res = await fetch('/api/me/invite', { method: 'POST' }).catch(() => null);
-  if (!res?.ok) { showToast(res ? await _errorText(res, 'Couldn’t make an invite') : 'Couldn’t make an invite', true); return; }
+  if (!res?.ok) { showToast(res ? await errorText(res, 'Couldn’t make an invite') : 'Couldn’t make an invite', true); return; }
   _inviteLink = await res.json();
   renderAccountSection();
 }
-// Copies link.url; where the clipboard is refused, the link shows in a field instead
-// (link.field, focused once drawn).
+// Copies link.url; where the clipboard is refused, shows it in a field instead.
 function _copyItems(label, link) {
   if (link.shown) {
     const field = link.field = Object.assign(document.createElement('input'), {
@@ -331,8 +303,7 @@ function _inviteItems() {
   return [..._copyItems('Copy invite link', _inviteLink), _note(`Works once, for ${_inviteLink.days} days.`)];
 }
 
-// ── Calendar subscription: a secret link a calendar app polls (sweeping of the cars,
-// pickups of the homes, holidays), with a reminder the evening before each. ──────
+// ── Calendar subscription: a secret link a calendar app polls ─────────────────
 async function _makeCalendarLink() {
   await _flushPrefs();
   const res = await fetch('/api/me/calendar', { method: 'POST' }).catch(() => null);
@@ -353,24 +324,15 @@ function _calendarItems() {
   if (_calendarUrl) {
     const a = Object.assign(document.createElement('a'), {
       className: 'menu-item', href: _calendarUrl.webcal, textContent: 'Subscribe in Calendar' });
-    items.push(a, ..._copyItems('Copy link', _calendarUrl),
-      _note('Shown once'));
+    items.push(a, ..._copyItems('Copy link', _calendarUrl), _note('Shown once'));
   } else {
-    items.push(_menuItem(calendarOn ? 'New calendar link' : 'Add to calendar',
-                         _makeCalendarLink));
+    items.push(_menuItem(calendarOn ? 'New calendar link' : 'Add to calendar', _makeCalendarLink));
   }
-  if (calendarOn) {
-    const off = _menuItem('Turn off calendar link', _stopCalendar);
-    off.classList.add('danger');
-    items.push(off);
-  }
+  if (calendarOn) items.push(_menuItem('Turn off calendar link', _stopCalendar, true));
   return items;
 }
 
-// ── Notifications (Web Push, api/push.py): reminders of the account's cars' sweeps and
-// its homes' trash days on this device, at the times this person picks (auth.Notify: the
-// same on all their devices). iPhone: the home-screen app only (Safari has no PushManager),
-// asked from a tap. ──────────────────────────────────────────────────────────────────
+// ── Notifications (Web Push): reminders on this device at the times picked ────
 const _pushOk = 'PushManager' in window && 'serviceWorker' in navigator && 'Notification' in window;
 let _pushOn = false;  // this device is subscribed
 const _pushSub = async () => (await navigator.serviceWorker.ready).pushManager.getSubscription();
@@ -391,8 +353,7 @@ async function _pushTurnOn() {
     const sub = await reg.pushManager.subscribe({
       userVisibleOnly: true, applicationServerKey: _b64uToBuf((await keyRes.json()).key) });
     await _flushPrefs();  // the reminders are of the account's saved cars
-    const res = await fetch('/api/push', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(sub) });
+    const res = await sendJSON('/api/push', sub);
     if (!res.ok) { await sub.unsubscribe(); throw new Error('subscribe'); }
     _pushOn = true;
   } catch (_) { showToast('Couldn’t turn on notifications', true); }
@@ -401,8 +362,7 @@ async function _pushTurnOn() {
 async function _pushOff() {
   const sub = await _pushSub().catch(() => null);
   if (sub) {
-    await fetch('/api/push', { method: 'DELETE', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => null);
+    await sendJSON('/api/push', { endpoint: sub.endpoint }, 'DELETE').catch(() => null);
     await sub.unsubscribe().catch(() => {});
   }
   _pushOn = false;
@@ -418,9 +378,7 @@ function _pick(label, key, options) {
   sel.value = _notify[key] ?? '';
   sel.addEventListener('change', async () => {
     const next = { ..._notify, [key]: sel.value === '' ? null : Number(sel.value) };
-    const res = await fetch('/api/me/notify', {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(next) })
-      .catch(() => null);
+    const res = await sendJSON('/api/me/notify', next, 'PUT').catch(() => null);
     if (res?.ok) _notify = next;
     else { sel.value = _notify[key] ?? ''; showToast('Couldn’t save', true); }
   });
@@ -463,21 +421,18 @@ function _signedInSection() {
   return _section('Account', rows);
 }
 
-// Settings (as iOS orders it): who you are first, the calendar link and notifications after Appearance,
-// deleting the account last and apart (a destructive action kept away from the rest).
-// Without sign-in on the server, none of them.
+// The Settings tab's account sections (none without sign-in on the server); deleting is last.
 function renderAccountSection() {
   const fill = (id, nodes) => document.getElementById(id).replaceChildren(...(accountEnabled ? nodes : []));
   fill('set-account', account ? _signedInSection() : _signedOutSection());
   fill('set-calendar', account ? _section('Calendar', _calendarItems()) : []);
   fill('set-notify', account && _pushOk ? _section('Notifications', _notifyItems()) : []);
-  // Signed out (or no sign-in): what this device keeps can be cleared here.
   document.getElementById('set-danger').replaceChildren(...(account ? (accountEnabled ? _section('', [_deleteAccountItem()]) : [])
     : (cars.length || homes.length) && !_read('bb_signed_in') ? _section('', [_clearSavedItem()]) : []));
 }
 // Removes every car and home saved on this device (asked first).
 function _clearSavedItem() {
-  const el = _menuItem('Remove all saved', async () => {
+  return _menuItem('Remove all saved', async () => {
     if (!await askConfirm('Remove all saved cars and homes?', 'They are removed from this device.', 'Remove')) return;
     clearSelection();
     _setBase(null);  // a later sign-in takes the account's lists, never "all removed here"
@@ -487,7 +442,5 @@ function _clearSavedItem() {
     updateCarMarkers(); updateHomeMarkers(); renderHomePanel();
     renderAccountSection();
     showToast('Saved cars and homes removed');
-  });
-  el.classList.add('danger');
-  return el;
+  }, true);
 }

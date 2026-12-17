@@ -33,7 +33,7 @@ def ymd(d):
     return {"y": d.year, "m": d.month, "d": d.day}
 
 
-# ── Holiday files ────────────────────────────────────────────────────────────
+# -- Holiday files
 
 
 @pytest.mark.parametrize("city", sorted(CITIES))
@@ -211,7 +211,7 @@ def test_for_region_is_the_client_copy():
     assert set(reg) == set(REGIONS["bay_area"]["cities"])
 
 
-# ── Sweep dates: Python vs urgency.js ────────────────────────────────────────
+# -- Sweep dates: Python vs urgency.js
 
 
 @pytest.fixture(scope="module")
@@ -315,13 +315,13 @@ def test_daytime_only_holiday_rule_is_the_same_in_js():
 def test_sweep_days_skip_city_holidays():
     entries = {"even": [["W", "", "8AM-10AM"]], "odd": []}
     nov4, nov18 = datetime.date(2026, 11, 4), datetime.date(2026, 11, 18)
-    days = schedule.sweep_days(entries, "oakland", nov4, nov18)
+    days = list(schedule.sweep_days(entries, "oakland", nov4, nov18))
     assert [d for d, _ in days] == [nov4, nov18]
-    days = schedule.sweep_days(entries, "berkeley", nov4, nov18)
+    days = list(schedule.sweep_days(entries, "berkeley", nov4, nov18))
     assert len(days) == 3
 
 
-# ── Weekly trash days ────────────────────────────────────────────────────────
+# -- Weekly trash days
 
 
 def _days(city, weekday, start, n=21):

@@ -4,11 +4,9 @@ Build data/oakley/StreetSweeping.geojson from the city's alphabetical sweeping l
 sweeping route lines and the county's TIGER/Line streets (all fetched by
 scripts/rebuild_city_data.py oakley).
 
-Usage (from repo root):  python scripts/build_oakley_geojson.py
 Input:  data/oakley/Street-Sweeping-List.pdf      street, route, "2nd & 4th Monday of each month"
         data/oakley/routes.geojson                route lines (which streets are swept)
         data/oakley/tl_2026_06013_edges.zip       Contra Costa County streets
-Output: data/oakley/StreetSweeping.geojson
 
 The swept blocks are the streets along a route line; each takes its street's schedule from
 the list (the route lines' own labels disagree with it). A street the list gives several

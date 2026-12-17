@@ -3,10 +3,8 @@
 Build data/san_ramon/StreetSweeping.geojson from the city's sweeping zones and the
 county's TIGER/Line streets (both fetched by scripts/rebuild_city_data.py san_ramon).
 
-Usage (from repo root):  python scripts/build_san_ramon_geojson.py
 Input:  data/san_ramon/zones.geojson               zone polygons named by schedule
         data/san_ramon/tl_2026_06013_edges.zip     Contra Costa County streets
-Output: data/san_ramon/StreetSweeping.geojson
 
 Each street block takes the zone holding most of it, on both sides. The "Commercial" zone
 has no published day (POSTED).

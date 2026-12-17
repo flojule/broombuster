@@ -20,6 +20,7 @@ import requests
 import shapely
 import yaml
 
+from broombuster import config, normalize
 from broombuster.config import REPO_ROOT
 
 _TIMEOUT_S = 120
@@ -34,7 +35,7 @@ OAKLAND = "https://services.arcgis.com/9tC74aDHuml0x5Yz/arcgis/rest/services"
 AFDC = "https://developer.nlr.gov/api/alt-fuel-stations/v1.json"  # NREL's API, renamed NLR in 2025
 
 
-# ── Fetching ──────────────────────────────────────────────────────────────────
+# -- Fetching
 
 
 def _get(url: str, **params) -> requests.Response:
@@ -201,7 +202,7 @@ def _clean(geom, min_area: float):
     return shapely.MultiPolygon(keep) if keep else shapely.Polygon()
 
 
-# ── Parking rules ─────────────────────────────────────────────────────────────
+# -- Parking rules
 
 _BERKELEY_RPP = (
     "Without a permit: 2 hours, generally Mon–Fri 8 AM–7 PM; the signs give each block's hours."
@@ -244,7 +245,7 @@ def oakland_parking():
     return _out(gdf, lambda r: f"Permit area {permit_area(r['RPP_ZONE'])}", _OAKLAND_RPP, asof)
 
 
-# ── Permit areas (the map's) ──────────────────────────────────────────────────
+# -- Permit areas (the map's)
 # Each city's published area boundaries: where residents can get the area's permit. The
 # curbs above say which blocks are restricted; the area is what the map draws and what
 # applies to a car anywhere inside it.
@@ -374,7 +375,7 @@ def sf_parking_all():
     return pd.concat(parts, ignore_index=True)
 
 
-# ── Meters ────────────────────────────────────────────────────────────────────
+# -- Meters
 
 
 def berkeley_meters():
@@ -414,7 +415,7 @@ def sf_meters():
     )
 
 
-# ── Chicago winter bans ───────────────────────────────────────────────────────
+# -- Chicago winter bans
 
 
 def chicago_winter():
@@ -442,34 +443,7 @@ def chicago_winter():
     return pd.concat(parts, ignore_index=True)
 
 
-# ── Evacuation zones ──────────────────────────────────────────────────────────
-
-
-def _evac(gdf, asof, prefix):
-    gdf = gdf[gdf["zone_id"].astype(str).str.upper().str.startswith(prefix)]
-    return _out(
-        gdf,
-        lambda r: f"Evacuation zone {r['zone_id']}",
-        "Genasys Protect zone: alerts and evacuation orders name it.",
-        asof,
-    )
-
-
-def berkeley_evac():
-    gdf, asof = arcgis(
-        f"{BERKELEY}/cob_evacuation_zones/FeatureServer/109",
-        where="city_abbr = 'BER'",
-        fields="zone_id,city_abbr",
-    )
-    return _evac(gdf, asof, "")
-
-
-def oakland_evac():
-    gdf, asof = arcgis(f"{OAKLAND}/Zonehaven_OKL/FeatureServer/0", fields="zone_id")
-    return _evac(gdf, asof, "")
-
-
-# ── EV charging (NREL / NLR Alternative Fuels Data Center) ────────────────────
+# -- EV charging (NREL / NLR Alternative Fuels Data Center)
 
 # ZIP codes covering each city (the AFDC query takes a ZIP list; results are then
 # clipped to the city's bbox). One request per city keeps DEMO_KEY's hourly limit.
@@ -484,8 +458,6 @@ _ZIPS = {
 
 def ev(city_key: str, bbox) -> geopandas.GeoDataFrame:
     """Public EV charging stations of a city, inside bbox [lat_min, lon_min, lat_max, lon_max]."""
-    from broombuster import config
-
     lat0, lon0, lat1, lon1 = bbox
     data = _get(
         AFDC,
@@ -519,7 +491,7 @@ def ev(city_key: str, bbox) -> geopandas.GeoDataFrame:
     )
 
 
-# ── Farmers markets (hand list) ───────────────────────────────────────────────
+# -- Farmers markets (hand list)
 
 
 def markets(city_key: str) -> geopandas.GeoDataFrame:
@@ -547,14 +519,12 @@ def markets(city_key: str) -> geopandas.GeoDataFrame:
     )
 
 
-# ── Tables (no geometry) ──────────────────────────────────────────────────────
+# -- Tables (no geometry)
 
 
 def chicago_permit_zones() -> pd.DataFrame:
     """Chicago's residential permit zones by address range (active rows only):
     street (normalize.street_name_typed key), low, high, side (O / E / B), zone."""
-    from broombuster import normalize
-
     rows = _get(
         "https://data.cityofchicago.org/resource/u9xt-hiju.json",
         **{"$limit": 50000, "$where": "status = 'ACTIVE'"},
@@ -584,7 +554,7 @@ def chicago_permit_zones() -> pd.DataFrame:
 TABLES = {"chicago_all": {"permit_zones": chicago_permit_zones}}
 
 
-# ── Registry ──────────────────────────────────────────────────────────────────
+# -- Registry
 # theme -> {city -> source}; a source is a callable of the city's manifest.
 SOURCES = {
     "parking": {
@@ -602,23 +572,11 @@ SOURCES = {
         ck: (lambda c, ck=ck: ev(ck, c["bbox"]))
         for ck in ("berkeley", "oakland", "alameda", "san_francisco", "chicago_all")
     },
-    "evac": {"berkeley": lambda c: berkeley_evac(), "oakland": lambda c: oakland_evac()},
     "markets": {
         ck: (lambda c, ck=ck: markets(ck))
         for ck in ("berkeley", "oakland", "alameda", "san_francisco", "chicago_all")
     },
 }
-
-# Who to credit for each theme's data (shown in the Me tab).
-ATTRIBUTION = {
-    "parking": "Cities of Berkeley and Oakland (ArcGIS), DataSF (PDDL)",
-    "meters": "Cities of Berkeley and Oakland (ArcGIS), DataSF (PDDL)",
-    "winter": "City of Chicago Data Portal",
-    "ev": "U.S. DOE Alternative Fuels Data Center",
-    "evac": "Genasys Protect zones via the Cities of Berkeley and Oakland",
-    "markets": "Market operators (kept by hand, data/places/markets.yaml)",
-}
-
 
 # Themes whose map points carry their rule for the tap popup (a market's days and hours,
 # a charger's ports); the others' rule text comes from /api/rules.

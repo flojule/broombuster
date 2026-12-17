@@ -1,6 +1,5 @@
-// ── "Add here" menu: right-click, or a long press on touch (as in Google / Apple Maps) ──
-// While placing, a mouse right-click moves the target there and sets the spot; a finger
-// resting on the map (Android fires contextmenu for it) does nothing.
+// ── "Add here" menu: right-click, or a long press on touch ────────────────────
+// While placing, a mouse right-click sets the spot there; a resting finger does nothing.
 let _touchAt = -Infinity;  // time of the last touch on the map
 const _fromTouch = e => (e.pointerType ? e.pointerType !== 'mouse' : !!e.sourceCapabilities?.firesTouchEvents)
   || e.timeStamp - _touchAt < 1000;
@@ -15,9 +14,7 @@ mapDiv.addEventListener('contextmenu', e => {
   }
   openCtxMenu(at, e.clientX, e.clientY);
 });
-// Held still for 500 ms with one finger; a pan, a second finger or lifting cancels it.
-// A ring fills at the finger meanwhile (styles.css #press-ring); a short buzz marks the
-// menu opening (Android; iOS Safari has no vibration).
+// A long press: one finger held still 500 ms, a ring filling meanwhile (styles.css #press-ring).
 let _press = null;  // AbortController of the pending press
 const pressRing = document.getElementById('press-ring');
 mapDiv.addEventListener('touchstart', e => {
@@ -28,13 +25,13 @@ mapDiv.addEventListener('touchstart', e => {
   const ac = _press = new AbortController(), opts = { passive: true, signal: ac.signal };
   pressRing.style.left = x0 + 'px';
   pressRing.style.top = y0 + 'px';
-  pressRing.hidden = false;  // shown, its animation restarts (styles.css)
+  pressRing.hidden = false;
   const timer = setTimeout(() => {
     ac.abort();
     const rect = mapDiv.getBoundingClientRect(), at = map.unproject([x0 - rect.left, y0 - rect.top]);
     openCtxMenu(at, x0, y0);
     navigator.vibrate?.(10);
-    // Lifting the finger must not also tap the map (or close the menu it just opened).
+    // Lifting the finger must not also tap the map.
     mapDiv.addEventListener('touchend', ev => ev.preventDefault(), { once: true, passive: false });
   }, 500);
   ac.signal.addEventListener('abort', () => { clearTimeout(timer); pressRing.hidden = true; });
@@ -46,52 +43,28 @@ mapDiv.addEventListener('touchstart', e => {
   mapDiv.addEventListener('touchcancel', () => ac.abort(), opts);
 }, { passive: true });
 
-// Holistic Escape (and Back, js/ui.js): dismiss whichever transient UI is open (one layer
-// per press), then close the open item, then (Escape only) shrink the sheet.
+// Escape (and Back): closes a menu or placing, else the open item, else (Escape) lowers the sheet.
 function dismissLayer(lower = true) {
   if (confirmDialog.open) return;  // the dialog cancels itself
-  let dismissed = false;
-  if (closeMenu(true))                     dismissed = true;
-  if (placing)                             { stopPlacing();  dismissed = true; }
-  if (dismissed) return;
-  if (_selectedId) { clearSelection(); btnAdd.focus(); return; }
-  if (lower && !isDesktop()) lowerSheet();
+  const closed = closeMenu(true);
+  if (placing) stopPlacing();
+  else if (closed) return;
+  else if (_selectedId) { clearSelection(); btnAdd.focus(); }
+  else if (lower && !isDesktop()) lowerSheet();
 }
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
-  // Editable fields own Escape locally (cancel rename / close name input);
-  // don't cascade into dismissing layers or deselecting the card.
-  const ae = document.activeElement;
-  if (ae && (ae.isContentEditable || ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) return;
-  dismissLayer();
+  if (e.key === 'Escape' && !isEditingIn(document.body)) dismissLayer();
 });
 
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-function abbreviate(s) {
-  if (!s) return s;
-  return s
-    .replace(/\bAvenue\b/gi, 'Ave').replace(/\bBoulevard\b/gi, 'Blvd')
-    .replace(/\bStreet\b/gi, 'St').replace(/\bDrive\b/gi, 'Dr')
-    .replace(/\bCourt\b/gi, 'Ct').replace(/\bPlace\b/gi, 'Pl')
-    .replace(/\bLane\b/gi, 'Ln').replace(/\bRoad\b/gi, 'Rd')
-    .replace(/\bNorth\b/gi, 'N').replace(/\bSouth\b/gi, 'S')
-    .replace(/\bEast\b/gi, 'E').replace(/\bWest\b/gi, 'W');
-}
-
-// ── Cities / regions ──────────────────────────────────────────────────────────
-// The areas (/api/cities), kept on this device: the map opens on the last copy
-// (loadStoredCities), its streets too (_citiesSettled, js/map.js ensureTiles); an answer
-// with a new tiles_version remounts them. A first visit mounts the streets once the load
-// answered or failed; a failed load keeps the copy and retries every 5 s until it answers.
-// Returns whether it answered. index.html preloads the request.
+// ── Regions (/api/cities), kept on this device; a failed load retries every 5 s ──
 const CITIES_KEY = 'bb_cities';
 let _citiesRetry = 0;
-let _citiesSettled = false;
+let _citiesSettled = false;  // answered or failed once (or a stored copy): the streets can mount
 function loadStoredCities() {
-  try { regions = JSON.parse(_read(CITIES_KEY)) || {}; } catch (_) { regions = {}; }
+  regions = _readJSON(CITIES_KEY) || {};
   if (Object.keys(regions).length) _citiesSettled = true;
 }
+// Returns whether it answered.
 async function loadCities() {
   let ok = false;
   try {
@@ -114,19 +87,15 @@ async function loadCities() {
   return ok;
 }
 
-// ── Saved cars + homes (this browser only) ───────────────────────────────────
+// ── Saved cars and homes on this device ───────────────────────────────────────
 const PREFS_KEY = 'bb_prefs';
 function loadPrefs() {
-  let p = {};
-  try { p = JSON.parse(_read(PREFS_KEY)) || {}; } catch (_) {}
+  const p = _readJSON(PREFS_KEY) || {};
   cars = Array.isArray(p.cars) ? p.cars : [];
   homes = Array.isArray(p.homes) ? p.homes : [];
-  // Cars saved before colors were stored keep the color their position gave them.
   cars.forEach((c, i) => { c.color ||= CAR_COLORS[i % CAR_COLORS.length]; });
 }
-// Version a car's position change so a stale device can't overwrite it (the server
-// keeps the higher version; see auth._merge_cars). The version is the clock in seconds,
-// so a later move outranks an earlier one made on another device.
+// A car's position version (the server keeps the higher; auth._merge_cars): the clock in seconds.
 function touchCarLocation(car) {
   car.loc_rev = Math.max((car.loc_rev || 0) + 1, Math.floor(Date.now() / 1000));
 }
@@ -135,27 +104,24 @@ function savePrefs() {
   syncPrefs();
 }
 
-// Coarse position from the IP address (ISP routing point, often a city or more
-// off): used only to pick the region, never to place the map.
+// Coarse position from the IP address: picks the region only.
 async function getIPLocation() {
   try {
-    const r = await fetch('/api/locate');
-    const d = await r.json();
+    const d = await (await fetch('/api/locate')).json();
     if (d.lat != null && d.lon != null) return { lat: d.lat, lon: d.lon, region: d.region };
   } catch (_) {}
   return null;
 }
 
-// Device position (Wi-Fi/GPS) when the user already allowed it: no prompt on load.
+// The device position only when already allowed (no prompt).
 async function getPermittedGPS() {
   try {
-    const p = await navigator.permissions.query({ name: 'geolocation' });
-    if (p.state !== 'granted') return null;
+    if ((await navigator.permissions.query({ name: 'geolocation' })).state !== 'granted') return null;
   } catch (_) { return null; }
   return new Promise(resolve => getGPS((lat, lon) => resolve({ lat, lon }), () => resolve(null)));
 }
 
-// A button that reads the device position: busy while waiting, error as a toast.
+// A button that reads the device position: busy while waiting, an error as a toast.
 function locateWith(btn, onFix) {
   const done = () => { btn.disabled = false; btn.classList.remove('busy'); };
   btn.disabled = true; btn.classList.add('busy');
@@ -164,10 +130,10 @@ function locateWith(btn, onFix) {
 }
 
 function getGPS(onSuccess, onError) {
-  if (!navigator.geolocation) { onError?.('Location isn’t available here.'); return; }
+  if (!navigator.geolocation) { onError('Location isn’t available here.'); return; }
   navigator.geolocation.getCurrentPosition(
     pos => onSuccess(pos.coords.latitude, pos.coords.longitude, pos.coords.accuracy),
-    err => onError?.(err.code === err.PERMISSION_DENIED ? 'Location off' : 'No location'),
+    err => onError(err.code === err.PERMISSION_DENIED ? 'Location off' : 'No location'),
     { enableHighAccuracy: true, timeout: 10000 }
   );
 }

@@ -172,11 +172,7 @@ def check(req: CheckRequest):
     """
     loc = _locate(req.lat, req.lon, req.region)
     address, pending = _address(loc, req.lat, req.lon, network=False)
-    even, odd = (
-        analysis.schedules_for_all_matching_rows(loc.gdf_3857, loc.resolved)
-        if loc.resolved
-        else ([], [])
-    )
+    even, odd = analysis.schedules_for_all_matching_rows(loc.gdf_3857, loc.resolved)
     inside = loc.resolved is not None or resolve.in_region(loc.region, req.lat, req.lon)
     city = loc.city_key if inside else None
     days = holidays.for_city_iso(city) if city else None
@@ -250,21 +246,17 @@ def rules(
     lat: float = Query(..., ge=-90.0, le=90.0),
     lon: float = Query(..., ge=-180.0, le=180.0),
     region: str | None = None,
-    kind: str = Query("car", pattern="^(car|home)$"),
     geocode: bool = True,
 ):
-    """What applies at a car (permit area, meter, winter ban) or a home (evacuation
-    zone), from the cities' extra layers. Each rule: {theme, label, rule,
-    asof, city}. geocode=false (the map's street card, asked at every stop): no new
-    address lookups, so Chicago's permit zone only when the address is cached."""
+    """What applies at a car: [{theme, label, rule, asof, city}] (permit area, meter, winter
+    ban, closure). geocode=false (the street card, asked at every stop): no new address
+    lookups, so Chicago's permit zone only when its address is cached."""
     region = _region(region, lat, lon)
     if not resolve.in_region(region, lat, lon):
         return {"region": region, "rules": []}
-    out = layers.rules_at(region, lat, lon, kind)
-    if kind == "car":
-        out += feeds.closures_near(region, lat, lon)
-        if city_for_point(lat, lon, region) == "chicago_all":
-            out += feeds.chicago_permit_zone(lat, lon, network=geocode)
+    out = layers.rules_at(region, lat, lon) + feeds.closures_near(region, lat, lon)
+    if city_for_point(lat, lon, region) == "chicago_all":
+        out += feeds.chicago_permit_zone(lat, lon, network=geocode)
     return {"region": region, "rules": out}
 
 
@@ -329,7 +321,7 @@ def calendar_feed(token: str):
     )
 
 
-# ── Notifications (api/push.py) ───────────────────────────────────────────────
+# -- Notifications (api/push.py)
 _B64URL = r"^[A-Za-z0-9_-]+=*$"
 
 

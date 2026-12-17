@@ -1,19 +1,48 @@
 // ── Per-car schedule checks ───────────────────────────────────────────────────
-// `loud`: tell the user about a slow server or an error (a check they asked for);
-// otherwise a failure only shows on the card, with Retry.
+// `loud`: a slow server or an error shows a toast (online); else only the card shows it.
 async function checkCar(car, loud = false) {
   const warmupTimer = loud && setTimeout(() => showToast('Server warming up'), 5000);
-  // Offline the card says so ("Offline · as of …"); a toast would only repeat the chip.
   const data = await loadSchedule(car.id, carSchedules, () => postCheck(car.lat, car.lon),
                                   loud ? msg => navigator.onLine && showToast(msg, true, { retry: () => checkCar(car, true) }) : null);
   clearTimeout(warmupTimer);
   if (data) { data._at = Date.now(); _saveSchedCache(); upgradeAddress(car, data); }
   updateCarMarkers();  // re-renders the cards (data, or the Retry state)
-  if (await loadRules(car, 'car')) renderCarsPanel();
+  if (await loadRules(car)) renderCarsPanel();
 }
 
-// /check answers without the Nominatim house number (it can take ~1 s); when
-// it flags one as possible, fetch the full server address and re-render.
+// Rules at a car (permit area, meter, ...): id -> [{theme, label, rule, asof, city}],
+// refetched when it moves and after RULES_TTL_MS. Returns whether new rules arrived.
+const placeRules = {};
+const _rulesAt = {};  // id -> "lat,lon@fetch time slot" the rules are for
+const RULES_TTL_MS = 30 * 60 * 1000;
+function forgetRules(id) { delete placeRules[id]; delete _rulesAt[id]; }
+async function loadRules(car) {
+  const at = `${car.lat},${car.lon}@${Math.floor(Date.now() / RULES_TTL_MS)}`;
+  if (_rulesAt[car.id] === at) return false;
+  _rulesAt[car.id] = at;
+  const q = new URLSearchParams({ lat: car.lat, lon: car.lon });
+  const region = regionAt(car.lat, car.lon);
+  if (region) q.set('region', region);
+  // A failure forgets only its own request (a newer one may be in flight).
+  const fail = () => { if (_rulesAt[car.id] === at) delete _rulesAt[car.id]; return false; };
+  try {
+    const res = await fetch('/api/rules?' + q);
+    if (!res.ok) return fail();
+    const rules = (await res.json()).rules || [];
+    if (_rulesAt[car.id] !== at) return false;  // moved meanwhile
+    placeRules[car.id] = rules;
+    return true;
+  } catch (_) { return fail(); }
+}
+function rulesBlockHTML(rules) {
+  if (!rules?.length) return '';
+  return '<div class="sec-label">Other rules</div><div class="sec">' + rules.map(r => {
+    const { text, detail } = ruleText(r);
+    return `<div class="ce-rule${r.warn ? ' warn' : ''}"><b>${esc(text)}</b>${detail ? ` <span>${esc(detail)}</span>` : ''}</div>`;
+  }).join('') + '</div>';
+}
+
+// /check leaves out the house number when slow to find; fetch it when flagged.
 async function upgradeAddress(car, sched) {
   if (!sched?.address_pending) return;
   const q = new URLSearchParams({ lat: car.lat, lon: car.lon });
@@ -22,7 +51,6 @@ async function upgradeAddress(car, sched) {
     const res = await fetch(`/api/address?${q}`);
     if (!res.ok) return;
     const { address } = await res.json();
-    // Ignore a stale answer: the car was re-checked (moved) meanwhile.
     if (!address || carSchedules[car.id] !== sched) return;
     sched.address = address;
     sched.address_pending = false;
@@ -30,15 +58,13 @@ async function upgradeAddress(car, sched) {
   } catch (_) {}
 }
 
-// Cars by sweeping verdict; feeds the tab's badge.
 function urgentCars() {
   const out = { today: [], tomorrow: [] };
   for (const car of cars) out[sweepUrgency(car)]?.push(car);
   return out;
 }
 
-// Each car's last /check answer, kept on this device with its time and position: offline
-// (a parking garage) the car's page still has its schedule, "as of" then.
+// Each car's last /check answer with its time and position, kept for offline use.
 const SCHED_KEY = 'bb_sched';
 function _saveSchedCache() {
   const out = {};
@@ -49,16 +75,14 @@ function _saveSchedCache() {
   _store(SCHED_KEY, JSON.stringify(out));
 }
 function loadSchedCache() {
-  let saved = {};
-  try { saved = JSON.parse(_read(SCHED_KEY)) || {}; } catch (_) {}
+  const saved = _readJSON(SCHED_KEY) || {};
   for (const c of cars) {
     const e = saved[c.id];
     if (e && e.lat === c.lat && e.lon === c.lon && !carSchedules[c.id]) carSchedules[c.id] = e.s;
   }
 }
 
-// The user moved a car (GPS, map or address): save it, show it, and re-check its street.
-// The old spot's schedule, side and rules no longer apply.
+// The user moved a car: save, show, and re-check it (the old spot's side and rules go).
 function moveCar(car, lat, lon) {
   car.lat = lat; car.lon = lon; touchCarLocation(car);
   delete car.side;
@@ -69,16 +93,11 @@ function moveCar(car, lat, lon) {
   return checkCar(car, true);
 }
 
-// ── Placement (cars and homes) ────────────────────────────────────────────────
-// Center-target flow: pan the map so the crosshair sits on the spot, then
-// "Set here" commits at the map center. The sheet lowers to its tab bar so the map
-// shows; it returns to its height after (or once a tab or a drag brings it up). A right-click sets an off-center spot (data.js).
-// Places (or, with an id, moves) a car or home; the banner shows its icon.
-// at: {lat, lon} to start from (a GPS fix, adjusted by hand before OK); else a new one
-// starts where you are, when the app knows (people add a car once they've parked).
+// ── Placement (cars and homes): pan the target onto the spot, then "Set here" ──
+const btnConfirmPlace = document.getElementById('btn-confirm-place');
+// Places (or, with editId, moves) a car or home, starting at `at`, else where you are.
 function startPlacing(editId = null, kind = 'car', at = null) {
   const p = placing = { kind, editId };
-  // The street under the target follows as the map moves (js/signs.js _placeBannerStreet).
   placeBannerText.innerHTML = icon(editId ? 'pin' : kind)
     + `<span><span class="sr-only">${editId ? 'Set location of' : 'Place'} ${kind}: </span><span class="pb-street">Pan to spot</span></span>`;
   if (!isDesktop()) setCompact(true);
@@ -94,8 +113,7 @@ function startPlacing(editId = null, kind = 'car', at = null) {
   if (at) { goHere(at.lat, at.lon); return; }
   if (editId) return;
   if (_here) { goHere(_here.lat, _here.lon); return; }
-  // No dot yet: a fix only if location is already allowed (no prompt), and only while
-  // this placement is on and the map hasn't been panned meanwhile.
+  // No dot yet: a permitted fix, unless placing ended or the map moved meanwhile.
   const c0 = map.getCenter();
   getPermittedGPS().then(fix => {
     if (fix && placing === p && map.getCenter().distanceTo(c0) < 1) goHere(fix.lat, fix.lon);
@@ -113,10 +131,8 @@ function stopPlacing() {
   syncHistory();
 }
 
-// Commit at the current map center (the point the crosshair marks).
 function confirmPlacementAtCenter() {
   if (!map || !placing) return;
-  // Zoomed out the target covers a block: zoom in on it first.
   if (map.getZoom() < PLACE_ZOOM) { map.easeTo({ zoom: PLACE_ZOOM + 1 }); return; }
   // A second click of a double-click lands on the map once the banner is gone: no zoom.
   map.doubleClickZoom.disable();
@@ -127,14 +143,13 @@ function confirmPlacementAtCenter() {
   if (kind === 'home') { if (editId) moveHome(editId, lat, lng); else addHome(lat, lng); return; }
   const car = editId && cars.find(c => c.id === editId);
   if (car) { moveCar(car, lat, lng); openItem(car.id); }
-  else addCar(lat, lng);  // a default name: renamed on its page
+  else addCar(lat, lng);
 }
 
 btnConfirmPlace.addEventListener('click', confirmPlacementAtCenter);
-btnCancelPlace.addEventListener('click', stopPlacing);
+document.getElementById('btn-cancel-place').addEventListener('click', stopPlacing);
 
-// ── "+": what to add (as the "+" on Find My's lists): a car or a home, placed with
-// the center target. Anchored menus (this and an item's "…") share the code below.
+// ── "+": add a car or a home ──────────────────────────────────────────────────
 const addMenu = document.getElementById('add-menu');
 menuButton(btnAdd, addMenu);
 addMenu.addEventListener('click', e => {
@@ -144,8 +159,7 @@ addMenu.addEventListener('click', e => {
   startPlacing(null, b.dataset.add);
 });
 
-// ── "…": the open item's settings (as the "…" on Apple Maps' place cards) ─────
-// Rebuilt each time it opens, for the item open then.
+// ── "...": the open item's settings, rebuilt each time it opens ───────────────
 const itemMenu = document.getElementById('item-menu');
 const _menuRow = (act, label, ic, danger) =>
   `<button role="menuitem" class="ctx-item${danger ? ' danger' : ''}" data-act="${act}">${icon(ic)} ${esc(label)}</button>`;
@@ -170,50 +184,57 @@ itemMenu.addEventListener('click', async e => {
   else if (act === 'address') entry?.querySelector('.ce-addr').startEdit();
   else if (act === 'rename') savedTitle.startEdit();
   else if (act === 'remove') {
-    // Focus goes back to "…" on Cancel, to "+" on the list once it is gone.
     if (!await askConfirm(`Remove ${name}?`, car ? 'Its location is forgotten.' : 'Its trash days are no longer shown.', 'Remove')) {
       btnItemMore.focus();
       return;
     }
-    const undo = car ? removeCar(car.id) : removeHome(item.id);
+    const undo = removeItem(item);
     (btnAdd.hidden ? savedSummary.querySelector('[data-parked]') : btnAdd)?.focus();  // nothing left: "Parked here"
     showToast(`${name} removed`, false, { ms: 6000, action: { label: 'Undo', run: () => {
       undo();
-      carsPanel.querySelector(`.car-entry[data-id="${CSS.escape(item.id)}"] .ce-header`)?.focus();  // focus back on its row
+      carsPanel.querySelector(`.car-entry[data-id="${CSS.escape(item.id)}"] .ce-header`)?.focus();
     } } });
   }
 });
 
-// Returns the undo: the car back where it was in the list, with its schedule.
-function removeCar(id) {
-  const i = cars.findIndex(c => c.id === id), car = cars[i], sched = carSchedules[id];
-  delete carSchedules[id];
-  cars = cars.filter(c => c.id !== id);
-  savePrefs();
-  updateCarMarkers();  // drops its marker and re-renders the cards
+// Removes a car or home; returns the undo (back in its place, with its schedule).
+function removeItem(item) {
+  const isCar = cars.includes(item), list = () => isCar ? cars : homes;
+  const scheds = isCar ? carSchedules : homeSchedules, i = list().indexOf(item), sched = scheds[item.id];
+  const show = () => { savePrefs(); if (isCar) updateCarMarkers(); else { updateHomeMarkers(); renderHomePanel(); } };
+  list().splice(i, 1);
+  delete scheds[item.id];
+  show();
   return () => {
-    if (cars.some(c => c.id === id)) return;
-    cars.splice(Math.min(i, cars.length), 0, car);
-    if (sched) carSchedules[id] = sched;
-    savePrefs();
-    updateCarMarkers();
-    if (!sched) checkCar(car);
+    if (list().some(x => x.id === item.id)) return;
+    list().splice(Math.min(i, list().length), 0, item);
+    if (sched) scheds[item.id] = sched;
+    show();
+    if (!sched) isCar ? checkCar(item) : checkHome(item.id);
   };
 }
 
-// ── Context menu: "Add car / home here" (right-click, or a long press on touch) ──
-// At the finger (or the pointer), as the other menus are (ui.js).
+// ── "Add car / home here" (right-click, or a long press on touch) ─────────────
+const ctxMenu = document.getElementById('ctx-menu');
+let _ctxAt = null;  // {lat, lon} pressed
 function openCtxMenu(lngLat, x, y) {
-  pendingLat = lngLat.lat; pendingLon = lngLat.lng;
+  _ctxAt = { lat: lngLat.lat, lon: lngLat.lng };
   openMenu(ctxMenu, null, { x, y });
 }
+for (const kind of ['car', 'home']) {
+  document.getElementById(`ctx-add-${kind}`).addEventListener('click', () => { closeMenu(); startPlacing(null, kind, _ctxAt); });
+}
 
-// Both go through placement from the spot pressed: adjusted, then Set here (F8).
-ctxAddCar.addEventListener('click', () => { closeMenu(); startPlacing(null, 'car', { lat: pendingLat, lon: pendingLon }); });
-ctxAddHome.addEventListener('click', () => { closeMenu(); startPlacing(null, 'home', { lat: pendingLat, lon: pendingLon }); });
+// Geocodes a typed address near an item; null (with a toast) when not found.
+async function findAddress(item, q) {
+  try {
+    const hit = await geocode(q, regionAt(item.lat, item.lon) || _region);
+    if (!hit) showToast('Address not found', true);
+    return hit;
+  } catch (_) { showToast('Couldn’t find the address', true); return null; }
+}
 
-// A new car at (lat, lon), named (else "Car", "Car 1", …: it can be renamed on its page);
-// its page opens with the schedule as it loads.
+// A new car at (lat, lon), named "Car", "Car 1", ... unless given; its page opens.
 function addCar(lat, lon, name = '') {
   const car = { id: newId(), name: name || defaultCarName(), lat, lon, color: nextCarColor() };
   touchCarLocation(car);
@@ -234,12 +255,10 @@ function defaultCarName() {
 }
 
 // ── Cards (cars and homes share the shell) ────────────────────────────────────
-// Region-local clock for a /check response (the car's region, not the selected one).
+// Region-local clock for a /check response.
 function schedNow(sched) { return regionNow(sched?.region || _region, undefined, sched?.tz); }
 
-// The car's side of the street: the one its owner picked, else null, and then both sides
-// count (a pin or a GPS fix lands either side of the centerline as easily; the server's
-// guess, car_side, only orders the sides).
+// The side its owner picked, else null (both sides count).
 function carSide(car) {
   return carSchedules[car.id] && (car.side === 'even' || car.side === 'odd') ? car.side : null;
 }
@@ -249,9 +268,7 @@ function _sweepEntries(car) {
   return BroomUrgency.entries(side === 'even' ? sched.schedule_even : side === 'odd' ? sched.schedule_odd
     : [...sched.schedule_even, ...sched.schedule_odd]);
 }
-// The car's verdict from the raw schedules against the live clock (the same rules as the
-// map color, so cards roll over when a window closes): 'today', 'tomorrow', 'check' (no
-// data there, or a day only the sign gives), 'safe'; null while its street loads.
+// The car's verdict on the live clock: 'today', 'tomorrow', 'check', 'safe'; null while loading.
 function sweepUrgency(car) {
   const sched = carSchedules[car.id];
   if (!sched) return null;
@@ -271,9 +288,7 @@ function _checkWords(car) {
   return { short: 'Check sign', long: expired ? `${noDatesText(_sweepEntries(car), now)}. Check the signs.` : 'Sweeping day: check the sign' };
 }
 
-// When to move, in words (urgency.js sweepDeadline): `short` for a Saved row, `long`
-// after "Move" (the car's page) or "Move <name>" (the Saved summary); null: nothing due.
-// A sweep starting at midnight is tonight's deadline, not tomorrow's.
+// When to move, in words: {short (a row), long (after "Move")}; null when nothing is due.
 function deadlineText(car) {
   const sched = carSchedules[car.id];
   const d = sched && sched.covered !== false && BroomUrgency.sweepDeadline(_sweepEntries(car), schedNow(sched), schedSkip(sched));
@@ -285,8 +300,7 @@ function deadlineText(car) {
   return { short: d.at ? `Tomorrow ${d.at}` : 'Tomorrow', long: d.at ? `tomorrow by ${d.at}` : 'tomorrow' };
 }
 
-// Nothing due: until when the car's side stays clear ("Clear until Thu 9AM", "Season
-// over"; js/signs.js clearUntilWords); null when none.
+// Nothing due: until when the car's side stays clear; null when none.
 function clearUntilText(car) {
   const sched = carSchedules[car.id];
   if (!sched || sched.covered === false) return null;
@@ -309,8 +323,7 @@ function _otherSideUnknown(car) {
   return [sched.schedule_even, sched.schedule_odd].some(r => BroomUrgency.entries(r).some(e => BroomUrgency.unknownReason(e.code, now)));
 }
 
-// Verdict: icon + words (never color alone): the short form shown, the long one read by
-// screen readers (U1). `words`: {short, long}, else the verdict's name.
+// Verdict: icon + short words shown, long words for screen readers (U1).
 function _statusHTML(u, words) {
   const ic = URGENCY[u].icon, short = words?.short || URGENCY[u].short, long = words?.long || short;
   return `<span class="ce-status" style="color:${URGENCY[u].color}">${ic ? icon(ic) + ' ' : ''}`
@@ -320,14 +333,12 @@ function _statusHTML(u, words) {
 // When a cached schedule was fetched, on the region clock: "2:10PM", "Nov 14 2:10PM".
 function _asOf(sched) {
   const at = regionNow(sched.region, new Date(sched._at), sched.tz), now = schedNow(sched);
-  const day = BroomUrgency.dayKey(at) === BroomUrgency.dayKey(now) ? '' : BroomUrgency.dayLabel(at).replace(/^\S+ /, '') + ' ';
+  const day = BroomUrgency.dayKey(at) === BroomUrgency.dayKey(now) ? '' : monthDay(at) + ' ';
   return day + BroomUrgency.clockText(at.min);
 }
 
-// An item page's section (as iOS grouped lists): a label over a rounded box holding up
-// to six lines (text, or {text, cls, tag}); while loading, "Loading…", and after a failed
-// load, the error with Retry (with lines kept from before: "Offline · as of 2:10PM").
-// `top`: HTML above the lines (a picker).
+// An item page's section: a label over up to six lines (text or {text, cls, tag}), else
+// "Loading..." or the error with Retry; `top`: HTML above the lines.
 function schedBlockHTML(id, header, lines, top = '', asOf = null) {
   const retry = '<button class="btn btn-tinted ce-btn-retry">Retry</button>';
   const body = lines ? lines.slice(0, 6).map(l => typeof l === 'string' ? { text: l } : l)
@@ -339,8 +350,7 @@ function schedBlockHTML(id, header, lines, top = '', asOf = null) {
   return `${header ? `<div class="sec-label">${esc(header)}</div>` : ''}<div class="sec">${top}${body}</div>`;
 }
 
-// An address whose city is one of its region's (the item at `id`): the city in its own
-// span, which a Saved row hides (styles.css .ce-city); the item's page shows it all.
+// An address with its region's city in a span that a Saved row hides (.ce-city).
 function _addrHTML(addr, id) {
   const item = cars.find(c => c.id === id) || homes.find(h => h.id === id);
   const region = item && regionAt(item.lat, item.lon);
@@ -350,8 +360,7 @@ function _addrHTML(addr, id) {
   return `${esc(addr.slice(0, at))}<span class="ce-city">${esc(addr.slice(at))}</span>`;
 }
 
-// A row of the Saved list (icon, name over address, verdict) that opens the item's page
-// (click, Enter or Space); `detail` shows on that page only.
+// A Saved row that opens the item's page; `detail` shows on that page only.
 function itemCard({ id, kind, color, name, urgency, words, addr, detail, retry = false }) {
   const entry = document.createElement('div');
   entry.className = 'car-entry' + (kind === 'home' ? ' home-entry' : '');
@@ -379,14 +388,7 @@ function itemCard({ id, kind, color, name, urgency, words, addr, detail, retry =
   return entry;
 }
 
-// Don't wipe a field the user is typing in (rename, address) on a re-render.
-function isEditingIn(panel) {
-  const ae = document.activeElement;
-  return panel.contains(ae) && (ae.isContentEditable || ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
-}
-
-// ── Chicago: was the car towed or moved (relocated for sweeping, construction, …)? ──
-// The plate is saved with the car (synced when signed in) and sent only when asked.
+// ── Chicago: was the car towed or relocated? The plate is sent only when asked ──
 const vehicleChecks = {};  // car id -> {busy} | {result} | {error}
 function vehicleHTML(car) {
   if (regionAt(car.lat, car.lon) !== 'chicago') return '';
@@ -421,8 +423,7 @@ async function checkVehicle(car) {
   const q = new URLSearchParams({ plate: car.plate, state: car.plate_state || 'IL' });
   try {
     const res = await fetch('/api/vehicle?' + q);
-    vehicleChecks[car.id] = res.ok ? { result: await res.json() }
-      : { error: (await res.json().catch(() => ({}))).detail || 'Couldn’t check.' };
+    vehicleChecks[car.id] = res.ok ? { result: await res.json() } : { error: await errorText(res, 'Couldn’t check.') };
   } catch (_) { vehicleChecks[car.id] = { error: 'Couldn’t check.' }; }
   renderCarsPanel();
 }
@@ -433,17 +434,14 @@ function _sideLines(entries, now) {
   return ls.length ? ls : ['No sweeping'];
 }
 
-// A car's sweeping lines where both sides are alike (or a zone); [] where they differ
-// (the side choices carry each side's lines).
+// A car's sweeping lines where both sides are alike; [] where they differ.
 function carSchedLines(car) {
   const sched = carSchedules[car.id], now = schedNow(sched);
   const text = [sched.schedule_even, sched.schedule_odd].map(r => _sideLines(r, now));
   return text[0].join('\n') === text[1].join('\n') ? text[0] : [];
 }
 
-// Where the sides' schedules differ: one choice per side with its sweeping, the car's side
-// checked. A side not checked is muted, and tagged Today / Tomorrow when swept then; until
-// a side is checked, both count.
+// Where the sides differ: a choice per side; a side not picked is muted, tagged when soon.
 function sidePickHTML(car) {
   const sched = carSchedules[car.id];
   if (!sched || sched.covered === false || carSchedLines(car).length) return '';
@@ -469,10 +467,7 @@ function dataAgeHTML(sched) {
   return `<p class="note">Data: ${BroomUrgency.dayLabel({ y: +m[1], m: +m[2], d: 1 }).split(' ')[1]} ${m[1]}</p>`;
 }
 
-// The car rows (before the homes) and, on a car's page, its actions under the verdict:
-// Update location (placement starts at the device's position, adjusted by hand, then OK);
-// the rest is under "…". Until its side is picked (where the sides differ), the
-// side choice comes first, in view with the verdict.
+// The car rows (before the homes); until a side is picked, the side choice comes first.
 function renderCarsPanel() {
   if (isEditingIn(carsPanel) || savedTitle.isContentEditable) return;
   for (const el of [...itemList.querySelectorAll(':scope > .car-entry:not(.home-entry)')]) el.remove();
@@ -486,23 +481,20 @@ function renderCarsPanel() {
                                                                      sched && carSchedLines(car), sidePick, asOf);
     const entry = itemCard({
       id: car.id, kind: 'car', color: carColor(car), name: car.name,
-      // Never checked and the check failed: "Couldn't check", with Retry on the row.
       urgency: sweepUrgency(car) || (loadFailed.has(car.id) ? 'check' : null),
       words: sched ? carWords(car) : loadFailed.has(car.id) ? { short: 'Couldn’t check', long: 'Couldn’t check the street' } : null,
       addr: addrText, retry: !sched && loadFailed.has(car.id),
       detail: `
         ${pickFirst ? sweeping + actions : actions + sweeping}${dataAgeHTML(sched)}
-        ${rulesBlockHTML('Other rules', placeRules[car.id])}
+        ${rulesBlockHTML(placeRules[car.id])}
         ${vehicleHTML(car)}`,
     });
 
     const addrEl = entry.querySelector('.ce-addr');
     makeEditable(addrEl, () => addrText, async q => {
       addrEl.textContent = '…';
-      let hit;
-      try { hit = await geocode(q, regionAt(car.lat, car.lon) || _region); }
-      catch (_) { showToast('Couldn’t find the address', true); addrEl.textContent = addrText; return; }
-      if (!hit) { showToast('Address not found', true); addrEl.textContent = addrText; return; }
+      const hit = await findAddress(car, q);
+      if (!hit) { addrEl.textContent = addrText; return; }
       if (map) map.jumpTo({ center: [hit.lon, hit.lat], zoom: 16 });
       moveCar(car, hit.lat, hit.lon);
     });
@@ -540,8 +532,7 @@ function renderCarsPanel() {
   updateSavedSummary();
 }
 
-// Weather alerts where cars and homes are that change where to park (Red Flag, snow, …):
-// one fetch per region that has a saved item, refreshed every 10 minutes (app.js).
+// Weather alerts that change where to park: one fetch per region with a saved item.
 let placeAlerts = [];
 async function loadAlerts() {
   const byRegion = new Map();
@@ -559,8 +550,7 @@ async function loadAlerts() {
   placeAlerts = got.flat().filter(a => !seen.has(a.title) && seen.add(a.title));
   updateSavedSummary();
 }
-// "until 6PM" today, else "until Tue 6PM", on the alert's region clock; an end at 00:00
-// is the midnight ending the day before ("until Mon midnight").
+// " until 6PM" today, else " until Tue 6PM" (00:00 is the day before's midnight).
 function _alertUntil(a) {
   const until = a.until ? new Date(a.until) : null;
   if (!until || isNaN(until)) return '';
@@ -576,9 +566,7 @@ function _alertsHTML() {
   }).join('');
 }
 
-// Above the Saved list: with nothing saved, the two ways to start; then the alerts in
-// effect where cars and homes are (each row says its own verdict). The tab's dot: red
-// while a car must move today, amber tomorrow.
+// Above the Saved list: the ways to start (nothing saved), then the alerts; and the tab's dot.
 function updateSavedSummary() {
   const { today, tomorrow } = urgentCars();
   const due = today.length ? ['today', today] : tomorrow.length ? ['tomorrow', tomorrow] : null;
@@ -590,11 +578,8 @@ function updateSavedSummary() {
   const badge = tabbar.querySelector('.tab-badge');
   badge.hidden = !due;
   badge.classList.toggle('soon', !!due && due[0] === 'tomorrow');
-  // A "!" on the dot (not color alone); the words for screen readers.
   badge.innerHTML = due ? `<b aria-hidden="true">!</b><span class="sr-only">: ${esc(due[1].map(car => `move ${car.name} ${deadlineText(car)?.long || due[0]}`).join(', '))}</span>` : '';
 }
-// Nothing saved yet: "Parked here" starts placing a car at the device's position (adjusted
-// by hand, then OK); the other buttons start placing a car or a home.
 savedSummary.addEventListener('click', e => {
   const parked = e.target.closest('[data-parked]');
   if (parked) {

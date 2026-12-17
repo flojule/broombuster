@@ -3,9 +3,7 @@
 Build data/south_san_francisco/StreetSweeping.geojson from the city's sweeping lookup layer
 (fetched by scripts/rebuild_city_data.py south_san_francisco).
 
-Usage (from repo root):  python scripts/build_south_san_francisco_geojson.py
 Input:  data/south_san_francisco/schedule.geojson  blocks: sweep day and weeks, posted No Parking
-Output: data/south_san_francisco/StreetSweeping.geojson
 
 Sweeping itself is not posted (NT); a block with posted No Parking (NoParkDay, NoParkTime)
 takes the sign. "Monday-Tuesday" signs give one day per side, sides not on file (POSTED).

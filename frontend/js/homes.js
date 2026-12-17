@@ -1,9 +1,5 @@
-// ── Homes — trash pickup days ────────────────────────────────────────────────
-// Oakland looks them up by address (ReCollect); elsewhere no lookup exists, so the
-// home's page asks for its collection day and the server applies the city's holiday
-// rule (/check-home trash_kind "weekly").
-// [stream, next ISO date] per pickup stream, soonest first. Dates before the
-// region's today are dropped: a response can outlive its day.
+// ── Homes: trash pickup days (by address, or a weekly day the user picks) ─────
+// [stream, next ISO date from the region's today] per pickup stream, soonest first.
 function _nextPickups(sched) {
   const today = BroomUrgency.isoDay(schedNow(sched));
   return Object.entries(sched?.pickups || {})
@@ -20,7 +16,7 @@ function homeUrgency(sched) {
   return next === BroomUrgency.isoDay(BroomUrgency.addDays(today, 1)) ? 'tomorrow' : 'safe';
 }
 
-// Pickup day picker (weekly cities): Mon–Sun, or not picked yet.
+// Pickup day picker (weekly cities).
 function _collectionDayHTML(h) {
   const opts = ['<option value="">Pick</option>', ...BroomUrgency.WEEKDAYS.map((w, i) =>
     `<option value="${i}"${h.collection_day === i ? ' selected' : ''}>${esc(w)}</option>`)];
@@ -40,7 +36,17 @@ function homeScheduleHTML(h, sched) {
   return schedBlockHTML(id, 'Trash day', lines);
 }
 
-// The home rows (after the cars); a home's settings are under its page's "…".
+function abbreviate(s) {
+  return s
+    .replace(/\bAvenue\b/gi, 'Ave').replace(/\bBoulevard\b/gi, 'Blvd')
+    .replace(/\bStreet\b/gi, 'St').replace(/\bDrive\b/gi, 'Dr')
+    .replace(/\bCourt\b/gi, 'Ct').replace(/\bPlace\b/gi, 'Pl')
+    .replace(/\bLane\b/gi, 'Ln').replace(/\bRoad\b/gi, 'Rd')
+    .replace(/\bNorth\b/gi, 'N').replace(/\bSouth\b/gi, 'S')
+    .replace(/\bEast\b/gi, 'E').replace(/\bWest\b/gi, 'W');
+}
+
+// The home rows (after the cars).
 function renderHomePanel() {
   if (isEditingIn(itemList)) return;
   for (const el of [...itemList.querySelectorAll(':scope > .home-entry')]) el.remove();
@@ -51,7 +57,7 @@ function renderHomePanel() {
       id: h.id, kind: 'home', color: HOME_COLOR, name: itemName(h),
       urgency: _nextPickups(sched).length ? homeUrgency(sched) : null, addr: addrText,
       words: { today: { short: 'Today', long: 'Trash day today' }, tomorrow: { short: 'Tomorrow', long: 'Trash day tomorrow' } }[homeUrgency(sched)],
-      detail: homeScheduleHTML(h, sched) + rulesBlockHTML('Area', placeRules[h.id]),
+      detail: homeScheduleHTML(h, sched),
     });
     entry.querySelector('.ce-collection-day')?.addEventListener('change', e => {
       const v = e.target.value;
@@ -69,8 +75,7 @@ function renderHomePanel() {
   renderTargetInfo();  // the calendar shows the homes' pickups
 }
 
-// Add a home at a coordinate; the backend reverse-geocodes its address unless the
-// user types one into the card.
+// A home at a coordinate; the server reverse-geocodes its address.
 function addHome(lat, lon) {
   const h = { id: newId(), lat, lon, address: '' };
   homes.push(h);
@@ -79,20 +84,17 @@ function addHome(lat, lon) {
   offerInstall();
 }
 
-// Geocode a typed address → move that home's pin + refresh trash. Keeps the
-// typed text as the address (ReCollect matches the user's address string best).
+// Moves a home to a typed address, kept as typed (ReCollect matches it best).
 async function setHomeAddress(id, query) {
   const h = homes.find(x => x.id === id);
   if (!h) return;
-  let hit;
-  try { hit = await geocode(query, regionAt(h.lat, h.lon) || _region); }
-  catch (_) { showToast('Couldn’t find the address', true); renderHomePanel(); return; }
-  if (!hit) { showToast('Address not found', true); renderHomePanel(); return; }
+  const hit = await findAddress(h, query);
+  if (!hit) { renderHomePanel(); return; }
   Object.assign(h, { lat: hit.lat, lon: hit.lon, address: query });
   homeChanged(h);
 }
 
-// Move a home to a map spot: its address is re-derived from the new location.
+// Moves a home to a map spot (its address is re-derived).
 function moveHome(id, lat, lon) {
   const h = homes.find(x => x.id === id);
   if (!h) return;
@@ -101,32 +103,12 @@ function moveHome(id, lat, lon) {
   openItem(h.id);
 }
 
-// A home was added or moved: save, show, and look up its pickup days (the old spot's rules go).
+// A home was added or moved: save, show, and look up its pickup days.
 function homeChanged(h) {
-  forgetRules(h.id);
   savePrefs();
   updateHomeMarkers();
   renderHomePanel();
   checkHome(h.id);
-}
-
-// Returns the undo: the home back where it was, with its schedule.
-function removeHome(id) {
-  const i = homes.findIndex(h => h.id === id), home = homes[i], sched = homeSchedules[id];
-  homes = homes.filter(h => h.id !== id);
-  delete homeSchedules[id];
-  savePrefs();
-  updateHomeMarkers();
-  renderHomePanel();
-  return () => {
-    if (homes.some(h => h.id === id)) return;
-    homes.splice(Math.min(i, homes.length), 0, home);
-    if (sched) homeSchedules[id] = sched;
-    savePrefs();
-    updateHomeMarkers();
-    renderHomePanel();
-    if (!sched) checkHome(id);
-  };
 }
 
 function checkAllHomes() { for (const h of homes) checkHome(h.id); }
@@ -134,14 +116,10 @@ function checkAllHomes() { for (const h of homes) checkHome(h.id); }
 async function checkHome(id) {
   const h = homes.find(x => x.id === id);
   if (!h) return;
-  // Region is derived server-side from the home coordinate — a home can sit
-  // in a different region than the map's.
   const data = await loadSchedule(id, homeSchedules,
-    () => postJSON('/api/check-home', { lat: h.lat, lon: h.lon, address: h.address,
+    () => sendJSON('/api/check-home', { lat: h.lat, lon: h.lon, address: h.address,
                                         collection_day: h.collection_day ?? undefined }));
-  // A home dropped on the map has no address; adopt the one the backend
-  // reverse-geocoded so the card shows a real street address.
+  // A home dropped on the map adopts the address the server found.
   if (data && !h.address && data.address) { h.address = data.address; savePrefs(); }
   renderHomePanel();
-  if (await loadRules(h, 'home')) renderHomePanel();
 }

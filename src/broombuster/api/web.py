@@ -28,7 +28,7 @@ from broombuster.version import app_version
 
 log = logging.getLogger("broombuster.http")
 
-# ── Logging ───────────────────────────────────────────────────────────────────
+# -- Logging
 _RECORD_FIELDS = ("rid", "method", "path", "status", "ms", "reason")
 
 
@@ -94,7 +94,7 @@ def client_key(ip: str) -> str:
     return str(ipaddress.ip_network(f"{addr}/64", strict=False))
 
 
-# ── Rate limits ───────────────────────────────────────────────────────────────
+# -- Rate limits
 # (path prefix, requests per minute per client). /address, /geocode and /locate also
 # call third-party services, so they get less.
 LIMITS = (
@@ -154,7 +154,7 @@ def refusal(status: int, detail: str, headers: dict | None = None) -> JSONRespon
     return JSONResponse({"detail": detail}, status, headers=headers)
 
 
-# ── Request size ──────────────────────────────────────────────────────────────
+# -- Request size
 MAX_BODY_BYTES = 64 * 1024  # the largest body is a passkey credential or the saved prefs
 
 
@@ -180,7 +180,7 @@ class BodyLimit:
         await self.app(scope, receive, send)
 
 
-# ── Cache headers ─────────────────────────────────────────────────────────────
+# -- Cache headers
 # Cloudflare caches .js/.css at the edge for hours when the origin sends no
 # Cache-Control, which served stale scripts against fresh HTML. So: the page and
 # unversioned files always revalidate (ETag makes that a cheap 304); files
@@ -236,7 +236,7 @@ def tiles_version(region_key: str) -> str | None:
         return hashlib.file_digest(f, "sha256").hexdigest()[:12]
 
 
-# ── Compression ───────────────────────────────────────────────────────────────
+# -- Compression
 # Static text files are compressed once, at their best (brotli 11, gzip 9), in a background
 # thread at startup; until a file's turn, it is gzipped on first request. Bodies the app
 # builds once (the page, sw.js, /api/cities, the closures) keep their compressed forms by
@@ -380,7 +380,7 @@ class ApiGZip:
             await self.app(scope, receive, send)
 
 
-# ── Versioned index page ──────────────────────────────────────────────────────
+# -- Versioned index page
 _FRONTEND = Path(config.REPO_ROOT) / "frontend"
 _ASSET = re.compile(r"""(["'])/?((?:js|vendor)/[\w.\-]+\.(?:js|mjs|css)|styles\.css)\1""")
 _index_html: bytes | None = None
@@ -487,7 +487,7 @@ def service_worker_response(request: Request) -> Response:
     return body_response(request, _sw_js, "text/javascript; charset=utf-8")
 
 
-# ── Middleware ────────────────────────────────────────────────────────────────
+# -- Middleware
 # Enforced; BB_CSP=report-only turns it into a console-only report for debugging.
 # No inline or remote scripts. Inline style attributes are allowed (the UI sets
 # colors that way). OpenFreeMap serves the basemap style, tiles, glyphs and

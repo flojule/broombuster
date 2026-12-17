@@ -3,9 +3,7 @@
 Build data/berkeley/StreetSweeping.geojson from Berkeley's PDF schedules and the
 city's street centerlines (both fetched by scripts/rebuild_city_data.py berkeley).
 
-Usage (from repo root):  python scripts/build_berkeley_geojson.py
 Input:  the manifest's source.files PDFs, data/berkeley/centerlines.geojson
-Output: data/berkeley/StreetSweeping.geojson
 Requires: uv sync --extra scripts
 
 A PDF row gives a street, a side, an address range and "1st Fri AM": the nth weekday

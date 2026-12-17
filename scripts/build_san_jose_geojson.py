@@ -3,11 +3,9 @@
 Build data/san_jose/StreetSweeping.geojson from the city's sweeping routes and streets
 (fetched by scripts/rebuild_city_data.py san_jose).
 
-Usage (from repo root):  python scripts/build_san_jose_geojson.py
 Input:  data/san_jose/residential.geojson  daytime routes: day, week, signed or not, posted hours
         data/san_jose/major.geojson        night routes on major roads, one row per side
         data/san_jose/streets.geojson      street centerlines with address ranges
-Output: data/san_jose/StreetSweeping.geojson
 
 Each route row takes its street's centerline (CENTERLINEID) for geometry and ranges; a row
 for one compass side lands on the even or odd side through that side's address parity.

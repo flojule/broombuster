@@ -387,7 +387,7 @@ def test_nws_keeps_parking_relevant_events(monkeypatch):
     assert [a["title"] for a in alerts.at(37.87, -122.27)] == ["Red Flag Warning"]
 
 
-# ── Calendar feed ────────────────────────────────────────────────────────────
+# -- Calendar feed
 
 
 def _spot(lat, lon):

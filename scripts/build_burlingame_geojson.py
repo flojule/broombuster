@@ -3,10 +3,8 @@
 Build data/burlingame/StreetSweeping.geojson from the city's sweeping sections and the
 county centerlines (both fetched by scripts/rebuild_city_data.py burlingame).
 
-Usage (from repo root):  python scripts/build_burlingame_geojson.py
 Input:  data/burlingame/sections.geojson     section polygons: weekday, hours, track
         data/burlingame/centerlines.geojson  San Mateo County centerlines in Burlingame
-Output: data/burlingame/StreetSweeping.geojson
 
 Residential sections (tracks A and B: weekly Oct–Mar, every other week Apr–Sep) are a
 courtesy sweep (NT). Weekly sections (WK) and the Mon–Sat downtown sections keep the

@@ -3,10 +3,8 @@
 Build data/danville/StreetSweeping.geojson from the town's sweeping zones and the
 county's TIGER/Line streets (both fetched by scripts/rebuild_city_data.py danville).
 
-Usage (from repo root):  python scripts/build_danville_geojson.py
 Input:  data/danville/zones.geojson               zone polygons, SCHEDULE2 "2nd Thursday of Month"
         data/danville/tl_2026_06013_edges.zip     Contra Costa County streets
-Output: data/danville/StreetSweeping.geojson
 
 Each street block takes the zone holding most of it, on both sides.
 """

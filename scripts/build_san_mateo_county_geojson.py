@@ -3,9 +3,7 @@
 Build data/san_mateo_county/StreetSweeping.geojson from the county's sweeping routes in
 unincorporated San Mateo County (fetched by scripts/rebuild_city_data.py san_mateo_county).
 
-Usage (from repo root):  python scripts/build_san_mateo_county_geojson.py
 Input:  data/san_mateo_county/routes.geojson  street lines: schedule words, street name
-Output: data/san_mateo_county/StreetSweeping.geojson
 
 Only the areas with a schedule adopted by ordinance give hours; those are ticketed. A route
 without hours is swept, nobody ticketed (NT). Both sides share the schedule.
@@ -40,10 +38,7 @@ def build(routes: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
         geometry=routes.geometry,
         crs=routes.crs,
     )
-    entries = [entry(s) for s in routes["Schedule"]]
-    for side in ("EVEN", "ODD"):
-        for i, col in enumerate(("DAY", "DESC", "TIME")):
-            out[f"{col}_{side}"] = [e[i] for e in entries]
+    citykit.set_sides(out, [entry(s) for s in routes["Schedule"]])
     return out[out["DAY_EVEN"].notna() & (out["STREET_NAME"] != "")].reset_index(drop=True)
 
 
