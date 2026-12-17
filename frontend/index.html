@@ -80,13 +80,15 @@
   <div id="map-container">
     <div id="map"></div>
 
-    <!-- Top right (map controls): layers, zoom (desktop), locate. -->
+    <!-- Top right (map controls): layers, zoom (desktop), locate, 3D / flat, north (shown while turned). -->
     <div id="map-ctrl">
       <button id="btn-layers" class="map-btn" title="Map layers" aria-label="Map layers" aria-haspopup="dialog" aria-expanded="false" aria-controls="layers-menu"><svg class="ic"><use href="#i-layers"/></svg></button>
       <button id="btn-search" class="map-btn" title="Find an address" aria-label="Find an address" aria-expanded="false" aria-controls="search-box"><svg class="ic"><use href="#i-search"/></svg></button>
       <button id="btn-zoom-in" class="map-btn zoom-btn" title="Zoom in" aria-label="Zoom in"><svg class="ic"><use href="#i-plus"/></svg></button>
       <button id="btn-zoom-out" class="map-btn zoom-btn" title="Zoom out" aria-label="Zoom out"><svg class="ic"><use href="#i-minus"/></svg></button>
       <button id="btn-locate" class="map-btn" title="Show my location" aria-label="Show my location"><svg class="ic"><use href="#i-locate"/></svg></button>
+      <button id="btn-view" class="map-btn view-btn" title="3D or flat map" aria-label="Flat map">2D</button>
+      <button id="btn-north" class="map-btn" title="Face north" aria-label="Face north" hidden><svg class="ic compass" viewBox="0 0 24 24"><path d="M12 3 16 12H8z" fill="var(--urg-today)" stroke="none"/><path d="M12 21 8 12h8z" fill="currentColor" opacity=".45" stroke="none"/></svg></button>
     </div>
 
     <!-- The street colors (js/layers.js); the Layers legend says the same in words. -->

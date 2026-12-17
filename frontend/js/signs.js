@@ -26,48 +26,56 @@ function sourceLines(entries, now) {
   }));
 }
 
-// Screen direction [dx, dy] in which the street at the target is drawn, at its point
-// nearest the target; null for a zone.
-function _streetDirection(f) {
-  return nearestSegment(f, map.project(map.getCenter()))?.dir || null;
+// Direction [dx, dy] (y down) in which the street at the target is drawn, at its point
+// nearest the target: on screen, or by compass ([east, south]) when `geo`; null for a zone.
+function _streetDirection(f, geo = false) {
+  const n = nearestSegment(f, map.project(map.getCenter()));
+  return n ? (geo ? n.geo : n.dir) : null;
 }
 
-// Compass side label ("North", "Southwest", ...) -> screen direction (the map never rotates).
-function _compassDirection(label) {
+// Compass side label ("North", "Southwest", ...) -> direction [east, south]; null if none.
+function _compassVector(label) {
   const l = String(label).toLowerCase();
   const v = [(l.includes('east') ? 1 : 0) - (l.includes('west') ? 1 : 0),
              (l.includes('south') ? 1 : 0) - (l.includes('north') ? 1 : 0)];
   return v[0] || v[1] ? v : null;
 }
 
-// A screen direction as a compass point ("North", "Southwest"): the map never rotates.
+// [dx, dy] (y down) turned `deg` clockwise on screen.
+function _turn([x, y], deg) {
+  const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  return [x * c - y * s, x * s + y * c];
+}
+
+// A compass direction [east, south] as a compass point ("North", "Southwest").
 const _COMPASS = ['East', 'Southeast', 'South', 'Southwest', 'West', 'Northwest', 'North', 'Northeast'];
 function _compassName([dx, dy]) {
   return _COMPASS[(Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8];
 }
 
 // [even, odd] side names of the street at the target by compass: the data's ("North"),
-// else where each side lies on the map (even/odd data), else "Even" / "Odd". Shared
-// with the calendar's day details.
+// else where each side lies (even/odd data), else "Even" / "Odd". Shared with the
+// calendar's day details.
 function sideNames(f) {
   const p = f.properties;
   if (p.side_even) return [p.side_even, p.side_odd || 'Odd'];
-  const ev = _evenSideDirection(f);
+  const ev = _evenSideDirection(f, true);
   return ev ? [_compassName(ev), _compassName([-ev[0], -ev[1]])] : ['Even', 'Odd'];
 }
 
-// Where the even side lies on screen (a direction), from the drawing direction and
+// Where the even side lies, on screen or by compass (`geo`), from the drawing direction and
 // which side the even addresses are on, else from the side's compass name; null if unknown.
-function _evenSideDirection(f) {
+function _evenSideDirection(f, geo = false) {
   const p = f.properties;
   if ('even_left' in p) {
-    const d = _streetDirection(f);
+    const d = _streetDirection(f, geo);
     if (d) {
-      const left = [d[1], -d[0]];  // left of travel, on a screen whose y points down
+      const left = [d[1], -d[0]];  // left of travel, y pointing down (south)
       return p.even_left ? left : [-left[0], -left[1]];
     }
   }
-  return p.side_even ? _compassDirection(p.side_even) : null;
+  const v = p.side_even ? _compassVector(p.side_even) : null;
+  return v && !geo ? _turn(v, -map.getBearing()) : v;  // north turns with the map
 }
 
 // A row: a mark (`bar` for sweeping, else a rule's glyph) in its color, the side when the

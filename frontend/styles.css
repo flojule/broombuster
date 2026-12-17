@@ -181,6 +181,8 @@
       color: var(--text); border-radius: var(--pill); font-size: calc(1.1 * var(--u));
     }
     .zoom-btn { display: none; }
+    .view-btn { font-weight: 700; font-size: var(--fs-md); }
+    .compass { transition: transform .2s; }
     .map-btn + .map-btn::before { content: ''; position: absolute; top: 0; left: 10px; right: 10px; border-top: 1px solid var(--hairline); }
     /* Layers menu: one switch row per layer, its map color as the key. */
     .lyr-item[aria-checked="true"] .lyr-check { opacity: 1; }

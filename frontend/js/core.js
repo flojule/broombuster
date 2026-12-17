@@ -311,6 +311,8 @@ let _mapStyle = _wantDark() ? DARK_STYLE : LIGHT_STYLE;
 
 // ── DOM ───────────────────────────────────────────────────────────────────────
 const btnLocate      = document.getElementById('btn-locate');
+const btnView        = document.getElementById('btn-view');
+const btnNorth       = document.getElementById('btn-north');
 const mapDiv         = document.getElementById('map');
 const placeBanner    = document.getElementById('place-banner');
 const placeBannerText = document.getElementById('place-banner-text');

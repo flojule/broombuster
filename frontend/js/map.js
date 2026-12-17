@@ -1,24 +1,27 @@
 // ── Map init ──────────────────────────────────────────────────────────────────
 function initMap(center) {
   const c = center || DEFAULT_CENTER;
+  _view3d = _stored('bb_view', ['2d', '3d'], '3d') === '3d';
   map = new maplibregl.Map({
     container: 'map',
     style: _mapStyle,
     center: [c.lon, c.lat],
     zoom: c.zoom,
     attributionControl: false,
+    pitch: _view3d ? VIEW_PITCH : 0,
+    maxPitch: MAX_PITCH,
     transformStyle: (prev, next) => tuneBasemap(next),
   });
   // An icon the basemap's sprite lacks ("wood-pattern"): a transparent pixel, no warning.
   map.setMissingStyleImageResolver(id => {
     if (!map.hasImage(id)) map.addImage(id, { width: 1, height: 1, data: new Uint8Array(4) });
   });
-  map.dragRotate.disable();
-  map.touchZoomRotate.disableRotation();
   applyMapInsets(false);  // the sheet's padding: the target at the center of the free area
   _crosshair.classList.add('visible');
   map.on('load', () => {
     map.resize();
+    syncView();
+    syncCompass();
     attachMapListeners();
   });
   map.on('error', (e) => console.error('[MapLibre]', e.error));
@@ -59,6 +62,10 @@ function attachMapListeners() {
     else renderTargetInfo(undefined, true);
   });
   map.on('move', syncCrosshair);
+  map.on('rotate', syncCompass);
+  btnView.addEventListener('click', () => map.easeTo({ pitch: _view3d ? 0 : VIEW_PITCH }));
+  btnNorth.addEventListener('click', () => map.easeTo({ bearing: 0 }));
+  map.on('pitchend', syncView);
   map.on('moveend', () => { targetStale = false; renderTargetInfo(); });
   map.on('sourcedata', () => { targetStale = true; });
   map.on('styledata', () => { targetStale = true; });
@@ -279,12 +286,58 @@ const DARK_LABEL = { 'text-color': '#b8c0cc', 'text-halo-color': 'rgba(0,0,0,0.9
 function _darkLabel(l) { return l.type === 'symbol' && /^(highway_name|place_)/.test(l.id); }
 function tuneBasemap(style) {
   const dark = document.body.classList.contains('dark');
-  return { ...style, layers: style.layers.map(l => {
+  const layers = style.layers.flatMap(l => {
     if (l.filter) l = { ...l, filter: _quietFilter(l.filter) };
     if (l.type === 'symbol' && /^(place|label)_/.test(l.id)) l = { ...l, maxzoom: Math.min(l.maxzoom ?? 24, PLACE_MAXZOOM) };
-    return dark && _darkLabel(l) ? { ...l, paint: { ...l.paint, ...DARK_LABEL } } : l;
-  }) };
+    if (dark && _darkLabel(l)) l = { ...l, paint: { ...l.paint, ...DARK_LABEL } };
+    return l['source-layer'] === 'building' && l.type === 'fill' ? [l, _buildingsLayer(l.source, dark)] : [l];
+  });
+  const src = layers.find(l => l.id === BUILDINGS_LAYER)?.source;
+  if (src) layers.push(_houseNumbersLayer(src, dark));
+  // A soft light from the viewer's side: raised buildings stay as pale as the flat map.
+  return { ...style, light: { anchor: 'viewport', position: [1.15, 210, 30], intensity: dark ? 0.3 : 0.25 }, layers };
 }
+
+// ── 3D view ───────────────────────────────────────────────────────────────────
+// Tilted, buildings raised to their mapped height (OpenMapTiles render_height; a building with
+// none is drawn low), house numbers close in; 2D: flat, no buildings raised. The street
+// lines are drawn over the buildings, so a building never hides a curb.
+const VIEW_PITCH = 50, MAX_PITCH = 60;
+const BUILDINGS_LAYER = 'bb-buildings', HOUSE_NUMBERS_LAYER = 'bb-housenumbers';
+let _view3d = true;  // read from storage in initMap
+function _buildingsLayer(source, dark) {
+  return {
+    id: BUILDINGS_LAYER, type: 'fill-extrusion', source, 'source-layer': 'building', minzoom: 15,
+    layout: { visibility: _view3d ? 'visible' : 'none' },
+    paint: { 'fill-extrusion-color': dark ? '#2a2e35' : '#f4f2ee',
+             'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 4],
+             'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+             'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16, 0.9] },
+  };
+}
+function _houseNumbersLayer(source, dark) {
+  return {
+    id: HOUSE_NUMBERS_LAYER, type: 'symbol', source, 'source-layer': 'housenumber', minzoom: 17,
+    layout: { 'text-field': ['get', 'housenumber'], 'text-font': ['Noto Sans Regular'], 'text-size': 10, 'text-padding': 2 },
+    paint: dark ? { 'text-color': '#9aa3ad', 'text-halo-color': 'rgba(0,0,0,0.8)', 'text-halo-width': 1 }
+                : { 'text-color': '#5f6670', 'text-halo-color': 'rgba(255,255,255,0.85)', 'text-halo-width': 1 },
+  };
+}
+// The view follows the camera: tilted is 3D (buildings up), flat is 2D; remembered.
+function syncView() {
+  const on = map.getPitch() > 1;
+  if (on !== _view3d) { _view3d = on; _store('bb_view', on ? '3d' : '2d'); }
+  if (map.getLayer(BUILDINGS_LAYER)) map.setLayoutProperty(BUILDINGS_LAYER, 'visibility', on ? 'visible' : 'none');
+  btnView.textContent = on ? '2D' : '3D';
+  btnView.setAttribute('aria-label', on ? 'Flat map' : '3D map');
+}
+// The compass shows only while the map is turned; its needle points north.
+function syncCompass() {
+  const b = map.getBearing();
+  btnNorth.hidden = Math.abs(b) < 0.5;
+  btnNorth.firstElementChild.style.transform = `rotate(${-b}deg)`;
+}
+
 // A number comparison on a property some features lack (["<=", ["get", "ref_length"], 6]):
 // those compare false, as before, without MapLibre's warning about the null.
 const _MISSING = { '<': 1e9, '<=': 1e9, '>': -1e9, '>=': -1e9 };

@@ -298,7 +298,10 @@ function nearestSegment(f, c) {
       const a = pts[i], b = pts[i + 1], dx = b.x - a.x, dy = b.y - a.y;
       const t = Math.max(0, Math.min(1, ((c.x - a.x) * dx + (c.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
       const d = Math.hypot(a.x + t * dx - c.x, a.y + t * dy - c.y);
-      if (!best || d < best.d) best = { d, dir: [dx, dy], at: { x: a.x + t * dx, y: a.y + t * dy } };
+      // geo: the same direction by compass [east, south], whatever the map's bearing and tilt
+      const [p0, p1] = [part[i], part[i + 1]];
+      const geo = [(p1[0] - p0[0]) * Math.cos(p0[1] * Math.PI / 180), p0[1] - p1[1]];
+      if (!best || d < best.d) best = { d, dir: [dx, dy], geo, at: { x: a.x + t * dx, y: a.y + t * dy } };
     }
   }
   return best;

@@ -65,6 +65,8 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 | F23 | A signed-in user shall get a notification on their phone before each sweep of the account's cars and each trash pickup at its homes (iPhone: iOS 16.4+, home-screen app). (Should) | T |
 | F24 | Each signed-in user shall pick when notifications come: for cars, the evening before (6–10 PM or off) and before the sweep (30 min, 1 h, 2 h or off; all-day sweeps: 6 AM); for homes, the evening before (6–10 PM or off). Defaults: 8 PM, 1 h, 7 PM. (Should) | T |
 | F25 | A signed-in user's linked car shall update its position each time it parks, with no user input. (Should) | D |
+| F26 | The map shall show buildings in 3D, tilted, with house numbers zoomed in; the user shall switch to a flat 2D map, and the app keeps the choice. | D |
+| F27 | The user shall turn the map and turn it back to north. | D |
 
 ## 4. UI/UX rules
 
@@ -131,3 +133,4 @@ profile (150 ms round trip, 1.6 Mbit/s, 4x CPU slowdown). Not yet measured.
 | L5 | Sign-in by passkey only. | O1. |
 | L6 | Calendar subscription by ICS (iCalendar) feed. | Works with every calendar app (F13). |
 | L7 | Server on a Raspberry Pi behind a Cloudflare tunnel. | O5 at no hosting cost. |
+| L8 | Basemap: OpenFreeMap vector tiles drawn by MapLibre; 3D from their building heights. | Free, open source, no added third party (O1, O3). |
