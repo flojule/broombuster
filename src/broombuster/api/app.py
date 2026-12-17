@@ -253,8 +253,8 @@ def rules(
     kind: str = Query("car", pattern="^(car|home)$"),
     geocode: bool = True,
 ):
-    """What applies at a car (permit area, meter, winter ban) or a home (fire and
-    evacuation zones), from the cities' extra layers. Each rule: {theme, label, rule,
+    """What applies at a car (permit area, meter, winter ban) or a home (evacuation
+    zone), from the cities' extra layers. Each rule: {theme, label, rule,
     asof, city}. geocode=false (the map's street card, asked at every stop): no new
     address lookups, so Chicago's permit zone only when the address is cached."""
     region = _region(region, lat, lon)
@@ -326,26 +326,6 @@ def calendar_feed(token: str):
         calfeed.build(prefs, _car_spot),
         media_type="text/calendar; charset=utf-8",
         headers={"Cache-Control": "private, max-age=900"},
-    )
-
-
-@api.get("/next-sweep.ics", include_in_schema=False)
-def next_sweep(
-    lat: float = Query(..., ge=-90.0, le=90.0),
-    lon: float = Query(..., ge=-180.0, le=180.0),
-    name: str = Query("Car", max_length=200),
-    side: str | None = Query(None, pattern="^(even|odd)$"),
-    car_id: str = Query("car", alias="id", pattern=r"^[\w-]{1,64}$"),
-):
-    """A car's next sweep as a calendar file with its reminders (no account needed)."""
-    car = {"id": car_id, "name": name, "lat": lat, "lon": lon, "side": side}
-    return Response(
-        calfeed.build({"cars": [car], "homes": []}, _car_spot, first_only=True),
-        media_type="text/calendar; charset=utf-8",
-        headers={
-            "Cache-Control": "no-store",
-            "Content-Disposition": 'attachment; filename="sweeping.ics"',
-        },
     )
 
 

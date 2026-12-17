@@ -21,7 +21,6 @@ const LAYER_STYLE = {
   meters:  { color: cssVar('--rule-meter'), minzoom: 16 },  // sign colors, as the card
   winter:  { color: cssVar('--rule-snow') },
   ev:      { color: '#0369a1', minzoom: 12, fill: true, icon: 'M13.5 3 6 13.5h5L10 21l8-11h-5.2l.7-7z' },
-  fire:    { color: '#9d174d', dash: true },  // dark magenta, dashed: not a street swept today
   markets: { color: '#7e22ce', fill: true, icon: 'M3.5 20.5 12 9.6a3.3 3.3 0 0 1 4.9 4.1z', line: 'M15.4 8.6l.9-4.6M16.4 9.6l4.4-1.2M15.9 9.1l3.6-3.6' },
   closures: { color: '#334155' },  // slate, dashed (every line layer is)
 };
@@ -303,8 +302,7 @@ function resetOverlayMarks() {
 }
 
 // The turned-on layers' areas the target is in, as /api/rules gives rules ({theme, label,
-// city, color}; no rule text): the street card shows them at once, and those the server
-// does not know (fire zones are a home's, not a car's).
+// city, color}; no rule text): the street card shows them at once.
 function overlayAreasAtTarget() {
   if (!map || !_overlayFillIds().length) return [];
   return targetHits().point.map(f => ({ theme: f.layer.id.slice(LAYER_PREFIX.length, -'-fill'.length), label: f.properties.label,

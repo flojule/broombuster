@@ -469,21 +469,9 @@ function dataAgeHTML(sched) {
   return `<p class="note">Data: ${BroomUrgency.dayLabel({ y: +m[1], m: +m[2], d: 1 }).split(' ')[1]} ${m[1]}</p>`;
 }
 
-// A file for the calendar app with the car's next sweep and its reminders (the evening
-// before, an hour before): the reminder without an account. Signed in with a calendar
-// link, the feed has it already.
-function remindHTML(car) {
-  const sched = carSchedules[car.id];
-  const cl = clearUntilText(car);
-  if (!sched || sched.covered === false || calendarOn || !deadlineText(car) && !(cl && cl.short !== 'Season over')) return '';
-  const q = new URLSearchParams({ lat: car.lat, lon: car.lon, name: car.name, id: car.id });
-  if (carSide(car)) q.set('side', carSide(car));
-  return `<a class="btn btn-tinted ce-btn-remind" href="/api/next-sweep.ics?${esc(q)}">${icon('calendar')} Add to calendar</a>`;
-}
-
 // The car rows (before the homes) and, on a car's page, its actions under the verdict:
-// Update location (placement starts at the device's position, adjusted by hand, then OK)
-// and Add to calendar; the rest is under "…". Until its side is picked (where the sides differ), the
+// Update location (placement starts at the device's position, adjusted by hand, then OK);
+// the rest is under "…". Until its side is picked (where the sides differ), the
 // side choice comes first, in view with the verdict.
 function renderCarsPanel() {
   if (isEditingIn(carsPanel) || savedTitle.isContentEditable) return;
@@ -493,7 +481,7 @@ function renderCarsPanel() {
     const sched = carSchedules[car.id];
     const addrText = sched?.address || '';
     const asOf = sched?._at ? _asOf(sched) : null, sidePick = sidePickHTML(car), pickFirst = sidePick && !carSide(car);
-    const actions = `<div class="ce-actions"><button class="btn ce-btn-gps">${icon('locate')} Update location</button>${remindHTML(car)}</div>`;
+    const actions = `<div class="ce-actions"><button class="btn ce-btn-gps">${icon('locate')} Update location</button></div>`;
     const sweeping = sched?.covered === false ? '' : schedBlockHTML(car.id, pickFirst ? 'Pick side' : 'Sweeping',
                                                                      sched && carSchedLines(car), sidePick, asOf);
     const entry = itemCard({

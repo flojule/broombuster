@@ -133,11 +133,10 @@ def build(
     now: datetime.datetime | None = None,
     *,
     days: int = DAYS,
-    first_only: bool = False,
 ) -> str:
     """The feed for an account's prefs ({"cars": [...], "homes": [...]}); `locate`
     resolves a car's position like /check. A car's side is the one its owner picked
-    ("side"), else both. first_only: each car's next sweep day only, no holidays."""
+    ("side"), else both."""
     now = now or datetime.datetime.now(datetime.UTC)
     stamp = _utc(now)
     lines = [
@@ -151,7 +150,7 @@ def build(
         "REFRESH-INTERVAL;VALUE=DURATION:PT6H",
     ]
     cities_seen: dict[str, str] = {}  # city -> region, for the holidays
-    for sw in sweeps(prefs, locate, now, days=days, first_only=first_only, seen=cities_seen):
+    for sw in sweeps(prefs, locate, now, days=days, seen=cities_seen):
         summary = f"Move {sw.car_name}: street sweeping"
         if sw.end is None:
             span = (sw.day, sw.day + datetime.timedelta(days=1))
@@ -171,7 +170,7 @@ def build(
             location=pk.address,
         )
 
-    for city, region in ({} if first_only else cities_seen).items():
+    for city, region in cities_seen.items():
         today = now.astimezone(ZoneInfo(REGIONS[region]["tz"])).date()
         last = today + datetime.timedelta(days=days)
         for day, h in sorted(holidays.for_city(city).items()):
@@ -198,12 +197,11 @@ def sweeps(
     now: datetime.datetime,
     *,
     days: int = DAYS,
-    first_only: bool = False,
     seen: dict | None = None,
 ):
     """The sweeps of an account's cars from today for `days` days, in each car's city
-    clock. A car's side is the one its owner picked ("side"), else both. first_only:
-    each car's next sweep day only. `seen` collects city -> region of the cars."""
+    clock. A car's side is the one its owner picked ("side"), else both. `seen` collects
+    city -> region of the cars."""
     for car in prefs.get("cars") or []:
         spot = locate(car["lat"], car["lon"])
         if spot is None:
@@ -216,15 +214,9 @@ def sweeps(
         if car.get("side") in ("even", "odd"):
             entries = {car["side"]: entries.get(car["side"], [])}
         name = car.get("name") or "Car"
-        # first_only: from yesterday, whose overnight window may still run.
-        start = today - datetime.timedelta(days=1) if first_only else today
         days_ = schedule.iter_sweep_days(
-            entries, spot.city, start, today + datetime.timedelta(days=days)
+            entries, spot.city, today, today + datetime.timedelta(days=days)
         )
-        if first_only:  # stops at the first sweep still to come
-            later = ((d, [it for it in its if _not_over(d, it[1], tz, now)]) for d, its in days_)
-            first = next((s for s in later if s[1]), None)
-            days_ = [first] if first else []
         for day, items in days_:
             sides_at: dict[str, list[str]] = {}  # time -> sides swept then: one sweep each
             for side, time in items:
@@ -299,14 +291,6 @@ def pickups(prefs: dict, now: datetime.datetime, *, lookups: int = TRASH_LOOKUPS
 
 
 _NO_SWEEP = {"sweeping": "No street sweeping: ", "sweeping_day": "No daytime street sweeping: "}
-
-
-def _not_over(day: datetime.date, time: str, tz, now: datetime.datetime) -> bool:
-    """Whether a sweep on `day` with window text `time` is still to come or running."""
-    next_day = day + datetime.timedelta(days=1)
-    w = schedule.time_window(time)
-    end = _at(next_day, 0, tz) if not w else _at(next_day if w[1] <= w[0] else day, w[1], tz)
-    return end > now
 
 
 def _region_of(item: dict) -> str | None:

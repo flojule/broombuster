@@ -20,7 +20,6 @@ import requests
 import shapely
 import yaml
 
-from broombuster.cities import CITIES
 from broombuster.config import REPO_ROOT
 
 _TIMEOUT_S = 120
@@ -200,18 +199,6 @@ def _clean(geom, min_area: float):
         if p.area >= min_area
     ]
     return shapely.MultiPolygon(keep) if keep else shapely.Polygon()
-
-
-def _dissolve(gdf: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
-    """One feature per (label, rule), closed over 15 m gaps (parcel-level sources), slivers
-    under 5,000 m² dropped and simplified ~10 m: big polygon layers stay small."""
-    if gdf.empty:
-        return gdf
-    m = gdf.to_crs(3857)
-    m["geometry"] = m.geometry.buffer(0)
-    m = m.dissolve(by=["label", "rule", "asof"], as_index=False)
-    m["geometry"] = [_clean(g.buffer(15).buffer(-15), 5000).simplify(10) for g in m.geometry]
-    return m.to_crs(4326)[[*COLUMNS, "geometry"]]
 
 
 # ── Parking rules ─────────────────────────────────────────────────────────────
@@ -455,39 +442,7 @@ def chicago_winter():
     return pd.concat(parts, ignore_index=True)
 
 
-# ── Fire hazard and evacuation zones ──────────────────────────────────────────
-
-_FIRE_RULE = (
-    "Hill fire zone: keep narrow streets clear for fire engines; "
-    "on Red Flag days don't park on them."
-)
-
-
-def _city_box(city_key):
-    lat0, lon0, lat1, lon1 = CITIES[city_key]["bbox"]
-    return shapely.box(lon0, lat0, lon1, lat1)
-
-
-def berkeley_fire():
-    # The hills' Fire Zones 2 and 3 (the city's own designation, which its narrow-street
-    # parking rules and Red Flag measures use).
-    gdf, asof = arcgis(f"{BERKELEY}/FireZonesBerkeley_WFL1/FeatureServer/0", fields="PLN_HILL_Z")
-    gdf = gdf.clip(_city_box("berkeley"))
-    return _dissolve(_out(gdf, lambda r: _zone_label(r["PLN_HILL_Z"]), _FIRE_RULE, asof))
-
-
-def _zone_label(v) -> str:
-    v = str(v or "").strip()
-    if v and v[-1].isdigit() and "zone" not in v.lower():
-        return f"Fire zone {v}"
-    return v or "Fire zone"
-
-
-def oakland_fire():
-    gdf, asof = arcgis(f"{OAKLAND}/Fire_Severity_Zone_LRA/FeatureServer/0", fields="HAZ_CLASS")
-    gdf = gdf.clip(_city_box("oakland"))
-    gdf = gdf[gdf["HAZ_CLASS"].astype(str).str.contains("Very High", case=False)]
-    return _dissolve(_out(gdf, "Very high fire hazard zone", _FIRE_RULE, asof))
+# ── Evacuation zones ──────────────────────────────────────────────────────────
 
 
 def _evac(gdf, asof, prefix):
@@ -647,7 +602,6 @@ SOURCES = {
         ck: (lambda c, ck=ck: ev(ck, c["bbox"]))
         for ck in ("berkeley", "oakland", "alameda", "san_francisco", "chicago_all")
     },
-    "fire": {"berkeley": lambda c: berkeley_fire(), "oakland": lambda c: oakland_fire()},
     "evac": {"berkeley": lambda c: berkeley_evac(), "oakland": lambda c: oakland_evac()},
     "markets": {
         ck: (lambda c, ck=ck: markets(ck))
@@ -661,7 +615,6 @@ ATTRIBUTION = {
     "meters": "Cities of Berkeley and Oakland (ArcGIS), DataSF (PDDL)",
     "winter": "City of Chicago Data Portal",
     "ev": "U.S. DOE Alternative Fuels Data Center",
-    "fire": "CAL FIRE, Cities of Berkeley and Oakland",
     "evac": "Genasys Protect zones via the Cities of Berkeley and Oakland",
     "markets": "Market operators (kept by hand, data/places/markets.yaml)",
 }

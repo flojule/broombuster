@@ -8,7 +8,7 @@ streetview_since: "2023-11"   # oldest Street View imagery scripts/validate_stre
 holidays: data/holidays/berkeley.yaml
 corrections: data/berkeley/corrections.yaml
 trash: {kind: weekly, holiday_rule: shift_week}   # city Zero Waste: no lookup, the user picks the day
-layers: [parking, meters, ev, fire, evac, markets]   # scripts/build_layers.py (layer_sources.py)
+layers: [parking, meters, ev, evac, markets]   # scripts/build_layers.py (layer_sources.py)
 source:
   local_path: data/berkeley/StreetSweeping.geojson
   build: scripts/build_berkeley_geojson.py

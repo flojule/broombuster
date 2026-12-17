@@ -98,7 +98,6 @@ def client_key(ip: str) -> str:
 # (path prefix, requests per minute per client). /address, /geocode and /locate also
 # call third-party services, so they get less.
 LIMITS = (
-    ("/api/next-sweep", 30),
     ("/api/address", 20),
     ("/api/geocode", 20),
     ("/api/locate", 20),

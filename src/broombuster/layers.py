@@ -25,7 +25,6 @@ THEMES = {
     "meters": {"name": "Meters", "map": True, "near_m": 15, "applies_to": "car"},
     "winter": {"name": "Winter parking bans", "map": True, "near_m": 15, "applies_to": "car"},
     "ev": {"name": "EV charging", "map": True, "near_m": 0, "applies_to": "map"},
-    "fire": {"name": "Fire hazard zones", "map": True, "near_m": 0, "applies_to": "home"},
     "evac": {"name": "Evacuation zones", "map": False, "near_m": 0, "applies_to": "home"},
     "markets": {"name": "Farmers markets", "map": True, "near_m": 0, "applies_to": "map"},
 }

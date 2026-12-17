@@ -3,10 +3,10 @@
 // and set of days (the side lying higher on screen first), in the words of the posted
 // sign (the calendar gives the dates), marked by one bar down each side's rows in its map
 // line color. Under a hairline, the rules from /api/rules (permit area, time limit,
-// meter, winter ban, fire zone, closure), each marked by its glyph in sign colors (a
+// meter, winter ban, closure), each marked by its glyph in sign colors (a
 // permit: its area's map color). Every row is at most two lines. The rules arrive once
 // the map stops (one request per spot); the turned-on map layers' areas at the target (a
-// permit area, a fire zone) show at once.
+// permit area) show at once.
 const signsEl = document.getElementById('signs');
 let _signsKey = '';
 
@@ -162,7 +162,6 @@ const _MARK = {
   limit:  'var(--rule-allow)',
   meter:  'var(--rule-meter)',
   winter: 'var(--rule-snow)',
-  fire:   'var(--rule-ban)',
   ban:    'var(--rule-ban)',
 };
 
@@ -170,7 +169,7 @@ const _MARK = {
 function _ruleRow(r) {
   const { text, detail } = ruleText(r);
   const kind = r.theme === 'meters' ? 'meter' : r.theme === 'winter' ? 'winter' : r.theme === 'closures' ? 'ban'
-    : r.theme === 'fire' ? 'fire' : r.theme === 'ev' ? 'ev' : r.theme === 'markets' ? 'market'
+    : r.theme === 'ev' ? 'ev' : r.theme === 'markets' ? 'market'
     : /^Permit (area|zone) /.test(text) ? 'permit' : /\b(h|min) limit$/.test(text) ? 'limit' : 'ban';
   return { mark: kind, color: (kind === 'permit' || kind === 'ev' || kind === 'market') && r.color || _MARK[kind], text, detail, said: detail ? `${text}: ${detail}` : text };
 }

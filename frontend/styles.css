@@ -687,7 +687,9 @@
 
     /* ── Center target (tiny always-on dot marking the point the signs read) ──
        At the center of the map area the sheet leaves free (--pad-*: the map's padding, from JS);
-       moved by a transform, so following the sheet takes no layout. */
+       moved by a transform, so following the sheet takes no layout. Always drawn, over the
+       map's pins and markers (they are inside #map; z-index 15 is above them), its halo
+       keeping it legible on a pin. */
     #center-crosshair {
       position: absolute; top: 50%; transform: translate(-50%, calc(-50% - var(--pad-b, 0px) / 2));
       transition: transform .4s var(--sheet-ease); left: calc(var(--pad-l, 0px) + (100% - var(--pad-l, 0px)) / 2);
@@ -698,7 +700,6 @@
       pointer-events: none;
     }
     #center-crosshair.visible { display: block; }
-    #center-crosshair.under-pin:not(.placing) { display: none; }  /* a pin sits on the target (js/markers.js) */
     body.dark #center-crosshair { --t-ink: rgba(226,232,240,.95); --t-halo: rgba(0,0,0,.7); }
     /* Placement: emphasize the target so it reads as the spot being set. */
     #center-crosshair.placing {

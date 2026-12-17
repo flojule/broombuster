@@ -46,7 +46,7 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 | F3 | For the street at the target, the app shall show each side's posted schedule (days, times) and its Today or Tomorrow status. | T |
 | F4 | The app shall show the parking rules at the target (permit area, time limit) where the data exists. (Should) | D |
 | F5 | The user shall find an address and move the map there. | D |
-| F6 | Sweeping is always shown; the user shall show or hide each other layer: closures, permit areas, meters, EV (electric vehicle) charging, fire hazard zones, farmers markets. | D |
+| F6 | Sweeping is always shown; the user shall show or hide each other layer: closures, permit areas, meters, EV (electric vehicle) charging, farmers markets. | D |
 | F7 | The user shall save a car or a home at their GPS (Global Positioning System) position or at the target. | D |
 | F8 | When the user saves a location, they may move it first; it is saved only on their confirmation. | T |
 | F9 | A car's side is set only by the user, never inferred; it is cleared when the car's position changes. | D |
@@ -60,7 +60,6 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 | F18 | The user shall choose a light, dark or system theme. | D |
 | F19 | The app shall show data sources and map attribution. | I |
 | F20 | For a saved home, the app shall show its trash pickup days where the city publishes them. | D |
-| F21 | The user shall add a car's next sweep to their phone's calendar. | D |
 | F22 | A signed-in user shall share their saved cars and homes with people they invite. (Should) | D |
 | F23 | A signed-in user shall get a notification on their phone before each sweep of the account's cars and each trash pickup at its homes (iPhone: iOS 16.4+, home-screen app). (Should) | T |
 | F24 | Each signed-in user shall pick when notifications come: for cars, the evening before (6–10 PM or off) and before the sweep (30 min, 1 h, 2 h or off; all-day sweeps: 6 AM); for homes, the evening before (6–10 PM or off). Defaults: 8 PM, 1 h, 7 PM. (Should) | T |
@@ -86,6 +85,7 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 | U12 | Times shown in the region clock, US formats ("9AM", "Mon"); weeks start Sunday. | T |
 | U13 | One term per concept, as in the glossary. | I |
 | U14 | Every visible UI element traces to a row in section 3 or 4. | I |
+| U15 | The target is always visible on the map. | D |
 
 ## 5. Data
 

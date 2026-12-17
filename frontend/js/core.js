@@ -99,7 +99,7 @@ async function geocode(q, region) {
   return hit.lat == null ? null : hit;
 }
 
-// What applies at a car (permit area, meter, …) or a home (fire, evacuation zone): id ->
+// What applies at a car (permit area, meter, …) or a home (evacuation zone): id ->
 // [{theme, label, rule, asof, city}] from /api/rules; refetched when the item moves, and
 // after RULES_TTL_MS (closures come and go). Returns whether new rules arrived.
 const placeRules = {};

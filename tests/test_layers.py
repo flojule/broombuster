@@ -49,7 +49,7 @@ def test_core_layers_are_committed():
         ("san_francisco", "parking"),
         ("oakland", "meters"),
         ("chicago_all", "winter"),
-        ("berkeley", "fire"),
+        ("berkeley", "evac"),
     ]:
         assert layers.fgb_path(city, theme).exists(), (city, theme)
     assert (layers.city_dir("chicago_all") / "permit_zones.csv").exists()
@@ -81,7 +81,7 @@ def test_markets_one_point_per_place_with_days_and_hours():
 def test_catalog_lists_hashed_urls_and_live_closures(app_client):
     regions = app_client.get("/api/cities").json()
     bay = {lyr["id"]: lyr for lyr in regions["bay_area"]["layers"]}
-    assert {"parking", "meters", "fire", "markets", "closures"} <= set(bay)
+    assert {"parking", "meters", "ev", "markets", "closures"} <= set(bay)
     assert bay["parking"]["url"].startswith("/layers/bay_area/parking.geojson?v=")
     assert bay["closures"]["url"] == "/api/closures?region=bay_area"
     assert "closures" not in {lyr["id"] for lyr in regions["chicago"]["layers"]}
@@ -108,10 +108,10 @@ def test_rules_at_a_berkeley_permit_area(app_client, monkeypatch):
 
 
 def test_home_rules_are_area_facts(app_client):
-    lat, lon, label = _inside("berkeley", "fire")
+    lat, lon, label = _inside("berkeley", "evac")
     rules = app_client.get("/api/rules", params={"lat": lat, "lon": lon, "kind": "home"}).json()
     assert label in {r["label"] for r in rules["rules"]}
-    assert all(r["theme"] in ("fire", "evac") for r in rules["rules"])
+    assert all(r["theme"] == "evac" for r in rules["rules"])
 
 
 def _zones_3857(city, theme):
