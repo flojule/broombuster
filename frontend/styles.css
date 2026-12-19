@@ -70,6 +70,8 @@
                   --sheen: radial-gradient(120% 90% at 25% -15%, rgba(255,255,255,.12), rgba(255,255,255,0) 60%); }
     }
     /* An override: Safari does not know prefers-reduced-transparency. */
+    body.solid, body.solid.dark { --glass: var(--card); --glass-regular: var(--card); --hairline: var(--border);
+                                  --rim: inset 0 0 0 1px var(--border); --blur: none; --sheen: none; }
     @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
       body, body.dark { --glass: var(--card); --glass-regular: var(--card); --hairline: var(--border);
                         --rim: inset 0 0 0 1px var(--border); --blur: none; --sheen: none; }
@@ -153,7 +155,7 @@
       color: var(--text); border-radius: var(--pill); font-size: calc(1.1 * var(--u));
     }
     .zoom-btn { display: none; }
-    .view-btn { font-weight: 700; font-size: var(--fs-md); }
+    #btn-view[aria-pressed="true"] { color: var(--blue); }
     .compass { transition: transform .2s; }
     .map-btn + .map-btn::before { content: ''; position: absolute; top: 0; left: 10px; right: 10px; border-top: 1px solid var(--hairline); }
     /* Layers menu: one switch row per layer, its map color as the key. */
@@ -327,9 +329,11 @@
       flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom;
       padding: 0 14px var(--bar-space); display: flex; flex-direction: column; gap: 8px; font-size: var(--fs-md);
     }
+    /* Scrolled (js/sheet.js): rows fade under the header, no divider (the iOS scroll edge effect). */
+    .tab-body.scrolled { -webkit-mask-image: linear-gradient(transparent, #000 14px); mask-image: linear-gradient(transparent, #000 14px); }
     :is(.head-btn, .round-btn) { flex: none; position: relative; display: flex; align-items: center; justify-content: center; }
     .head-btn { color: var(--muted); }
-    .text-btn { min-height: var(--tap); padding: 0 8px; color: var(--tint-fg); font-size: var(--fs-lg); font-weight: 600; }
+    .text-btn { min-height: var(--tap); padding: 0 8px; color: var(--text); font-size: var(--fs-lg); font-weight: 600; }
     .round-btn { width: 36px; height: 36px; border-radius: 50%; color: var(--text); font-size: calc(1.1 * var(--u)); background: var(--fill); }
     .round-btn::after { content: ''; position: absolute; inset: -4px; }  /* 44 pt touch target */
     #btn-add, #btn-item-more { color: var(--blue); }
@@ -342,9 +346,10 @@
       box-shadow: var(--rim), inset 0 0 0 1px var(--hairline), 0 4px 16px rgba(0,0,0,.1);  /* on the sheet: its hairline */
     }
     #sheet.retracted #tabbar { pointer-events: auto; }
-    #tabbar::before {
-      content: ''; position: absolute; top: var(--pad); bottom: var(--pad); left: var(--pad);
-      width: calc((100% - 2 * var(--pad)) / 3); border-radius: var(--pill);
+    #tabs { flex: 1; position: relative; display: flex; }
+    #tabs::before {
+      content: ''; position: absolute; top: 0; bottom: 0; left: 0;
+      width: calc(100% / 3); border-radius: var(--pill);
       background: var(--fill);
       transform: translateX(calc(var(--i, 0) * 100%));
       transition: transform .25s cubic-bezier(.2, .8, .2, 1);
@@ -354,6 +359,11 @@
       gap: 1px; min-height: 48px; border-radius: var(--pill); font-size: var(--fs-xs); font-weight: 600; color: var(--text);
     }
     #tabbar [role="tab"] svg.ic { width: 24px; height: 24px; }
+    /* Search: a circle at the tab bar's end, past a hairline. */
+    #btn-search { flex: none; position: relative; width: calc(2 * var(--bar-r) - 2 * var(--pad)); margin-left: 6px; border-radius: 50%;
+                  display: flex; align-items: center; justify-content: center; color: var(--text); }
+    #btn-search svg.ic { width: 24px; height: 24px; }
+    #btn-search::before { content: ''; position: absolute; left: -4px; top: 10px; bottom: 10px; border-left: 1px solid var(--hairline); }
     #tabbar [aria-selected="true"] { color: var(--tint-fg); }
     /* A "!" on it, so it reads as a warning (not color alone); tomorrow's is a ring. */
     .tab-badge { position: absolute; top: 2px; left: calc(50% + 6px); width: 14px; height: 14px; border-radius: 50%;
@@ -466,7 +476,7 @@
       pointer-events: none; transition: opacity .12s;
     }
     body.placing #signs { bottom: calc(var(--sheet-h) + 70px); }  /* above the place banner */
-    #signs .sc { width: auto; max-width: none; padding: 10px 14px 11px; border-radius: 24px;
+    #signs .sc { width: auto; max-width: none; padding: 10px 14px 11px; border-radius: 30px;
                  background: var(--glass-regular); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
                  box-shadow: var(--rim), var(--shadow-1); }
     /* Off a street it fades out (then hides, js/signs.js), and fades in on the next one. */
@@ -666,7 +676,9 @@
       #sheet-grabber { display: none; }
       .tab-head { height: auto; min-height: var(--tap); padding: 4px 12px 6px 20px; }
       .tab-title { font-size: calc(1.2 * var(--u)); }
-      #tabbar::before { background: var(--card); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+      #tabs::before { background: var(--card); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+      #btn-search { width: 34px; }
+      #btn-search svg.ic { width: 18px; height: 18px; }
       /* Words only (as a Mac segmented control): three of them fit the panel's width. */
       #tabbar [role="tab"] { min-width: 0; min-height: 34px; font-size: var(--fs-sm); }
       @media (pointer: coarse) { #tabbar [role="tab"] { min-height: var(--tap); } }  /* a tablet: finger-sized */

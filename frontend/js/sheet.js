@@ -326,7 +326,7 @@ tabbar.addEventListener('click', e => {
   if (again) _tabHome(_tab);
   else showTab(b.dataset.tab);
 });
-tabbar.addEventListener('keydown', e => {
+document.getElementById('tabs').addEventListener('keydown', e => {
   const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
   if (!step) return;
   e.preventDefault();
@@ -334,6 +334,11 @@ tabbar.addEventListener('keydown', e => {
   showTab(next);
   document.getElementById('tb-' + next).focus();
 });
+
+// A tab body's scroll edge fades once it is scrolled.
+sheet.addEventListener('scroll', e => {
+  if (e.target.classList?.contains('tab-body')) e.target.classList.toggle('scrolled', e.target.scrollTop > 0);
+}, { capture: true, passive: true });
 
 // A drag that starts on the sheet stays with it (the map listens on the whole window).
 sheet.addEventListener('touchmove', e => e.stopPropagation(), { passive: true });

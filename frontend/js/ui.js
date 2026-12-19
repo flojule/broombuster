@@ -228,6 +228,19 @@ function setThemePref(pref) {
 }
 setThemePref(_themePref());
 _sysDark.addEventListener('change', () => { if (_themePref() === 'auto') _applyDark(_wantDark()); });
+// Panels: glass, or solid (Safari has no prefers-reduced-transparency).
+const panelSeg = document.getElementById('panel-seg');
+function setPanels(pref) {
+  _store('bb_panels', pref === 'glass' ? null : pref);
+  document.body.classList.toggle('solid', pref === 'solid');
+  panelSeg.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.panels === pref)));
+  radioTabs(panelSeg);
+}
+setPanels(_stored('bb_panels', ['solid'], 'glass'));
+panelSeg.addEventListener('click', e => {
+  const b = e.target.closest('button[data-panels]');
+  if (b) setPanels(b.dataset.panels);
+});
 document.getElementById('theme-seg').addEventListener('click', e => {
   const b = e.target.closest('button[data-theme]');
   if (b) setThemePref(b.dataset.theme);
