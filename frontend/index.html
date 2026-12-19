@@ -87,6 +87,13 @@
       <button id="btn-north" class="map-btn" title="Face north" aria-label="Face north" hidden><svg class="ic compass" viewBox="0 0 24 24"><path d="M12 3 16 12H8z" fill="var(--urg-today)" stroke="none"/><path d="M12 21 8 12h8z" fill="currentColor" opacity=".45" stroke="none"/></svg></button>
     </div>
 
+    <!-- Find an address: a circle left of the map controls that grows into a field (js/ui.js). -->
+    <form id="search-box" role="search">
+      <button type="button" id="btn-search" title="Find an address" aria-label="Find an address" aria-expanded="false" aria-controls="search-q"><svg class="ic"><use href="#i-search"/></svg></button>
+      <input id="search-q" class="field" type="search" name="q" placeholder="Address" aria-label="Address" aria-describedby="search-msg" autocomplete="street-address" enterkeyhint="search" tabindex="-1">
+      <p class="search-msg" id="search-msg" role="alert"></p>
+    </form>
+
     <!-- Placing: pan the target onto the spot, then confirm. -->
     <div id="place-banner">
       <span id="place-banner-text" role="status"></span>
@@ -129,8 +136,6 @@
       <button role="tab" id="tb-saved" data-tab="saved" aria-controls="tab-saved"><svg class="ic"><use href="#i-pin"/></svg>Saved<i class="tab-badge" hidden></i></button>
       <button role="tab" id="tb-settings" data-tab="settings" aria-controls="tab-settings"><svg class="ic"><use href="#i-gear"/></svg>Settings</button>
       </div>
-      <!-- Find an address: the tab bar's trailing circle (as iOS search). -->
-      <button id="btn-search" title="Find an address" aria-label="Find an address" aria-expanded="false" aria-controls="search-box"><svg class="ic"><use href="#i-search"/></svg></button>
     </div>
 
     <div class="tab" id="tab-calendar" role="tabpanel" aria-labelledby="tb-calendar">
@@ -190,10 +195,6 @@
 </div>
 
 <!-- Find an address: the map goes there (js/ui.js) -->
-<form id="search-box" class="pop-menu" role="search" hidden>
-  <input class="field" type="search" name="q" placeholder="Address" aria-label="Address" aria-describedby="search-msg" autocomplete="street-address" enterkeyhint="search">
-  <p class="search-msg" id="search-msg" role="alert"></p>
-</form>
 
 <!-- Map layers and the legend (js/layers.js) -->
 <div id="layers-menu" class="pop-menu" role="dialog" aria-label="Map layers" hidden></div>

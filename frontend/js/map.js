@@ -43,7 +43,7 @@ function initMap(c) {
   });
   // Our layer icons on demand; any other missing icon a transparent pixel (no warning).
   map.setMissingStyleImageResolver(id => {
-    if (!ensureLayerIcon(id) && !ensureChip(id) && !map.hasImage(id)) map.addImage(id, { width: 1, height: 1, data: new Uint8Array(4) });
+    if (!ensureLayerIcon(id) && !map.hasImage(id)) map.addImage(id, { width: 1, height: 1, data: new Uint8Array(4) });
   });
   maplibregl.addProtocol('pmtiles', cachedTileLoader(new pmtiles.Protocol().tile));
   applyMapInsets(false);
@@ -221,7 +221,7 @@ function themePaint(kind) {
     halo:  { 'line-color': halo },
     focus: { 'line-color': dark ? '#e2e8f0' : '#0f172a' },
     label: { 'text-color': dark ? '#e2e8f0' : '#334155', 'text-halo-color': dark ? '#111827' : '#ffffff' },
-    sched: { 'text-color': ['match', ['get', 'u'], 'today', dark ? '#3b0a0a' : '#ffffff', 'tomorrow', '#2a1a00', dark ? '#e2e8f0' : '#1e293b'] },
+    sched: { 'text-color': dark ? '#aab4c0' : '#4b5563', 'text-halo-color': halo },
   }[kind];
 }
 const themed = (kind, paint = {}) => ({ metadata: { bbTheme: kind }, paint: { ...paint, ...themePaint(kind) } });
@@ -399,17 +399,14 @@ function addTilePaintLayers() {
                'line-offset': curbOffset(left, CURB_M, 5) },
     });
   }
-  // Each curb's schedule as a chip along it, past its permit edge (updateCurbLabels); overlapping chips drop out.
+  // Each curb's sign (days and time) as plain text along it, past its permit edge (updateCurbLabels).
   if (!map.getSource(LABELS_SOURCE)) map.addSource(LABELS_SOURCE, { type: 'geojson', data: _noFeatures });
   map.addLayer({
     id: 'zones-sched', type: 'symbol', source: LABELS_SOURCE, minzoom: LABEL_ZOOM,
-    layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 't'], 'text-size': 11, 'text-font': ['Noto Sans Bold'],
-              'text-padding': 4, 'text-max-angle': 30, 'text-pitch-alignment': 'viewport', 'icon-pitch-alignment': 'viewport',
-              'icon-image': ['match', ['get', 'u'], 'today', 'chip-today', 'tomorrow', 'chip-tomorrow', 'chip-quiet'],
-              'icon-text-fit': 'both', 'icon-text-fit-padding': [3, 7, 3, 7],
-              'symbol-sort-key': ['match', ['get', 'u'], 'today', 0, 'tomorrow', 1, 2] },
-    ...themed('sched'),
-  });  // over the basemap's labels: placed first, so a street name gives way to a chip
+    layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 't'], 'text-size': 11, 'text-font': ['Noto Sans Regular'],
+              'text-padding': 6, 'text-max-angle': 30, 'text-pitch-alignment': 'viewport' },
+    ...themed('sched', { 'text-halo-width': 1.4 }),
+  }, below);
   _labelsKey = '';
   // Over the streets: zone rims, the zone at the target outlined, zone names along their edges.
   addLayer({ id: 'zones-edge', type: 'line', filter: zone, ...themed('rim', { 'line-width': RIM_W }) });
@@ -559,30 +556,13 @@ function applyUrgencyStates() {
 }
 const _featVerdict = id => _verdicts.get(_featKey.get(id))?.u;
 
-// ── Curb schedule chips ("Today 9-11AM", "Tu Th 6-8AM") beside each curb, zoomed in: a GeoJSON source ──
+// ── Curb signs ("Tu Th 9-11AM") beside each curb, zoomed in: a GeoJSON source ──
 const LABEL_ZOOM = 17;
 const LABELS_SOURCE = 'zones-sched-src';
 const _noFeatures = { type: 'FeatureCollection', features: [] };
 let _labelsKey = '';  // view, minute and state pass the labels are for
 const _M_PER_DEG = 111320;
 const _shortDays = s => s.replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/g, d => d.slice(0, 2)).replace(/, /g, ' ');
-
-// A chip's stretchable pill ('chip-today' | 'chip-tomorrow' | 'chip-quiet'), drawn for the current theme; false if not a chip.
-const CHIP_FILL = { today: '--line-today', tomorrow: '--line-tomorrow' };
-function ensureChip(id) {
-  const kind = id.startsWith('chip-') && id.slice(5);
-  if (!kind) return false;
-  const c = document.createElement('canvas');
-  c.width = 80; c.height = 48;
-  const g = c.getContext('2d');
-  g.beginPath(); g.roundRect(2, 2, 76, 44, 22);
-  g.fillStyle = CHIP_FILL[kind] ? lineColor(kind) : bodyVar('--card');
-  g.shadowColor = 'rgba(0,0,0,.3)'; g.shadowBlur = 3; g.fill();
-  g.shadowColor = 'transparent';
-  if (!CHIP_FILL[kind]) { g.strokeStyle = bodyVar('--border'); g.lineWidth = 2; g.stroke(); }
-  map.addImage(id, g.getImageData(0, 0, 80, 48), { pixelRatio: 2, stretchX: [[24, 56]], stretchY: [[23, 25]], content: [14, 8, 66, 40] });
-  return true;
-}
 
 // A [lon, lat] polyline moved `m` meters to its left (negative: right).
 function _shiftLine(c, m) {
@@ -601,8 +581,8 @@ function updateCurbLabels() {
   const key = [b.toArray().flat().map(v => v.toFixed(4)), map.getZoom().toFixed(1), _verdictStamp, _statePass].join('|');
   if (key === _labelsKey) return;
   _labelsKey = key;
-  // Beside the curb's line, past its permit edge, clear of the chip's half height.
-  const off = CURB_M + 16 * _mPerPx(map.getZoom(), map.getCenter().lat);
+  // Beside the curb's line, past its permit edge.
+  const off = CURB_M + 12 * _mPerPx(map.getZoom(), map.getCenter().lat);
   const inView = c => {  // the line's box overlaps the view
     const xs = c.map(q => q[0]), ys = c.map(q => q[1]);
     return Math.max(...xs) >= b.getWest() && Math.min(...xs) <= b.getEast()
@@ -623,14 +603,13 @@ function updateCurbLabels() {
         if (!texts.has(tk)) {
           const es = tileSideEntries(f.properties, side);
           const ls = sourceLines(es, now);
-          texts.set(tk, { t: ls.map(l => `${_shortDays(l.days)} ${l.time}`.trim()).join(' / '), one: ls.length === 1 && ls[0].time });
+          texts.set(tk, ls.map(l => `${_shortDays(l.days)} ${l.time}`.trim()).join(' / '));
         }
-        const { t, one } = texts.get(tk);
+        const t = texts.get(tk);
         if (!t) continue;
         const left = (f.properties.even_left !== false) === (side === 'even');
-        const u = st[`urgency_${side}`] || st.urgency;
         feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: _shiftLine(c, left ? off : -off) },
-                     properties: { t: isSoon(u) ? `${URGENCY[u].short} ${one || '\u00b7 ' + t}` : t, u } });
+                     properties: { t } });
       }
     }
   }

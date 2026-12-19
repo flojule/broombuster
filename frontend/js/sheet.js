@@ -119,6 +119,7 @@ function _show(height, max, h) {
   tabbar.style.transform = `translateY(${r - dy}px)`;
   tabbar.style.clipPath = c > 0.01 ? `inset(${c}px round ${g.screenR - gb}px)` : '';
   _setMorph(m);
+  calShowHeight(shown, h.medium);
   const lift = _sheetH - (g.open + r + shown - sink);
   toastsEl.style.transform = `translateY(${lift}px)`;
   mapBox.style.setProperty('--lift', lift + 'px');
@@ -131,6 +132,7 @@ function _moveBegin(max) {
 function _moveEnd(height) {
   sheet.style.height = height + 'px';
   sheet.style.transform = sheet.style.clipPath = tabbar.style.transform = tabbar.style.clipPath = toastsEl.style.transform = '';
+  calShowHeight(null);
   mapBox.style.removeProperty('--lift');
   void sheet.offsetHeight;
   sheet.classList.remove('dragging');

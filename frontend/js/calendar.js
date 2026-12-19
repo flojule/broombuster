@@ -211,6 +211,14 @@ function calFit() {
   return { small: weeks(1), weeks,
            round: h => weeks(Math.max(1, Math.floor((h - base - detail + 3) / CAL_ROW))) };
 }
+// While the sheet moves: the grid as tall as the shown sheet, at most the medium detent's (no weeks it then drops).
+function calShowHeight(shown, medium) {
+  const s = _scroller();
+  if (!s || !_calChrome) return;
+  const on = shown != null;
+  s.style.flex = on ? 'none' : '';
+  s.style.height = on ? Math.max(40, Math.min(shown, medium) - _calChrome.base - _calChrome.detail) + 'px' : '';
+}
 // Measured once the sheet has settled.
 function measureCalChrome() {
   const el = _scroller(), det = icCal.querySelector('.cal-detail');

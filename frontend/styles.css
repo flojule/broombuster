@@ -77,7 +77,7 @@
                         --rim: inset 0 0 0 1px var(--border); --blur: none; --sheen: none; }
     }
     /* Clear: controls over the map. Regular: menus and the alert. */
-    :is(#map-ctrl, #place-banner, .area-label, #tabbar) {
+    :is(#map-ctrl, #search-box, #place-banner, .area-label, #tabbar) {
       background: var(--sheen), var(--glass); box-shadow: var(--rim), var(--shadow-1);
       -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
     }
@@ -86,7 +86,7 @@
       -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
     }
     /* While the map moves (body.map-moving), the controls turn near-opaque instead of re-blurring. */
-    body.map-moving :is(#map-ctrl, #place-banner, .area-label, #sheet.retracted #tabbar) {
+    body.map-moving :is(#map-ctrl, #search-box, #place-banner, .area-label, #sheet.retracted #tabbar) {
       background: var(--glass-regular); -webkit-backdrop-filter: none; backdrop-filter: none;
     }
     /* Fills on a surface (iOS's grey control fill, the blue tint); on body, so they follow the theme. */
@@ -227,9 +227,18 @@
     /* Closing: it shrinks back toward its button as it fades (js/ui.js closeMenu). */
     .pop-menu.closing { pointer-events: none; animation: menu-out .12s ease-in forwards; }
     @keyframes menu-out { to { opacity: 0; transform: scale(.85); } }
-    #search-box { width: min(300px, calc(100vw - 2 * var(--edge))); }
-    #search-box .field { width: 100%; min-height: var(--tap); }
-    #search-box .search-msg { padding: 6px 8px 2px; font-size: var(--fs-sm); color: var(--urg-today); }
+    /* Search: a circle left of the map controls; open, it grows left into a field (width spring). */
+    #search-box { position: absolute; z-index: 24; top: calc(var(--inset-t) + var(--edge)); right: calc(var(--inset-r) + 2 * var(--edge) + var(--tap));
+                  display: flex; align-items: center; width: var(--tap); height: var(--tap); border-radius: var(--pill);
+                  transition: width .35s var(--sheet-ease); }
+    #search-box.open { width: min(360px, calc(100% - var(--inset-l) - var(--inset-r) - 3 * var(--edge) - var(--tap))); }
+    body.placing #search-box { display: none; }
+    #btn-search { flex: none; width: var(--tap); height: var(--tap); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--text); }
+    #search-box .field { flex: 1; min-height: var(--tap); padding: 0 14px 0 0; background: none; border: 0; box-shadow: none; outline: none;
+                         opacity: 0; transition: opacity .2s; }
+    #search-box.open .field { opacity: 1; transition-delay: .12s; }
+    #search-box .search-msg { position: absolute; top: calc(100% + 6px); left: 0; padding: 6px 12px; border-radius: var(--pill);
+                              background: var(--glass-regular); box-shadow: var(--shadow-1); font-size: var(--fs-sm); color: var(--urg-today); }
     #search-box .search-msg:empty { display: none; }
     .ctx-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--tap); padding: 0 12px;
                 border-radius: calc(var(--r-menu) - 6px); text-align: left; font-size: var(--fs-lg); }
@@ -360,10 +369,6 @@
     }
     #tabbar [role="tab"] svg.ic { width: 24px; height: 24px; }
     /* Search: a circle at the tab bar's end, past a hairline. */
-    #btn-search { flex: none; position: relative; width: calc(2 * var(--bar-r) - 2 * var(--pad)); margin-left: 6px; border-radius: 50%;
-                  display: flex; align-items: center; justify-content: center; color: var(--text); }
-    #btn-search svg.ic { width: 24px; height: 24px; }
-    #btn-search::before { content: ''; position: absolute; left: -4px; top: 10px; bottom: 10px; border-left: 1px solid var(--hairline); }
     #tabbar [aria-selected="true"] { color: var(--tint-fg); }
     /* A "!" on it, so it reads as a warning (not color alone); tomorrow's is a ring. */
     .tab-badge { position: absolute; top: 2px; left: calc(50% + 6px); width: 14px; height: 14px; border-radius: 50%;
@@ -677,8 +682,6 @@
       .tab-head { height: auto; min-height: var(--tap); padding: 4px 12px 6px 20px; }
       .tab-title { font-size: calc(1.2 * var(--u)); }
       #tabs::before { background: var(--card); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
-      #btn-search { width: 34px; }
-      #btn-search svg.ic { width: 18px; height: 18px; }
       /* Words only (as a Mac segmented control): three of them fit the panel's width. */
       #tabbar [role="tab"] { min-width: 0; min-height: 34px; font-size: var(--fs-sm); }
       @media (pointer: coarse) { #tabbar [role="tab"] { min-height: var(--tap); } }  /* a tablet: finger-sized */

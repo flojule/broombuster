@@ -293,9 +293,21 @@ const btnSearch = document.getElementById('btn-search'), searchBox = document.ge
 const searchMsg = searchBox.querySelector('.search-msg');
 const SNAP_M = 60;  // the address's street: within this distance of the geocoded point
 let _searchPin = null;
-menuButton(btnSearch, searchBox);
-btnSearch.addEventListener('click', () => { if (_openMenu?.menu === searchBox) { searchMsg.textContent = ''; searchBox.q.focus(); } });
-searchBox.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closeMenu(true); } });
+// Open: the circle grows into a field; its button then searches. Closed by Escape, or leaving it empty.
+function setSearch(open) {
+  searchBox.classList.toggle('open', open);
+  btnSearch.setAttribute('aria-expanded', String(open));
+  searchBox.q.tabIndex = open ? 0 : -1;
+  if (open) searchBox.q.focus();
+  else { searchMsg.textContent = ''; searchBox.q.blur(); }
+}
+btnSearch.addEventListener('click', () => {
+  if (!searchBox.classList.contains('open')) setSearch(true);
+  else if (searchBox.q.value.trim()) searchBox.requestSubmit();
+  else setSearch(false);
+});
+searchBox.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); setSearch(false); btnSearch.focus(); } });
+searchBox.addEventListener('focusout', e => { if (!searchBox.contains(e.relatedTarget) && !searchBox.q.value.trim()) setSearch(false); });
 searchBox.q.addEventListener('input', () => { searchMsg.textContent = ''; });
 searchBox.addEventListener('submit', async e => {
   e.preventDefault();
@@ -309,7 +321,8 @@ searchBox.addEventListener('submit', async e => {
   try { hit = await geocode(q, region) || (region ? await geocode(q, null) : null); }
   catch (_) { searchMsg.textContent = 'Couldn’t look up the address. Try again.'; return; }
   if (!hit) { searchMsg.textContent = 'Not found'; searchBox.q.select(); return; }
-  closeMenu(true);
+  searchBox.q.value = '';
+  setSearch(false);
   goToAddress(hit, q);
 });
 function goToAddress(hit, label) {

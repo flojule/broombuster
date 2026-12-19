@@ -66,7 +66,7 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 | F25 | A signed-in user's linked car shall update its position each time it parks, with no user input. (Should) | D |
 | F26 | The map shall show buildings in 3D, tilted, with house numbers zoomed in; the user shall switch to a flat 2D map, and the app keeps the choice. | D |
 | F27 | The user shall turn the map and turn it back to north. | D |
-| F28 | Zoomed in, each side shall show its schedule beside its curb (Today and Tomorrow sides: status and time). | D |
+| F28 | Zoomed in, each side shall show its sign's days and times as plain text beside its curb. | D |
 
 ## 4. UI/UX rules
 
