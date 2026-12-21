@@ -234,9 +234,9 @@
     #search-box.open { width: min(360px, calc(100% - var(--inset-l) - var(--inset-r) - 3 * var(--edge) - var(--tap))); }
     body.placing #search-box { display: none; }
     #btn-search { flex: none; width: var(--tap); height: var(--tap); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--text); }
-    #search-box .field { flex: 1; min-height: var(--tap); padding: 0 14px 0 0; background: none; border: 0; box-shadow: none; outline: none;
-                         opacity: 0; transition: opacity .2s; }
-    #search-box.open .field { opacity: 1; transition-delay: .12s; }
+    #search-box .field { flex: 1; min-width: 0; min-height: var(--tap); padding: 0; background: none; border: 0; box-shadow: none; outline: none;
+                         opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }  /* closed: takes no taps */
+    #search-box.open .field { padding-right: 14px; opacity: 1; visibility: visible; transition: opacity .2s; }  /* focusable at once */
     #search-box .search-msg { position: absolute; top: calc(100% + 6px); left: 0; padding: 6px 12px; border-radius: var(--pill);
                               background: var(--glass-regular); box-shadow: var(--shadow-1); font-size: var(--fs-sm); color: var(--urg-today); }
     #search-box .search-msg:empty { display: none; }
