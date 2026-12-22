@@ -1,27 +1,18 @@
-// ── Sheet: Calendar | Saved | Settings ───────────────────────────────────────
-// Phone: a bottom sheet at a detent (hidden: the tab bar, small: one week, medium: the month).
-// Desktop: a left panel (styles.css), no detents.
-const tabbar  = document.getElementById('tabbar');
-const grabber = document.getElementById('sheet-grabber');
+// ── Sheet: Calendar | Saved | Settings, over the bar (js/bar.js) ─────────────
+// Phone: closed to the bar (hidden) or open. Desktop: a left panel (styles.css), always open.
+const grabber = document.getElementById('sheet-grabber'), tabsEl = document.getElementById('tabs');
 const TABS = ['calendar', 'saved', 'settings'];
 let _tab = 'calendar';
-const DETENTS = ['hidden', 'small', 'medium'];
-let _detent = 'small';
-let _compact = false;  // placing: lowered to the tab bar
+let _detent = 'hidden';  // or 'open'
+let _compact = false;  // placing: lowered to the bar
 
-const MEDIUM_MAX = 0.6;         // medium: at most this much of the screen...
-const MEDIUM_FOUR_WEEKS = 0.72; // ...or four weeks when they fit in this much
-const SHEET_PEEK = 280;  // px at small, until the calendar is measured
-const TABBAR_H = 56;     // px: the hidden sheet (styles.css)
-// Each detent's height (px), fitting whole calendar weeks once measured (calFit).
+const OPEN_MAX = 0.6;         // open: at most this much of the screen...
+const OPEN_FOUR_WEEKS = 0.72; // ...or four weeks when they fit in this much
+const BAR_H = 56;             // px: the closed sheet (styles.css)
+// Each detent's height (px); open fits whole calendar weeks.
 function detentHeights() {
-  const H = document.getElementById('app-screen').clientHeight, fit = calFit();
-  const small = fit ? fit.small : SHEET_PEEK;
-  const round = h => fit ? fit.round(h) : Math.round(h);
-  const four = fit ? fit.weeks(4) : 0;
-  const medium = Math.max(small, round(Math.max(Math.min(H * MEDIUM_MAX, Math.max(H * 0.5, four)),
-                                                four <= H * MEDIUM_FOUR_WEEKS ? four : 0)));
-  return { hidden: TABBAR_H, small, medium };
+  const H = document.getElementById('app-screen').clientHeight, fit = calFit(), four = fit.weeks(4);
+  return { hidden: BAR_H, open: four <= H * OPEN_FOUR_WEEKS ? Math.max(four, fit.round(H * OPEN_MAX)) : fit.round(H * OPEN_MAX) };
 }
 const _shown = () => _compact ? 'hidden' : _detent;
 
@@ -60,26 +51,28 @@ function applySheet(animate = true) {
     if (animate && sheet.style.height) _settle(to);
     else { _stopSettle(); _setMorph(_shown() === 'hidden' ? 1 : 0); sheet.style.height = to + 'px'; }
   }
-  grabber.setAttribute('aria-label', _detent === 'medium' ? 'Shrink the sheet' : 'Enlarge the sheet');
-  calSetExpanded(desk || (!_compact && _detent === 'medium'));
+  renderBar();
   applyMapInsets();
 }
 
 // The map's padding for the sheet, so the target is the middle of the map left free.
-const SIGNS_ROOM = 96;  // px kept clear above the sheet for the street card (phone)
+const SIGNS_ROOM = 76;  // px under the controls' top kept clear for the street card (phone)
 function mapPadding() {
   const desk = isDesktop(), h = !desk && detentHeights();
-  return { top: 0, right: 0, left: desk ? sheet.offsetLeft + sheet.offsetWidth : 0,
-           bottom: desk ? 0 : Math.min(h[_shown()], h.medium) + sheetGap(_shown() === 'hidden') + SIGNS_ROOM };
+  // A phone on its side: the target moves under the opened street card.
+  const under = isShort() && _signsOpen && !signsEl.hidden
+    ? Math.min(signsEl.offsetTop + signsEl.offsetHeight, document.getElementById('app-screen').clientHeight - 60) : 0;
+  return { top: desk ? under : document.getElementById('map-ctrl').offsetTop + SIGNS_ROOM, right: 0, left: desk ? sheet.offsetLeft + sheet.offsetWidth : 0,
+           bottom: desk ? 0 : h[_shown()] + sheetGap() };
 }
 function applyMapInsets(animate = true) {
   const pad = mapPadding();
   const box = document.getElementById('map-container').style;
   box.setProperty('--pad-l', pad.left + 'px');
-  box.setProperty('--pad-b', pad.bottom + 'px');
+  box.setProperty('--pad-y', pad.bottom - pad.top + 'px');
   if (!map) return;
   const cur = map.getPadding();
-  if (cur.left !== pad.left || cur.bottom !== pad.bottom) map.easeTo({ padding: pad, duration: animate ? 400 : 0 });
+  if (cur.left !== pad.left || cur.top !== pad.top || cur.bottom !== pad.bottom) map.easeTo({ padding: pad, duration: animate ? 400 : 0 });
   fitSigns();
 }
 
@@ -89,18 +82,18 @@ const FLICK_V = 0.4;     // px/ms: a release at least this fast is a flick
 const VEL_WINDOW = 100;  // ms of samples for the release speed
 const RB_C = 0.55, RB_L = 120;  // rubber band: give per px pulled, and the most (px)
 const _rubber = d => RB_C * d / (1 + RB_C * d / RB_L);
-let _drag = null, _dragged = false;
+let _drag = null;
 function _dragBegin(y, t) { _drag = { y0: y, samples: [{ y, t }], moved: false }; _dragged = false; }
-// --m for a shown height: 0 at small and above, 1 at hidden.
-const _morphAt = (h, height) => Math.min(1, Math.max(0, (h.small - height) / (h.small - h.hidden)));
-let _geo = null;  // px gaps, tab bar inset and screen corner radius, read as a move starts
+// --m for a shown height: 1 at hidden, 0 from MORPH_PX above it.
+const MORPH_PX = 160;
+const _morphAt = (h, height) => Math.min(1, Math.max(0, 1 - (height - h.hidden) / MORPH_PX));
+let _geo = null;  // px gaps, bar inset and screen corner radius, read as a move starts
 function _readGeo() {
   const open = sheetGap(false), hid = sheetGap(true);
   return { open, hid, tbIn: parseFloat(getComputedStyle(sheet).getPropertyValue('--tb-in')), screenR: hid + 28 };
 }
-// --sheet-h places the banner and toasts over the sheet at rest; they ride on it while it moves.
+// --sheet-h places toasts over the sheet at rest; they ride on it while it moves.
 const toastsEl = document.getElementById('toast-container');
-const mapBox = document.getElementById('map-container');  // --lift: the banner, card and Save car ride on the sheet
 let _sheetH = 0;
 function _setSheetH(px) {
   _sheetH = px;
@@ -110,19 +103,16 @@ function _setSheetH(px) {
 function _show(height, max, h) {
   const g = _geo, m = _morphAt(h, height);
   const r = (g.hid - g.open) * m;                                  // the sheet's gap, past the open one
-  const gb = g.open + g.tbIn + (g.hid - g.open - g.tbIn) * m;      // the tab bar's gap to the screen
-  const c = gb - g.open - g.tbIn;                                  // the tab bar, inside its open box
+  const gb = g.open + g.tbIn + (g.hid - g.open - g.tbIn) * m;      // the bar's gap to the screen
+  const c = gb - g.open - g.tbIn;                                  // the bar, inside its open box
   const shown = Math.max(height, h.hidden), sink = h.hidden - Math.min(height, h.hidden), dy = max - shown;
   const rs = g.screenR - g.open - r, rt = Math.min(32, rs);
   sheet.style.transform = `translateY(${dy - r + sink}px)`;
   sheet.style.clipPath = `inset(0 ${r}px ${dy}px ${r}px round ${rt}px ${rt}px ${rs}px ${rs}px)`;
-  tabbar.style.transform = `translateY(${r - dy}px)`;
-  tabbar.style.clipPath = c > 0.01 ? `inset(${c}px round ${g.screenR - gb}px)` : '';
+  bar.style.transform = `translateY(${r - dy}px)`;
+  bar.style.clipPath = c > 0.01 ? `inset(${c}px round ${g.screenR - gb}px)` : '';
   _setMorph(m);
-  calShowHeight(shown, h.medium);
-  const lift = _sheetH - (g.open + r + shown - sink);
-  toastsEl.style.transform = `translateY(${lift}px)`;
-  mapBox.style.setProperty('--lift', lift + 'px');
+  toastsEl.style.transform = `translateY(${_sheetH - (g.open + r + shown - sink)}px)`;
 }
 function _moveBegin(max) {
   _geo = _readGeo();
@@ -131,9 +121,7 @@ function _moveBegin(max) {
 }
 function _moveEnd(height) {
   sheet.style.height = height + 'px';
-  sheet.style.transform = sheet.style.clipPath = tabbar.style.transform = tabbar.style.clipPath = toastsEl.style.transform = '';
-  calShowHeight(null);
-  mapBox.style.removeProperty('--lift');
+  sheet.style.transform = sheet.style.clipPath = bar.style.transform = bar.style.clipPath = toastsEl.style.transform = '';
   void sheet.offsetHeight;
   sheet.classList.remove('dragging');
 }
@@ -146,7 +134,7 @@ function _dragTo(y, t) {
     _stopSettle();  // caught mid-settle: the drag starts where the sheet is
     _drag.h0 = sheet.offsetHeight;
     _drag.h = detentHeights();
-    _drag.top = Math.max(_drag.h0, _drag.h.medium);
+    _drag.top = Math.max(_drag.h0, _drag.h.open);
     _drag.max = Math.ceil(_drag.top + RB_L);
     _moveBegin(_drag.max);
   }
@@ -171,18 +159,11 @@ function _dragEnd() {
   _dragged = _drag.moved;
   if (_drag.moved) {
     const h = _drag.h, v = _releaseV(performance.now()), at = _drag.height;
-    let d;
-    if (Math.abs(v) >= FLICK_V) {  // the next detent its way
-      const ahead = DETENTS.filter(k => v > 0 ? h[k] > at + 1 : h[k] < at - 1);
-      d = ahead.length ? (v > 0 ? ahead[0] : ahead[ahead.length - 1]) : (v > 0 ? 'medium' : 'hidden');
-    } else {
-      const aim = at + v * 200;
-      d = DETENTS.reduce((a, b) => Math.abs(h[b] - aim) < Math.abs(h[a] - aim) ? b : a);
-    }
+    const up = Math.abs(v) >= FLICK_V ? v > 0 : at + v * 200 > (h.open + h.hidden) / 2;
     _settleV = v;  // the settle starts at the finger's speed
     _settleFrom = { height: at, max: _drag.max };
     _drag = null;
-    setDetent(d);
+    setDetent(up ? 'open' : 'hidden');
     _settleFrom = null;
     return;
   }
@@ -201,13 +182,12 @@ function _settle(to) {
   if (Math.abs(to - from) < 1 || reduceMotion.matches) {
     _moveEnd(to);
     _setMorph(m1);
-    _settled();
     return;
   }
   const max = Math.max(max0, from, to), A = to - from;
   const v0 = _settleFrom ? _settleV : SETTLE_W * A, w = A * v0 > 0 ? Math.max(SETTLE_W, v0 / A) : SETTLE_W, B = w * A - v0;
   _moveBegin(max);
-  // The banner and toasts go straight to where the sheet is heading.
+  // Toasts go straight to where the sheet is heading.
   _setSheetH(to + sheetGap(m1 === 1));
   const st = _settling = { raf: 0, height: from };
   let t0 = null;
@@ -220,7 +200,6 @@ function _settle(to) {
       _settling = null;
       _moveEnd(to);
       _setMorph(m1);
-      _settled();
       return;
     }
     st.height = x = Math.min(max, x);
@@ -233,35 +212,42 @@ function _settle(to) {
 function _stopSettle() {
   if (!_settling) return;
   cancelAnimationFrame(_settling.raf);
-  const at = Math.max(TABBAR_H, Math.round(_settling.height));
+  const at = Math.max(BAR_H, Math.round(_settling.height));
   _settling = null;
   _moveEnd(at);
 }
-const _settled = () => measureCalChrome();
 
-// Grabber, tab bar and headers; the pointer is captured once it moves, so a tap stays a click.
-for (const el of [grabber, tabbar, ...document.querySelectorAll('.tab-head')]) {
+// Grabber, bar, tabs and headers; the pointer is captured once it moves, so a tap stays a click.
+let _dragEl = null;  // the one pressed; its moves are heard on the window, as a fast mouse leaves it at once
+for (const el of [grabber, bar, tabsEl, ...document.querySelectorAll('.tab-head')]) {
   el.addEventListener('pointerdown', e => {
+    _dragged = false;
     if (isDesktop() || e.button > 0) return;
-    if (e.target.closest('button:not(#sheet-grabber, [role="tab"]), [contenteditable="true"]')) return;
+    if (placing || e.target.closest('.tab-head :is(button, [contenteditable="true"])')) return;
+    _dragEl = el;
     _dragBegin(e.clientY, e.timeStamp);
   });
-  el.addEventListener('pointermove', e => {
-    const was = _drag?.moved;
-    if (_dragTo(e.clientY, e.timeStamp) && !was) el.setPointerCapture(e.pointerId);
+}
+window.addEventListener('pointermove', e => {
+  const was = _drag?.moved;
+  if (_dragEl && _dragTo(e.clientY, e.timeStamp) && !was) _dragEl.setPointerCapture(e.pointerId);
+});
+for (const type of ['pointerup', 'pointercancel']) {
+  window.addEventListener(type, () => {
+    if (!_dragEl) return;
+    _dragEl = null;
+    _dragEnd();
   });
-  el.addEventListener('pointerup', _dragEnd);
-  el.addEventListener('pointercancel', _dragEnd);
 }
 grabber.addEventListener('click', () => {
-  if (_dragged) { _dragged = false; return; }
-  setDetent(_detent === 'medium' ? 'small' : 'medium');
+  if (tookDrag()) return;
+  setDetent('hidden');
+  bar.querySelector('[data-act="menu"]')?.focus();
 });
 
-// Content moves the sheet up while it can grow, down once scrolled to its top (decided on the first move).
+// Content pulls the sheet down once scrolled to its top (decided on the first move); the calendar's weeks scroll.
 function _contentMovesSheet(c, dy) {
-  if (c.body.id === 'ic-cal' && _detent === 'medium' && !c.wds) return false;
-  return dy < 0 ? _detent !== 'medium' : c.body.scrollTop <= 0;
+  return dy > 0 && c.body.scrollTop <= 0 && (c.body.id !== 'ic-cal' || c.wds);
 }
 let _content = null;  // { body, x0, y0, wds: began on the weekday row, sheet: null (undecided) | bool }
 for (const body of document.querySelectorAll('.tab-body')) {
@@ -302,12 +288,11 @@ function showTab(name) {
   if (name !== 'saved') clearSelection();
   if (name !== _tab && !sheet.classList.contains('retracted')) restartAnim(document.getElementById('tab-' + name), 'tab-in');
   _tab = name;
-  for (const b of tabbar.querySelectorAll('[role="tab"]')) {
+  for (const b of tabsEl.querySelectorAll('[role="tab"]')) {
     const on = b.dataset.tab === name;
     b.setAttribute('aria-selected', String(on));
     b.tabIndex = on ? 0 : -1;
   }
-  tabbar.style.setProperty('--i', TABS.indexOf(name));  // the selected pill
   for (const t of TABS) document.getElementById('tab-' + t).hidden = t !== name;
   if (name === 'calendar') calShown();
   applySheet();
@@ -319,16 +304,13 @@ function _tabHome(name) {
   if (name === 'calendar') { calToday(); return; }
   document.querySelector(`#tab-${name} .tab-body`).scrollTo({ top: 0, behavior: reduceMotion.matches ? 'auto' : 'smooth' });
 }
-tabbar.addEventListener('click', e => {
+tabsEl.addEventListener('click', e => {
   const b = e.target.closest('[data-tab]');
-  if (!b || _dragged) { _dragged = false; return; }
-  const again = b.dataset.tab === _tab && _shown() !== 'hidden';
-  if (_detent === 'hidden') setDetent('small');
-  else if (_compact) setDetent(_detent);  // placing: back up as it was
-  if (again) _tabHome(_tab);
+  if (tookDrag() || !b) return;
+  if (b.dataset.tab === _tab) _tabHome(_tab);
   else showTab(b.dataset.tab);
 });
-document.getElementById('tabs').addEventListener('keydown', e => {
+tabsEl.addEventListener('keydown', e => {
   const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
   if (!step) return;
   e.preventDefault();
@@ -345,7 +327,7 @@ sheet.addEventListener('scroll', e => {
 // A drag that starts on the sheet stays with it (the map listens on the whole window).
 sheet.addEventListener('touchmove', e => e.stopPropagation(), { passive: true });
 
-// The sheet's top lifts the banner and toasts (not while it moves: _settle sets it).
+// The sheet's top lifts toasts (not while it moves: _settle sets it).
 new ResizeObserver(() => requestAnimationFrame(() => {
   if (_drag?.moved || _settling) return;
   _setSheetH(isDesktop() ? 0 : sheet.offsetHeight + sheetGap());

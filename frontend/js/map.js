@@ -78,6 +78,7 @@ function attachMapListeners() {
     else renderTargetInfo(undefined, true);
   });
   map.on('move', syncCrosshair);
+  map.on('dragstart', () => { _panned = true; });
   map.on('rotate', syncCompass);
   btnView.addEventListener('click', () => map.easeTo({ pitch: _view3d ? 0 : VIEW_PITCH }));
   btnNorth.addEventListener('click', () => map.easeTo({ bearing: 0 }));
@@ -236,15 +237,16 @@ const focusOn = key => ['case', ['boolean', ['feature-state', key], false], 1, 0
 const FOCUS_W = ['interpolate', ['linear'], ['zoom'], 11, 2, 16, 4, 18, 5.5];
 const HALO_W  = ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 8, 18, 11];
 
-// From CURB_ZOOM every street is drawn as its two curbs, CURB_M from the center line.
+// From PAIR_ZOOM each side has its own line, a few px apart; from CURB_ZOOM they sit on the curbs, CURB_M from the center line.
+const PAIR_ZOOM = 14, PAIR_PX = 1.4;
 const CURB_ZOOM = 16;
 const CURB_M = 4.5;
 const STREET_ZOOM = 12;  // tile lines are single streets from here (scripts/build_pmtiles.py)
 // Line offset (px) of `m` meters (plus `px`) to the left of the drawing direction when `left`, else right.
 function curbOffset(left, m = CURB_M, px = 0) {
   const lat = map.getCenter().lat;
-  return ['interpolate', ['linear'], ['zoom'], ...[CURB_ZOOM - 1, 16, 17, 18, 19, 20, 22].flatMap(z => {
-    const o = m / _mPerPx(z, lat) + px;
+  return ['interpolate', ['linear'], ['zoom'], ...[PAIR_ZOOM, 15, 16, 17, 18, 19, 20, 22].flatMap(z => {
+    const o = z < 15 ? PAIR_PX : m / _mPerPx(z, lat) + px;
     return [z, ['case', left, -o, o]];
   })];
 }
@@ -345,22 +347,22 @@ function addTilePaintLayers() {
     ...themed('ward', { 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.0, 13, 2.0, 16, 3.2, 18, 4.5] }),
   });
   const cased = key => ['match', ['coalesce', ['feature-state', key], ''], 'today', 1, 'tomorrow', 1, 'safe', 1, 0];
-  // Faint zoomed out; 0 from CURB_ZOOM (still queried, not drawn). `on`: 1 or a per-feature expression.
+  // Faint zoomed out; 0 from PAIR_ZOOM (still queried, not drawn). `on`: 1 or a per-feature expression.
   const lineOpacity = (on = 1) => ['interpolate', ['linear'], ['zoom'],
-    AREA_ZOOM, ['*', 0.45, on], 13, on, CURB_ZOOM - 0.01, on, CURB_ZOOM, 0];
+    AREA_ZOOM, ['*', 0.45, on], 13, on, PAIR_ZOOM - 0.01, on, PAIR_ZOOM, 0];
   const isLine = ['==', ['get', 'render_type'], 'line'];
   const CURB_SCALE = 0.8;  // a curb's width, of a line's
   addLayer({
-    id: 'zones-casing', type: 'line', filter: isLine, maxzoom: CURB_ZOOM,
+    id: 'zones-casing', type: 'line', filter: isLine, maxzoom: PAIR_ZOOM,
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     ...themed('casing:urgency', { 'line-width': _lineWidth('urgency', 1, 2),
       'line-opacity': lineOpacity(cased('urgency')) }),
   });
   for (const side of ['even', 'odd']) {
     addLayer({
-      id: `zones-casing-${side}`, type: 'line', minzoom: CURB_ZOOM, filter: isLine,
+      id: `zones-casing-${side}`, type: 'line', minzoom: PAIR_ZOOM, filter: isLine,
       layout: { 'line-cap': 'butt', 'line-join': 'round' },
-      ...themed(`casing:urgency_${side}`, { 'line-width': _lineWidth(`urgency_${side}`, CURB_SCALE, 2), 'line-offset': curbOffset(curbLeft(side)),
+      ...themed(`casing:urgency_${side}`, { 'line-width': _lineWidth(`urgency_${side}`, CURB_SCALE, 1.4), 'line-offset': curbOffset(curbLeft(side)),
                                             'line-opacity': cased(`urgency_${side}`) }),
     });
   }
@@ -371,7 +373,7 @@ function addTilePaintLayers() {
   });
   for (const side of ['even', 'odd']) {
     addLayer({
-      id: `zones-side-${side}`, type: 'line', minzoom: CURB_ZOOM, filter: isLine,
+      id: `zones-side-${side}`, type: 'line', minzoom: PAIR_ZOOM, filter: isLine,
       layout: { 'line-cap': 'butt', 'line-join': 'round' },
       ...themed(`line:urgency_${side}`, { 'line-width': _lineWidth(`urgency_${side}`, CURB_SCALE), 'line-offset': curbOffset(curbLeft(side)) }),
     });
@@ -379,13 +381,13 @@ function addTilePaintLayers() {
   // Check sign: dashed.
   const isCheck = key => ['case', ['==', ['feature-state', key], 'check'], 1, 0];
   addLayer({
-    id: 'zones-check', type: 'line', filter: isLine, maxzoom: CURB_ZOOM,
+    id: 'zones-check', type: 'line', filter: isLine, maxzoom: PAIR_ZOOM,
     ...themed('check', { 'line-width': _lineWidth(), 'line-dasharray': [2, 1.5],
       'line-opacity': lineOpacity(isCheck('urgency')) }),
   });
   for (const side of ['even', 'odd']) {
     addLayer({
-      id: `zones-check-${side}`, type: 'line', minzoom: CURB_ZOOM, filter: isLine,
+      id: `zones-check-${side}`, type: 'line', minzoom: PAIR_ZOOM, filter: isLine,
       ...themed('check', { 'line-width': _lineWidth(`urgency_${side}`, CURB_SCALE), 'line-offset': curbOffset(curbLeft(side)),
                            'line-dasharray': [2, 1.5], 'line-opacity': isCheck(`urgency_${side}`) }),
     });

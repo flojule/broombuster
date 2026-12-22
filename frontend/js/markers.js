@@ -124,10 +124,10 @@ function focusItem(id) {
   if (item && map) map.easeTo({ center: [item.lon, item.lat], zoom: Math.max(map.getZoom(), 16), padding: mapPadding() });
 }
 
-// Shows an item's page: the Saved tab, the sheet medium, the map on it.
+// Shows an item's page: the Saved tab, the sheet open, the map on it.
 function openItem(id) {
   showTab('saved');
-  if (_detent !== 'medium') setDetent('medium');
+  if (_detent !== 'open') setDetent('open');
   focusItem(id);
   carsPanel.scrollTop = 0;
 }

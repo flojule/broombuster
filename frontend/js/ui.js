@@ -293,9 +293,10 @@ const btnSearch = document.getElementById('btn-search'), searchBox = document.ge
 const searchMsg = searchBox.querySelector('.search-msg');
 const SNAP_M = 60;  // the address's street: within this distance of the geocoded point
 let _searchPin = null;
-// Open: the circle grows into a field; its button then searches. Closed by Escape, or leaving it empty.
+// Open: the button grows into a field over the street card; its button then searches. Closed by Escape, or leaving it empty.
 function setSearch(open) {
   searchBox.classList.toggle('open', open);
+  document.body.classList.toggle('searching', open);
   btnSearch.setAttribute('aria-expanded', String(open));
   searchBox.q.tabIndex = open ? 0 : -1;
   if (open) searchBox.q.focus();

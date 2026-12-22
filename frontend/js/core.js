@@ -177,6 +177,10 @@ function isEditingIn(el) {
   return el.contains(ae) && (ae.isContentEditable || ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
 }
 
+// Whether the click that follows ended a drag of the sheet (js/sheet.js), and so is no tap.
+let _dragged = false;
+function tookDrag() { const d = _dragged; _dragged = false; return d; }
+
 // ── State ─────────────────────────────────────────────────────────────────────
 let cars           = [];
 let homes          = [];         // [{id, lat, lon, address, collection_day?}]
@@ -192,6 +196,7 @@ const REGION_RADIUS  = 1.5;      // degrees from a region's center
 const STREET_READ_ZOOM = 13;     // the target reads one street from here
 const PLACE_ZOOM     = 15;       // placing: zoomed in to a curb
 const AREA_ZOOM      = 10;       // below: area labels instead of streets (the tiles' minzoom)
+const isShort = () => window.matchMedia('(max-height: 500px)').matches;  // a phone on its side
 const isDesktop = () => window.matchMedia('(min-width: 768px), (orientation: landscape) and (max-height: 500px)').matches;  // = styles.css
 
 // Key of the region whose center is nearest (lat, lon) within `radius` degrees; else null.
@@ -227,8 +232,6 @@ function cityName(city) {
 
 // ── DOM ───────────────────────────────────────────────────────────────────────
 const mapDiv          = document.getElementById('map');
-const placeBanner     = document.getElementById('place-banner');
-const placeBannerText = document.getElementById('place-banner-text');
 const carsPanel       = document.getElementById('cars-panel');
 const itemList        = document.getElementById('item-list');  // cars, then homes
 const sheet           = document.getElementById('sheet');

@@ -41,18 +41,18 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 
 | ID | Requirement | Verify |
 |---|---|---|
-| F1 | The map shall show each street in view as Today, Tomorrow, Clear, Check sign or No sweeping. | T |
+| F1 | The map shall show each street in view, each side on its own from neighborhood zoom, as Today, Tomorrow, Clear, Check sign or No sweeping. | T |
 | F2 | The user shall pick a street by moving the map, without tapping it. | D |
-| F3 | For the street at the target, the app shall show each side's posted schedule (days, times) and its Today or Tomorrow status. | T |
+| F3 | For the street at the target, the app shall show, per side, the time of a Today or Tomorrow sweep or Clear until (day, time); one tap adds the posted schedule and the next 7 days. | T |
 | F4 | The app shall show the parking rules at the target (permit area, time limit) where the data exists. (Should) | D |
 | F5 | The user shall find an address and move the map there. | D |
 | F6 | Sweeping is always shown; the user shall show or hide each other layer: closures, permit areas, meters, EV (electric vehicle) charging, farmers markets. | D |
-| F7 | The user shall save a car or a home at their GPS (Global Positioning System) position or at the target. | D |
+| F7 | The user shall save a car or a home at their GPS (Global Positioning System) position or at the target; with a car saved, parking again moves it, with Undo. | D |
 | F8 | When the user saves a location, they may move it first; it is saved only on their confirmation. | T |
-| F9 | A car's side is set only by the user, never inferred; it is cleared when the car's position changes. | D |
+| F9 | A car's side is set only by the user, as they save its position or later, never inferred; a new position clears the old side. | D |
 | F10 | The user shall rename, move and delete a saved car or home. | D |
 | F11 | For a saved car, the app shall show Sweeping now, Move by (time), Tonight, Tomorrow, Clear until (day, time) or Check sign. | T |
-| F12 | The app shall show a calendar of sweep days for saved cars and homes, at least 12 months ahead. | T |
+| F12 | The app shall show a calendar of sweep days for saved cars and homes, at least 12 months ahead, and those of the street at the target, per side. | T |
 | F13 | The user shall subscribe to sweep and trash days, 12 months ahead, in an external calendar app. | D |
 | F14 | Where the user signs in, saved cars and homes shall sync across their devices. (Should) | D |
 | F16 | Without a network, the app shall work with the last loaded data and show when it was loaded. | T |
@@ -72,7 +72,7 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 
 | ID | Requirement | Verify |
 |---|---|---|
-| U1 | Visible labels shall be 3 words or fewer, with no sentences; exceptions: confirmation of a destructive action, an error message of one sentence, data attribution. | I |
+| U1 | Visible labels shall be 3 words or fewer, with no sentences; exceptions: the answer per side (F3), confirmation of a destructive action, an error message of one sentence, data attribution. | I |
 | U2 | Screen-reader-only labels may be longer than U1. | I |
 | U3 | No tips, onboarding text or always-visible legend; the legend opens on demand. | I |
 | U4 | Reading the street at the map center: 0 taps. | D |
@@ -130,7 +130,7 @@ profile (150 ms round trip, 1.6 Mbit/s, 4x CPU slowdown). Not yet measured.
 |---|---|---|
 | L1 | Web app (PWA, Progressive Web App), not native. | One codebase, no app store (S2, S3). |
 | L2 | A fixed target at the map center picks the street. | One-handed, no precise tap (F2). |
-| L3 | Phone: bottom sheet with tabs (Calendar, Saved, Settings); street card and Save car above it; map controls top right. Desktop: left panel. | Every action within thumb reach (S1); map stays visible (U8). |
+| L3 | Phone: street card top left, up to one column of map controls top right (search first; its field covers the card); one bottom bar (car, Park here, menu), the menu opening a sheet with Calendar, Saved and Settings. Desktop: left panel. | Every action within thumb reach (S1); map stays visible (U8). |
 | L4 | Legend lives in the Layers menu. | U3. |
 | L5 | Sign-in by passkey only. | O1. |
 | L6 | Calendar subscription by ICS (iCalendar) feed. | Works with every calendar app (F13). |

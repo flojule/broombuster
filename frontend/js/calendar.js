@@ -27,8 +27,8 @@ function _keyDay(k) { return { y: Math.floor(k / 10000), m: Math.floor(k / 100) 
 function pointerSched(f) {
   const props = f?.properties;
   if (!props || !_tilesRegion) return null;
-  const { sides } = _tileSides(props, regionNow(_tilesRegion));
-  return { schedule_even: sides[0].rows, schedule_odd: sides[1].rows, region: _tilesRegion, city: props.city,
+  const { sides, same } = _tileSides(props, regionNow(_tilesRegion));
+  return { same, street: props.street !== 'N/A' ? props.street : '', schedule_even: sides[0].rows, schedule_odd: sides[1].rows, region: _tilesRegion, city: props.city,
            side_labels: sideNames(f) };
 }
 
@@ -64,6 +64,7 @@ function calLayers(ptrSched, start, end) {
   const carScheds = cars.map(c => carSchedules[c.id]).filter(Boolean);
   return {
     ptr: sweepDayMap(ptrSched, start, end),
+    sides: ptrSched && !ptrSched.same ? sideOrder(ptrSched.side_labels).map(i => sweepDayMap(ptrSched, start, end, ['even', 'odd'][i])) : [],
     cars: cars.flatMap(car => carSchedules[car.id]
       ? [{ car, color: carColor(car),
            days: sweepDayMap(carSchedules[car.id], start, end, carSide(car)) }]
@@ -83,6 +84,8 @@ function _dotsHTML(layers, k) {
       .map(() => `<span class="cal-dot cal-square" style="background:var(--home)"></span>`)).join('');
   return `<span class="cal-dots">${dots}</span>`;
 }
+// A swept day's bar, one part per side (left: the first side); `on`: which are swept.
+function barHTML(on) { return `<i class="cal-bar">${on.map(s => `<b${s ? '' : ' class="off"'}></b>`).join('')}</i>`; }
 
 // That day's cars' sweeps and homes' pickups: [{mark, name, what, text, ended}].
 function _dayLines(layers, k) {
@@ -127,13 +130,14 @@ function _dayIdx(range, p) {
   return BroomUrgency.diffDays(range.start, p);
 }
 
-// The selected day's details: its cars, homes and holidays.
+// The selected day's details: the target's street, its cars, homes and holidays.
 function _detailHTML(layers, sel) {
   const row = (mark, label, right, muted = false) =>
     `<div class="cal-row">${mark}<span class="cal-rl">${label}</span><span class="cal-rr${muted ? ' muted' : ''}">${right}</span></div>`;
   const ended = '<span class="tag muted">Ended</span>';
   const lines = _dayLines(layers, sel);
   const rows = [
+    ...(layers.ptr.has(sel) ? [row('<i class="cal-key cal-street"></i>', esc(_ptrSched?.street || 'Street'), esc(layers.ptr.get(sel)))] : []),
     ...lines.map(l => row(l.mark, esc(l.name), esc(l.what) + (l.ended ? ` ${ended}` : ''), l.ended)),
     ...[[layers.hol, 'No sweeping', '<s class="cal-key cal-key-hol" aria-hidden="true">1</s>'], [layers.savedHolDay, 'No daytime sweeping', '']]
       .filter(([m]) => m.has(sel)).map(([m, what, mark]) => row(mark, what, esc(m.get(sel)), true)),
@@ -153,7 +157,7 @@ function _cellsHTML(layers, range, sel, today, w0, w1) {
     cells += `<button class="${cls}" data-cal-day="${k}" aria-label="${esc(_dayAria(layers, k, p, today))}"`
            + ` aria-pressed="${k === sel}" tabindex="${k === sel ? 0 : -1}">`
            + (p.d === 1 ? `<i class="cal-mo">${_MONTHS[p.m - 1].slice(0, 3)}</i>` : '')
-           + `<span class="cal-n">${p.d}</span>${_dotsHTML(layers, k)}<i class="cal-bar"></i></button>`;
+           + `<span class="cal-n">${p.d}</span>${_dotsHTML(layers, k)}${layers.ptr.has(k) ? barHTML(layers.sides.length ? layers.sides.map(m => m.has(k)) : [true]) : ''}</button>`;
   }
   return cells;
 }
@@ -164,12 +168,11 @@ function calendarHTML(layers, range, sel, today, weeks) {
        + `<div class="cal-detail" tabindex="0" role="region" aria-label="Day details" aria-live="polite">${_detailHTML(layers, sel)}</div>`;
 }
 
-// One grid of weeks: the small sheet shows the selected week, a taller one unfolds the month.
-// Small: < >, a swipe or the wheel step a week; month: the grid scrolls, < > step a month.
+// One grid of weeks that scrolls (desktop: steps by month); < > step a month.
 const tabCal = document.getElementById('tab-calendar');
 const icCal  = document.getElementById('ic-cal');
 // anchor: the week row at the top (fractional mid-scroll); today: the day key last rendered for.
-let _cal = { expanded: null, sel: null, anchor: null, pending: false, today: null };
+let _cal = { sel: null, anchor: null, pending: false, today: null };
 let _calKey = '';       // last rendered state, to skip no-op re-renders
 let _ptrSched = null;   // street schedule under the target (null: none)
 let _ptrUrg = null;     // its verdict now (urgency.js checkDaySweeping)
@@ -203,60 +206,23 @@ const _weekOf = (range, k) => Math.floor(_dayIdx(range, _keyDay(k)) / 7);
 // Desktop: the week row holding the 1st of day k's month.
 const _monthRow = (range, k) => _weekOf(range, Math.floor(k / 100) * 100 + 1);
 
-// Phone sheet heights showing whole weeks and the day details: {small, weeks(n), round(h)}; null until measured.
-let _calChrome = null;  // {base: the sheet besides the grid and details, detail}
+// Phone sheet heights showing whole weeks: {weeks(n), round(h)}; `base`: the sheet besides the grid.
 function calFit() {
-  if (!_calChrome) return null;
-  const { base, detail } = _calChrome, weeks = n => base + detail + n * CAL_ROW - 3;
-  return { small: weeks(1), weeks,
-           round: h => weeks(Math.max(1, Math.floor((h - base - detail + 3) / CAL_ROW))) };
-}
-// While the sheet moves: the grid as tall as the shown sheet, at most the medium detent's (no weeks it then drops).
-function calShowHeight(shown, medium) {
-  const s = _scroller();
-  if (!s || !_calChrome) return;
-  const on = shown != null;
-  s.style.flex = on ? 'none' : '';
-  s.style.height = on ? Math.max(40, Math.min(shown, medium) - _calChrome.base - _calChrome.detail) + 'px' : '';
-}
-// Measured once the sheet has settled.
-function measureCalChrome() {
-  const el = _scroller(), det = icCal.querySelector('.cal-detail');
-  if (isDesktop() || !el || !det || sheet.classList.contains('dragging') || sheet.classList.contains('retracted')) return;
-  if (sheet.style.height && Math.abs(sheet.offsetHeight - parseFloat(sheet.style.height)) > 1) return;
-  const detail = det.offsetHeight + parseFloat(getComputedStyle(det).marginTop);
-  const base = sheet.offsetHeight - icCal.clientHeight + (icCal.scrollHeight - el.offsetHeight - detail);
-  if (_calChrome && Math.abs(_calChrome.base - base) < 2 && Math.abs(_calChrome.detail - detail) < 2) return;
-  _calChrome = { base, detail };
-  applySheet();
+  const px = (el, p) => parseFloat(getComputedStyle(el)[p]) || 0, det = icCal.querySelector('.cal-detail');
+  const base = icCal.getBoundingClientRect().top - sheet.getBoundingClientRect().top + px(icCal, 'paddingBottom') + px(tabCal, 'marginBottom')
+    + (icCal.querySelector('.cal-wds')?.offsetHeight || 0) + (det ? det.offsetHeight + px(det, 'marginTop') : 0);
+  const weeks = n => Math.ceil(base) + n * CAL_ROW - 3;
+  return { weeks, round: h => weeks(Math.max(1, Math.floor((h - base + 3) / CAL_ROW))) };
 }
 
-// The small sheet's week is .cal-on (the others hide once folded); those a drag up reveals are .cal-near.
-let _weekOn = [], _weekNear = [];
-function _markWeek(el, pitch, top) {
-  const kids = el.firstElementChild.children, a = Math.floor(top / pitch + .02), b = Math.ceil(top / pitch - .02);
-  const fit = calFit();
-  const below = _cal.expanded ? 0 : fit ? Math.ceil((detentHeights().medium - fit.small) / CAL_ROW) + 1 : 5;
-  const row = (r0, r1) => { const out = []; for (let i = r0 * 7; i < (r1 + 1) * 7 && i < kids.length; i++) out.push(kids[i]); return out; };
-  const mark = (cls, was, now) => {
-    for (const k of was) if (!now.includes(k)) k.classList.remove(cls);
-    for (const k of now) k.classList.add(cls);
-    return now;
-  };
-  _weekOn = mark('cal-on', _weekOn, row(a, b));
-  _weekNear = mark('cal-near', _weekNear, below ? row(b + 1, b + below) : []);
-}
-
-// Header title: the selected day's month (small), else the top week's (desktop: the third week's).
+// Header title: the top week's month (desktop: the third week's).
 function updateCalTitle() {
   const el = _scroller(), t = document.getElementById('ic-month');
   if (!el || !_calRange0) return;
   const top = el.scrollTop, pos = Math.round(top / CAL_ROW);
   _cal.anchor = top / CAL_ROW;
   if (pos + 6 + CAL_MORE / 2 > _calWeeks) _calGrow(pos + 6 + CAL_MORE);
-  _markWeek(el, CAL_ROW, top);
-  const mid = !_cal.expanded && _cal.sel != null ? _keyDay(_cal.sel)
-    : _ymdAdd(_calRange0.start, (pos + (isDesktop() ? 2 : 0)) * 7 + 3);
+  const mid = _ymdAdd(_calRange0.start, (pos + (_byMonth() ? 2 : 0)) * 7 + 3);
   const key = `${mid.y}-${mid.m}-${t.clientWidth}`;
   if (t.dataset.key === key) return;
   t.dataset.key = key; t.dataset.y = mid.y; t.dataset.m = mid.m;
@@ -274,6 +240,7 @@ function renderTargetInfo(f, live = false) {
   if (f === undefined) f = _centerFeature();
   const props = f?.properties || null;
   renderSigns(f, live);
+  renderBar();
   setActiveFeature(f ? f.id : null);
   if (live) return;
   const lines = props ? tileSchedLines(props) : [];
@@ -306,7 +273,6 @@ function renderTargetInfo(f, live = false) {
   _restoreScroll();
   updateCalTitle();
   if (hadFocus) icCal.querySelector('.cal-sel')?.focus({ preventScroll: true });
-  measureCalChrome();
 }
 // Back to the remembered week row; a hidden tab waits until it shows (calShown).
 function _restoreScroll() {
@@ -315,27 +281,12 @@ function _restoreScroll() {
   if (!_cal.pending) _scrollTo(el, _cal.anchor, false);
 }
 
-// The default top row: the selected week (phone) or its month (desktop).
+// Desktop shows a whole month at a time; a phone, on its side too, starts at the week.
+const _byMonth = () => isDesktop() && !isShort();
+// The default top row: the selected week, or its month's first.
 function _anchorFor(range, today) {
   const k = _ymdKey(_cal.sel ? _keyDay(_cal.sel) : today);
-  return isDesktop() ? _monthRow(range, k) : _weekOf(range, k);
-}
-
-// The month view on (the sheet past small) or off: folding scrolls the selected week to the top.
-let _foldTimer = 0;
-function calSetExpanded(on) {
-  if (_cal.expanded === on) return;
-  const first = _cal.expanded === null;
-  _cal.expanded = on;
-  icCal.classList.toggle('cal-small', !on);
-  clearTimeout(_foldTimer);
-  if (on) icCal.classList.remove('cal-folded');
-  else _foldTimer = setTimeout(() => icCal.classList.toggle('cal-folded', !_cal.expanded), first ? 0 : 450);
-  for (const b of tabCal.querySelectorAll('[data-cal-nav]')) {
-    b.setAttribute('aria-label', `${b.dataset.calNav < 0 ? 'Previous' : 'Next'} ${on ? 'month' : 'week'}`);
-  }
-  const el = _scroller();
-  if (!on && !first && el && _calRange0 && _cal.sel) _scrollTo(el, _weekOf(_calRange0, _cal.sel), true);
+  return _byMonth() ? _monthRow(range, k) : _weekOf(range, k);
 }
 
 // Selects a day in place: its ring, the grid's Tab stop, the details and the title.
@@ -349,33 +300,18 @@ function selectCalDay(k) {
   if (b) b.tabIndex = 0;
   const det = icCal.querySelector('.cal-detail');
   if (det && _calLayers0) det.innerHTML = _detailHTML(_calLayers0, k);
-  if (!_cal.expanded) updateCalTitle();
 }
 
-// < >: a week (the selection with it) on the small sheet, else a month; false past the window's ends.
-function calStep(dir, smooth = true) {
+// < >: a month.
+function calStep(dir) {
   const el = _scroller(), t = document.getElementById('ic-month');
-  if (!el || !_calRange0) return false;
-  if (!_cal.expanded) {
-    const i = _weekStepDay(dir);
-    if (i === null) return false;
-    const k = _ymdKey(_ymdAdd(_calRange0.start, i));
-    selectCalDay(k);
-    _scrollTo(el, _weekOf(_calRange0, k), smooth);
-    return true;
-  }
+  if (!el || !_calRange0) return;
   const d = new Date(Date.UTC(Number(t.dataset.y), Number(t.dataset.m) - 1 + dir, 1));
-  _scrollTo(el, _monthTop({ y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: 1 }), smooth);
-  return true;
-}
-// The day index a week step lands on from the selected day; null past the window.
-function _weekStepDay(dir) {
-  const i = _dayIdx(_calRange0, _keyDay(_cal.sel)) + 7 * dir;
-  return i >= 0 && i < CAL_WEEKS * 7 ? i : null;
+  _scrollTo(el, _monthTop({ y: d.getUTCFullYear(), m: d.getUTCMonth() + 1, d: 1 }), true);
 }
 // The month view's top row for the month of `first` (phone: the next when the 1st is late in its week).
 function _monthTop(first) {
-  return Math.max(0, Math.floor(_dayIdx(_calRange0, first) / 7) + (!isDesktop() && _col(first) > 3 ? 1 : 0));
+  return Math.max(0, Math.floor(_dayIdx(_calRange0, first) / 7) + (!_byMonth() && _col(first) > 3 ? 1 : 0));
 }
 
 function calToday() {
@@ -393,7 +329,7 @@ tabCal.addEventListener('click', e => {
   const k = Number(day.dataset.calDay);
   selectCalDay(k);
   // A muted day of another month brings that month into view.
-  if (_cal.expanded && day.classList.contains('cal-out')) _scrollTo(_scroller(), _monthTop({ ..._keyDay(k), d: 1 }), true);
+  if (day.classList.contains('cal-out')) _scrollTo(_scroller(), _monthTop({ ..._keyDay(k), d: 1 }), true);
 });
 
 // Arrow keys move a day or a week, Home / End to the week's ends.
@@ -411,7 +347,7 @@ icCal.addEventListener('keydown', e => {
   b?.focus({ preventScroll: true });
   const el = _scroller(), row = _weekOf(_calRange0, k), top = el.scrollTop / CAL_ROW;
   if (row < Math.floor(top) || row > Math.floor(top) + Math.max(0, Math.round(el.clientHeight / CAL_ROW) - 1)) {
-    _scrollTo(el, isDesktop() ? _monthRow(_calRange0, k) : row, true);
+    _scrollTo(el, _byMonth() ? _monthRow(_calRange0, k) : row, true);
   }
 });
 
@@ -422,36 +358,10 @@ tabCal.addEventListener('scroll', () => {
   _scrollRaf = requestAnimationFrame(() => { _scrollRaf = 0; updateCalTitle(); });
 }, true);
 
-// Small sheet: a sideways swipe steps a week (past 30% of its width or a flick); the wheel steps too.
-const WEEK_SLIDE_MS = 160;
-let _swipeGrid = null, _wheelAt = 0;
-swipeX(icCal, () => !_cal.expanded && !isDesktop() && (_swipeGrid = icCal.querySelector('.cal-grid')),
-  dx => { _swipeGrid.style.transition = 'none'; _swipeGrid.style.transform = `translateX(${dx}px)`; },
-  (dx, v) => {
-    const dir = dx < 0 ? 1 : -1, w = _swipeGrid.offsetWidth;
-    const go = Math.abs(dx) > 0.3 * w || (Math.abs(v) >= 0.4 && Math.sign(v) === Math.sign(dx));
-    _weekSlide(_swipeGrid, go && _weekStepDay(dir) !== null ? dir : 0, w);
-  });
-// Slides the week out toward `dir` (1: the next) and the new one in; dir 0: back in place.
-function _weekSlide(grid, dir, w) {
-  const ms = reduceMotion.matches ? 0 : WEEK_SLIDE_MS;
-  const to = (x, t) => {
-    grid.style.transition = t ? `transform ${t}ms var(--sheet-ease)` : 'none';
-    grid.style.transform = `translateX(${x}px)`;
-  };
-  const done = () => { grid.style.transition = grid.style.transform = ''; };
-  if (!dir) { to(0, ms); setTimeout(done, ms); return; }
-  to(-dir * w, ms);
-  setTimeout(() => {
-    calStep(dir, false);
-    to(dir * w, 0);
-    void grid.offsetWidth;
-    to(0, ms);
-    setTimeout(done, ms);
-  }, ms);
-}
+// Desktop: the wheel steps a month.
+let _wheelAt = 0;
 icCal.addEventListener('wheel', e => {
-  if (_cal.expanded && !isDesktop()) return;
+  if (!_byMonth()) return;  // it scrolls
   e.preventDefault();
   const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
   if (Math.abs(d) < 4 || e.timeStamp - _wheelAt < 350) return;
@@ -459,12 +369,11 @@ icCal.addEventListener('wheel', e => {
   calStep(d > 0 ? 1 : -1);
 }, { passive: false });
 
-new ResizeObserver(() => requestAnimationFrame(() => { updateCalTitle(); measureCalChrome(); })).observe(icCal);
+new ResizeObserver(() => requestAnimationFrame(updateCalTitle)).observe(icCal);
 // The tab shows again: a re-render while hidden left the grid at its top.
 function calShown() {
   if (_cal.pending) _restoreScroll();
   updateCalTitle();
-  measureCalChrome();
 }
 
 renderTargetInfo();

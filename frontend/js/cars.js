@@ -5,9 +5,20 @@ async function checkCar(car, loud = false) {
   const data = await loadSchedule(car.id, carSchedules, () => postCheck(car.lat, car.lon),
                                   loud ? msg => navigator.onLine && showToast(msg, true, { retry: () => checkCar(car, true) }) : null);
   clearTimeout(warmupTimer);
-  if (data) { data._at = Date.now(); _saveSchedCache(); upgradeAddress(car, data); }
+  if (data) { data._at = Date.now(); _saveSchedCache(); upgradeAddress(car, data); _confirmSide(car, data); }
   updateCarMarkers();  // re-renders the cards (data, or the Retry state)
   if (await loadRules(car)) renderCarsPanel();
+}
+
+// The side picked on the bar stands only if the server found the same street there (a corner may be another's).
+const _pickedRows = {};  // car id -> the picked side's schedule rows on the map
+function _confirmSide(car, sched) {
+  const want = _pickedRows[car.id], key = rows => rows.map(([code, , time]) => `${code}|${time || ''}`).sort().join();
+  delete _pickedRows[car.id];
+  if (!want || !car.side || key(want) === key(sched[`schedule_${car.side}`])) return;
+  delete car.side;
+  savePrefs();
+  showToast('Which side?', false, { ms: 8000, action: { label: 'Pick', run: () => cars.includes(car) && openItem(car.id) } });
 }
 
 // Rules at a car (permit area, meter, ...): id -> [{theme, label, rule, asof, city}],
@@ -82,10 +93,10 @@ function loadSchedCache() {
   }
 }
 
-// The user moved a car: save, show, and re-check it (the old spot's side and rules go).
-function moveCar(car, lat, lon) {
+// The user moved a car: save, show, and re-check it (the old spot's side and rules go; `side`: the new one).
+function moveCar(car, lat, lon, side) {
   car.lat = lat; car.lon = lon; touchCarLocation(car);
-  delete car.side;
+  if (side) car.side = side; else delete car.side;
   delete carSchedules[car.id];
   forgetRules(car.id);
   savePrefs();
@@ -93,61 +104,61 @@ function moveCar(car, lat, lon) {
   return checkCar(car, true);
 }
 
-// ── Placement (cars and homes): pan the target onto the spot, then "Set here" ──
-const btnConfirmPlace = document.getElementById('btn-confirm-place');
-// Places (or, with editId, moves) a car or home, starting at `at`, else where you are.
-function startPlacing(editId = null, kind = 'car', at = null) {
+// ── Placement (cars and homes): pan the target onto the spot, then the bar's button (js/bar.js) ──
+let _panned = false;  // the user chose the spot in view: "Park here" stays there, not at the GPS position
+// Places (or, with editId, moves) a car or home, starting at `at`, else (`here`, or a new one) where you are.
+function startPlacing(editId = null, kind = 'car', at = null, here = !editId) {
   const p = placing = { kind, editId };
-  placeBannerText.innerHTML = icon(editId ? 'pin' : kind)
-    + `<span><span class="sr-only">${editId ? 'Set location of' : 'Place'} ${kind}: </span><span class="pb-street">Pan to spot</span></span>`;
   if (!isDesktop()) setCompact(true);
-  document.body.classList.add('placing');
-  placeBanner.classList.add('active');
   _crosshair.classList.add('placing');
-  btnConfirmPlace.focus();
   syncHistory();
-  if (!map) return;
   renderTargetInfo();
+  bar.querySelector('button').focus({ preventScroll: true });
+  if (!map) return;
   map.getCanvas().style.cursor = 'crosshair';
   const goHere = (lat, lon) => map.jumpTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 17), padding: mapPadding() });
   if (at) { goHere(at.lat, at.lon); return; }
-  if (editId) return;
+  if (!here || (_panned && map.getZoom() >= PLACE_ZOOM)) return;
   if (_here) { goHere(_here.lat, _here.lon); return; }
-  // No dot yet: a permitted fix, unless placing ended or the map moved meanwhile.
+  // No dot yet: a fix, unless placing ended or the map moved meanwhile; without one, the spot in view.
   const c0 = map.getCenter();
-  getPermittedGPS().then(fix => {
-    if (fix && placing === p && map.getCenter().distanceTo(c0) < 1) goHere(fix.lat, fix.lon);
-  });
+  getGPS((lat, lon) => { if (placing === p && map.getCenter().distanceTo(c0) < 1) goHere(lat, lon); }, () => {});
 }
 
 function stopPlacing() {
   if (!placing) return;
   placing = null;
-  placeBanner.classList.remove('active');
-  document.body.classList.remove('placing');
+  _panned = false;
   _crosshair.classList.remove('placing');
   if (map) map.getCanvas().style.cursor = '';
   setCompact(false);
   syncHistory();
 }
 
-function confirmPlacementAtCenter() {
+// Saves at the target; a car with the `side` picked on the bar.
+function confirmPlacementAtCenter(side) {
   if (!map || !placing) return;
   if (map.getZoom() < PLACE_ZOOM) { map.easeTo({ zoom: PLACE_ZOOM + 1 }); return; }
-  // A second click of a double-click lands on the map once the banner is gone: no zoom.
+  // A second click of a double-click lands on the map once the buttons are gone: no zoom.
   map.doubleClickZoom.disable();
   setTimeout(() => map.doubleClickZoom.enable(), 500);
   const { lat, lng } = map.getCenter();
   const { kind, editId } = placing;
+  const rows = side && streetSections(_signsFeature).find(s => s.key === side)?.rows.flat();
   stopPlacing();
   if (kind === 'home') { if (editId) moveHome(editId, lat, lng); else addHome(lat, lng); return; }
-  const car = editId && cars.find(c => c.id === editId);
-  if (car) { moveCar(car, lat, lng); openItem(car.id); }
-  else addCar(lat, lng);
+  let car = cars.find(c => c.id === editId), undo;
+  if (car) {
+    const old = { ...car };
+    _pickedRows[car.id] = rows;
+    moveCar(car, lat, lng, side);
+    undo = () => cars.includes(car) && moveCar(car, old.lat, old.lon, old.side);
+  } else {
+    car = addCar(lat, lng, side, rows);
+    undo = () => cars.includes(car) && removeItem(car);
+  }
+  showToast(`${car.name} parked`, false, { ms: 6000, action: { label: 'Undo', run: undo } });
 }
-
-btnConfirmPlace.addEventListener('click', confirmPlacementAtCenter);
-document.getElementById('btn-cancel-place').addEventListener('click', stopPlacing);
 
 // ── "+": add a car or a home ──────────────────────────────────────────────────
 const addMenu = document.getElementById('add-menu');
@@ -158,7 +169,6 @@ addMenu.addEventListener('click', e => {
   closeMenu();
   startPlacing(null, b.dataset.add);
 });
-document.getElementById('fab-car').addEventListener('click', () => startPlacing(null, 'car'));
 
 // ── "...": the open item's settings, rebuilt each time it opens ───────────────
 const itemMenu = document.getElementById('item-menu');
@@ -190,7 +200,7 @@ itemMenu.addEventListener('click', async e => {
       return;
     }
     const undo = removeItem(item);
-    (btnAdd.hidden ? savedSummary.querySelector('[data-parked]') : btnAdd)?.focus();  // nothing left: "Parked here"
+    (btnAdd.hidden ? savedSummary.querySelector('[data-add]') : btnAdd)?.focus();
     showToast(`${name} removed`, false, { ms: 6000, action: { label: 'Undo', run: () => {
       undo();
       carsPanel.querySelector(`.car-entry[data-id="${CSS.escape(item.id)}"] .ce-header`)?.focus();
@@ -235,16 +245,17 @@ async function findAddress(item, q) {
   } catch (_) { showToast('Couldn’t find the address', true); return null; }
 }
 
-// A new car at (lat, lon), named "Car", "Car 1", ... unless given; its page opens.
-function addCar(lat, lon, name = '') {
-  const car = { id: newId(), name: name || defaultCarName(), lat, lon, color: nextCarColor() };
+// A new car at (lat, lon), named "Car", "Car 1", ...
+function addCar(lat, lon, side, rows) {
+  const car = { id: newId(), name: defaultCarName(), lat, lon, color: nextCarColor(), ...(side ? { side } : {}) };
+  _pickedRows[car.id] = rows;
   touchCarLocation(car);
   cars.push(car);
   savePrefs();
   updateCarMarkers();
-  openItem(car.id);
   checkCar(car);
   offerInstall();
+  return car;
 }
 
 function defaultCarName() {
@@ -449,7 +460,8 @@ function sidePickHTML(car) {
   const now = schedNow(sched), skip = schedSkip(sched), side = carSide(car);
   const labels = sched.side_labels || ['Even', 'Odd'];
   return '<div class="ce-side" role="radiogroup" aria-label="Your side of the street">'
-    + ['even', 'odd'].map((s, i) => {
+    + sideOrder(labels).map(i => {
+      const s = ['even', 'odd'][i];
       const raw = i ? sched.schedule_odd : sched.schedule_even, mine = side === s;
       const u = BroomUrgency.checkDaySweeping(BroomUrgency.entries(raw), now, skip);
       const tag = !mine && isSoon(u) ? u : null;
@@ -477,7 +489,6 @@ function renderCarsPanel() {
     const sched = carSchedules[car.id];
     const addrText = sched?.address || '';
     const asOf = sched?._at ? _asOf(sched) : null, sidePick = sidePickHTML(car), pickFirst = sidePick && !carSide(car);
-    const actions = `<div class="ce-actions"><button class="btn ce-btn-gps">${icon('locate')} Update location</button></div>`;
     const sweeping = sched?.covered === false ? '' : schedBlockHTML(car.id, pickFirst ? 'Pick side' : 'Sweeping',
                                                                      sched && carSchedLines(car), sidePick, asOf);
     const entry = itemCard({
@@ -486,7 +497,7 @@ function renderCarsPanel() {
       words: sched ? carWords(car) : loadFailed.has(car.id) ? { short: 'Couldn’t check', long: 'Couldn’t check the street' } : null,
       addr: addrText, retry: !sched && loadFailed.has(car.id),
       detail: `
-        ${pickFirst ? sweeping + actions : actions + sweeping}${dataAgeHTML(sched)}
+        ${sweeping}${dataAgeHTML(sched)}
         ${rulesBlockHTML(placeRules[car.id])}
         ${vehicleHTML(car)}`,
     });
@@ -501,9 +512,6 @@ function renderCarsPanel() {
     });
 
     for (const b of entry.querySelectorAll('.ce-btn-retry')) b.addEventListener('click', () => checkCar(car, true));
-    entry.querySelector('.ce-btn-gps').addEventListener('click', e => {
-      locateWith(e.currentTarget, (lat, lon) => startPlacing(car.id, 'car', { lat, lon }));
-    });
     const sideGroup = entry.querySelector('.ce-side');
     if (sideGroup) radioTabs(sideGroup);
     sideGroup?.addEventListener('click', e => {
@@ -529,7 +537,7 @@ function renderCarsPanel() {
     itemList.insertBefore(entry, firstHome);
   }
   applySelection();
-  renderTargetInfo();
+  renderTargetInfo();  // and the bar
   updateSavedSummary();
 }
 
@@ -567,26 +575,19 @@ function _alertsHTML() {
   }).join('');
 }
 
-// Above the Saved list: the ways to start (nothing saved), then the alerts; and the tab's dot.
+// Above the Saved list: adding a home (nothing saved; the bar parks a car), then the alerts; and the tab's dot.
 function updateSavedSummary() {
   const { today, tomorrow } = urgentCars();
   const due = today.length ? ['today', today] : tomorrow.length ? ['tomorrow', tomorrow] : null;
   savedSummary.innerHTML = (cars.length || homes.length ? ''
-    : `<div class="empty-saved"><button class="btn btn-wide" data-parked>${icon('locate')} Parked here</button>
-         <div class="empty-btns"><button class="btn btn-plain" data-add="car">${icon('car')} Add car</button>
-         <button class="btn btn-plain" data-add="home">${icon('home')} Add home</button></div></div>`)
+    : `<div class="empty-saved"><button class="btn btn-plain" data-add="home">${icon('home')} Add home</button></div>`)
     + _alertsHTML();
-  const badge = tabbar.querySelector('.tab-badge');
+  const badge = tabsEl.querySelector('.tab-badge');
   badge.hidden = !due;
   badge.classList.toggle('soon', !!due && due[0] === 'tomorrow');
   badge.innerHTML = due ? `<b aria-hidden="true">!</b><span class="sr-only">: ${esc(due[1].map(car => `move ${car.name} ${deadlineText(car)?.long || due[0]}`).join(', '))}</span>` : '';
 }
 savedSummary.addEventListener('click', e => {
-  const parked = e.target.closest('[data-parked]');
-  if (parked) {
-    locateWith(parked, (lat, lon) => startPlacing(null, 'car', { lat, lon }));
-    return;
-  }
   const b = e.target.closest('[data-add]');
   if (b) startPlacing(null, b.dataset.add);
 });

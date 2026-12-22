@@ -42,7 +42,6 @@
   <defs>
     <symbol id="i-locate" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6-5.6-6-10.5a6 6 0 0 1 12 0C18 15.4 12 21 12 21z"/><circle cx="12" cy="10.5" r="2"/></symbol>
-    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-car" viewBox="0 0 24 24" overflow="visible"><path fill="currentColor" fill-opacity="var(--icon-tint, .2)" d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2" fill="var(--icon-hole, none)"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2" fill="var(--icon-hole, none)"/></symbol>
     <symbol id="i-home" viewBox="0 0 24 24" overflow="visible"><path fill="currentColor" fill-opacity="var(--icon-tint, .2)" stroke="none" d="M6 10 12 5l6 5v10H6z"/><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5M10 20v-5h4v5"/></symbol>
@@ -66,7 +65,8 @@
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 4l9 5-9 5-9-5 9-5z"/><path d="M3 14l9 5 9-5"/></symbol>
     <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
     <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
-    <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   </defs>
 </svg>
 
@@ -77,7 +77,7 @@
   <div id="map-container">
     <div id="map"></div>
 
-    <!-- Top right (map controls): layers, zoom (desktop), locate, 3D / flat, north (shown while turned). -->
+    <!-- Top right (map controls): search (over the first place), layers, zoom (desktop), locate, 3D / flat, north (while turned). -->
     <div id="map-ctrl">
       <button id="btn-layers" class="map-btn" title="Map layers" aria-label="Map layers" aria-haspopup="dialog" aria-expanded="false" aria-controls="layers-menu"><svg class="ic"><use href="#i-layers"/></svg></button>
       <button id="btn-zoom-in" class="map-btn zoom-btn" title="Zoom in" aria-label="Zoom in"><svg class="ic"><use href="#i-plus"/></svg></button>
@@ -87,19 +87,12 @@
       <button id="btn-north" class="map-btn" title="Face north" aria-label="Face north" hidden><svg class="ic compass" viewBox="0 0 24 24"><path d="M12 3 16 12H8z" fill="var(--urg-today)" stroke="none"/><path d="M12 21 8 12h8z" fill="currentColor" opacity=".45" stroke="none"/></svg></button>
     </div>
 
-    <!-- Find an address: a circle left of the map controls that grows into a field (js/ui.js). -->
+    <!-- Find an address: the controls' first button, growing into a field over the street card (js/ui.js). -->
     <form id="search-box" role="search">
       <button type="button" id="btn-search" title="Find an address" aria-label="Find an address" aria-expanded="false" aria-controls="search-q"><svg class="ic"><use href="#i-search"/></svg></button>
       <input id="search-q" class="field" type="search" name="q" placeholder="Address" aria-label="Address" aria-describedby="search-msg" autocomplete="street-address" enterkeyhint="search" tabindex="-1">
       <p class="search-msg" id="search-msg" role="alert"></p>
     </form>
-
-    <!-- Placing: pan the target onto the spot, then confirm. -->
-    <div id="place-banner">
-      <span id="place-banner-text" role="status"></span>
-      <button id="btn-confirm-place" class="btn btn-sm">Set here</button>
-      <button id="btn-cancel-place" class="btn btn-sm btn-plain">Cancel</button>
-    </div>
 
     <!-- A long press in progress: a ring filling at the finger (js/data.js) -->
     <div id="press-ring" aria-hidden="true" hidden><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18"/><circle class="pr-fill" cx="22" cy="22" r="18"/></svg></div>
@@ -119,31 +112,27 @@
     <!-- The street at the target (js/signs.js). -->
     <div id="signs" role="region" aria-label="Street at the target" hidden></div>
     <div id="signs-live" class="sr-only" aria-live="polite"></div>
-    <button id="fab-car" data-add="car"><svg class="ic"><use href="#i-car"/></svg>Save car</button>
 
     <!-- Offline / can't reach the server (js/ui.js) -->
     <div id="net-chip" role="status" hidden></div>
   </div>
 
-  <!-- The sheet: Calendar, Saved and Settings tabs (phone: bottom; desktop: left panel). -->
+  <!-- The sheet: Calendar, Saved and Settings over the bar (phone: bottom, closed to the bar; desktop: left panel). -->
   <section id="sheet" aria-label="BroomBuster">
-    <button id="sheet-grabber" aria-label="Resize the sheet" aria-controls="sheet"><span></span></button>
+    <button id="sheet-grabber" aria-label="Close the sheet"><span></span></button>
 
-    <!-- First in the tab order, before the panels it switches (drawn at the sheet's foot). -->
-    <div id="tabbar">
-      <div id="tabs" role="tablist" aria-label="Sections">
-      <button role="tab" id="tb-calendar" data-tab="calendar" aria-controls="tab-calendar"><svg class="ic"><use href="#i-calendar"/></svg>Calendar</button>
-      <button role="tab" id="tb-saved" data-tab="saved" aria-controls="tab-saved"><svg class="ic"><use href="#i-pin"/></svg>Saved<i class="tab-badge" hidden></i></button>
-      <button role="tab" id="tb-settings" data-tab="settings" aria-controls="tab-settings"><svg class="ic"><use href="#i-gear"/></svg>Settings</button>
-      </div>
+    <div id="tabs" class="seg" role="tablist" aria-label="Sections">
+      <button role="tab" id="tb-calendar" data-tab="calendar" aria-controls="tab-calendar">Calendar</button>
+      <button role="tab" id="tb-saved" data-tab="saved" aria-controls="tab-saved">Saved<i class="tab-badge" hidden></i></button>
+      <button role="tab" id="tb-settings" data-tab="settings" aria-controls="tab-settings">Settings</button>
     </div>
 
     <div class="tab" id="tab-calendar" role="tabpanel" aria-labelledby="tb-calendar">
       <div class="tab-head">
         <h2 class="tab-title" id="ic-month">Calendar</h2>
         <button class="head-btn text-btn" data-cal-today>Today</button>
-        <button class="cal-nav head-btn" data-cal-nav="-1" aria-label="Previous week"><svg class="ic"><use href="#i-chevron-left"/></svg></button>
-        <button class="cal-nav head-btn" data-cal-nav="1" aria-label="Next week"><svg class="ic"><use href="#i-chevron-right"/></svg></button>
+        <button class="cal-nav head-btn" data-cal-nav="-1" aria-label="Previous month"><svg class="ic"><use href="#i-chevron-left"/></svg></button>
+        <button class="cal-nav head-btn" data-cal-nav="1" aria-label="Next month"><svg class="ic"><use href="#i-chevron-right"/></svg></button>
       </div>
       <!-- .cal-wait: hidden until the region's clock is known (js/app.js). -->
       <div class="tab-body cal-wait" id="ic-cal"></div>
@@ -184,6 +173,8 @@
         <div id="set-danger" class="set-slot"></div>
       </div>
     </div>
+    <!-- The car, "Park here" and the menu; placing: the sides (js/bar.js). -->
+    <div id="bar" role="group" aria-label="Parking"></div>
     <i id="sheet-probe" aria-hidden="true"></i>
   </section>
 </main>
@@ -194,7 +185,8 @@
   <button class="ctx-item" role="menuitem" data-add="home"><svg class="ic"><use href="#i-home"/></svg> Home</button>
 </div>
 
-<!-- Find an address: the map goes there (js/ui.js) -->
+<!-- "Park here" with several cars: which one (js/bar.js) -->
+<div id="car-menu" class="pop-menu" role="menu" aria-label="Which car" hidden></div>
 
 <!-- Map layers and the legend (js/layers.js) -->
 <div id="layers-menu" class="pop-menu" role="dialog" aria-label="Map layers" hidden></div>
@@ -223,6 +215,7 @@
 <script defer src="js/layers.js"></script>
 <script defer src="js/markers.js"></script>
 <script defer src="js/signs.js"></script>
+<script defer src="js/bar.js"></script>
 <script defer src="js/calendar.js"></script>
 <script defer src="js/data.js"></script>
 <script defer src="js/account.js"></script>

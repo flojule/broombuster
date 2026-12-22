@@ -44,7 +44,7 @@ async function initApp() {
   const cs = Object.values(regions).map(r => [r.center.lon, r.center.lat]);
   if (cs.length) {
     const lo = [0, 1].map(i => Math.min(...cs.map(c => c[i]))), hi = [0, 1].map(i => Math.max(...cs.map(c => c[i])));
-    map.fitBounds([lo, hi], { padding: 70, maxZoom: AREA_ZOOM - 1, animate: false });
+    map.fitBounds([lo, hi], { padding: { top: 70, bottom: 70, left: 70, right: 100 }, maxZoom: AREA_ZOOM - 1, animate: false });
   }
 }
 // The saved cars and homes on the map and in the sheet, each checked.
@@ -80,6 +80,7 @@ setInterval(tick, 60 * 1000);
 let _hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { _hiddenAt = Date.now(); sendPrefsNow(); pauseHere(); return; }
+  _panned = false;
   tick();
   refreshFromAccount();
   resumeHere();
@@ -101,7 +102,8 @@ async function checkForUpdate() {
 // ── Locate button: center on the device and show the "you are here" dot ─────
 const btnLocate = document.getElementById('btn-locate');
 btnLocate.addEventListener('click', () => locateWith(btnLocate, (lat, lon, acc) => {
-  if (map) map.jumpTo({ center: [lon, lat], zoom: 16 });
+  if (map) map.jumpTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), 17) });
+  _panned = false;
   _setHere(lat, lon, acc);
   followHere();
 }));
