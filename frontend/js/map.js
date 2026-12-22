@@ -1,8 +1,7 @@
 // ── Street tiles: one vector source; each feature's urgency is feature-state ──
 const TILES_SOURCE     = 'zones-tiles';
 const TILES_SRC_LAYER  = 'zones';
-const ZONE_LAYERS  = ['zones-fill', 'zones-active', 'zones-band', 'zones-ward', 'zones-casing', 'zones-casing-even',
-                      'zones-casing-odd', 'zones-line', 'zones-side-even', 'zones-side-odd', 'zones-check', 'zones-check-even',
+const ZONE_LAYERS  = ['zones-fill', 'zones-active', 'zones-band', 'zones-ward', 'zones-casing', 'zones-line', 'zones-side-even', 'zones-side-odd', 'zones-check', 'zones-check-even',
                       'zones-check-odd', 'zones-permit-l', 'zones-permit-r', 'zones-sched', 'zones-edge',
                       'zones-here-halo', 'zones-here', 'zones-label'];
 const HOVER_LAYERS = ['zones-fill', 'zones-line'];  // what the target reads
@@ -154,7 +153,7 @@ let _featKey          = new Map();  // feature id -> verdict key in its feature-
 let _tilesDirty       = true;       // tiles loaded since the last pass
 let _statePass        = 0;          // bumped when feature-state is written
 let _urgencyTimer     = null;
-function _resetUrgency() { _verdicts = new Map(); _verdictStamp = ''; _featKey = new Map(); _tilesDirty = true; }
+function _resetUrgency() { _evenFirst.clear(); _verdicts = new Map(); _verdictStamp = ''; _featKey = new Map(); _tilesDirty = true; }
 
 // The region's street archive, versioned by content hash.
 function _archiveUrl(region) {
@@ -205,18 +204,21 @@ function removeTileLayers() {
   for (const id of [TILES_SOURCE, LABELS_SOURCE]) if (map.getSource(id)) map.removeSource(id);
 }
 
-// Paint that follows the theme, by layer metadata.bbTheme ('line:<key>', 'casing:<key>', ...).
+// Paint that follows the theme, by layer metadata.bbTheme ('line', 'side:<urgency key>', ...).
 function themePaint(kind) {
   const dark = document.body.classList.contains('dark');
   const halo = dark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.95)';
   const [k, key] = kind.split(':');
-  if (k === 'line') return { 'line-color': _urgCase('line', key, u => u === 'check' ? 'rgba(0,0,0,0)' : lineColor(u)) };
-  if (k === 'check') return { 'line-color': lineColor('check') };
-  if (k === 'casing') {  // dark under today and tomorrow, light under Clear
-    return { 'line-color': ['match', ['coalesce', ['feature-state', key], ''],
-      'safe', dark ? 'rgba(0,0,0,0)' : 'rgba(255,255,255,0.95)', dark ? 'rgba(0,0,0,0.75)' : 'rgba(15,23,42,0.55)'] };
+  if (k.startsWith('side')) {  // red today, amber tomorrow, else the side's light color
+    const by = h => _urgCase('line', key, u => (u === 'check') !== (k === 'side-check') ? 'rgba(0,0,0,0)'
+      : isSoon(u) || u === 'none' ? lineColor(u) : bodyVar(`--side-${h}-light`));
+    return { 'line-color': _byHue(key, by) };
   }
   return {
+    line:   { 'line-color': _urgCase('line', key, u => u === 'check' ? 'rgba(0,0,0,0)' : lineColor(u)) },
+    check:  { 'line-color': lineColor('check') },
+    casing: { 'line-color': ['match', ['coalesce', ['feature-state', 'urgency'], ''],  // dark under today and tomorrow, light under Clear
+      'safe', dark ? 'rgba(0,0,0,0)' : 'rgba(255,255,255,0.95)', dark ? 'rgba(0,0,0,0.75)' : 'rgba(15,23,42,0.55)'] },
     ward:  { 'line-color': dark ? 'rgba(245,248,252,0.75)' : 'rgba(20,28,46,0.7)' },
     rim:   { 'line-color': dark ? 'rgba(255,255,255,0.6)' : 'rgba(30,41,59,0.7)' },
     halo:  { 'line-color': halo },
@@ -225,6 +227,8 @@ function themePaint(kind) {
     sched: { 'text-color': dark ? '#aab4c0' : '#4b5563', 'text-halo-color': halo },
   }[kind];
 }
+// `by('a')` or `by('b')`: whether the side painted by `key` is the street's first (js/signs.js evenFirst).
+const _byHue = (key, by) => ['case', ['==', ['boolean', ['feature-state', 'even_first'], true], key === 'urgency_even'], by('a'), by('b')];
 const themed = (kind, paint = {}) => ({ metadata: { bbTheme: kind }, paint: { ...paint, ...themePaint(kind) } });
 
 // A zone's (Chicago's) edge: a band in its color just inside (positive offset), a thin rim on it.
@@ -346,7 +350,7 @@ function addTilePaintLayers() {
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     ...themed('ward', { 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.0, 13, 2.0, 16, 3.2, 18, 4.5] }),
   });
-  const cased = key => ['match', ['coalesce', ['feature-state', key], ''], 'today', 1, 'tomorrow', 1, 'safe', 1, 0];
+  const cased = ['match', ['coalesce', ['feature-state', 'urgency'], ''], 'today', 1, 'tomorrow', 1, 'safe', 1, 0];
   // Faint zoomed out; 0 from PAIR_ZOOM (still queried, not drawn). `on`: 1 or a per-feature expression.
   const lineOpacity = (on = 1) => ['interpolate', ['linear'], ['zoom'],
     AREA_ZOOM, ['*', 0.45, on], 13, on, PAIR_ZOOM - 0.01, on, PAIR_ZOOM, 0];
@@ -355,42 +359,28 @@ function addTilePaintLayers() {
   addLayer({
     id: 'zones-casing', type: 'line', filter: isLine, maxzoom: PAIR_ZOOM,
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    ...themed('casing:urgency', { 'line-width': _lineWidth('urgency', 1, 2),
-      'line-opacity': lineOpacity(cased('urgency')) }),
+    ...themed('casing', { 'line-width': _lineWidth('urgency', 1, 2),
+      'line-opacity': lineOpacity(cased) }),
   });
-  for (const side of ['even', 'odd']) {
-    addLayer({
-      id: `zones-casing-${side}`, type: 'line', minzoom: PAIR_ZOOM, filter: isLine,
-      layout: { 'line-cap': 'butt', 'line-join': 'round' },
-      ...themed(`casing:urgency_${side}`, { 'line-width': _lineWidth(`urgency_${side}`, CURB_SCALE, 1.4), 'line-offset': curbOffset(curbLeft(side)),
-                                            'line-opacity': cased(`urgency_${side}`) }),
-    });
-  }
   addLayer({
     id: 'zones-line', type: 'line', filter: isLine,
     layout: { 'line-cap': 'round', 'line-join': 'round' },
-    ...themed('line:urgency', { 'line-width': _lineWidth(), 'line-opacity': lineOpacity() }),
+    ...themed('line', { 'line-width': _lineWidth(), 'line-opacity': lineOpacity() }),
   });
-  for (const side of ['even', 'odd']) {
-    addLayer({
-      id: `zones-side-${side}`, type: 'line', minzoom: PAIR_ZOOM, filter: isLine,
-      layout: { 'line-cap': 'butt', 'line-join': 'round' },
-      ...themed(`line:urgency_${side}`, { 'line-width': _lineWidth(`urgency_${side}`, CURB_SCALE), 'line-offset': curbOffset(curbLeft(side)) }),
-    });
-  }
   // Check sign: dashed.
-  const isCheck = key => ['case', ['==', ['feature-state', key], 'check'], 1, 0];
+  const isCheck = ['case', ['==', ['feature-state', 'urgency'], 'check'], 1, 0];
   addLayer({
     id: 'zones-check', type: 'line', filter: isLine, maxzoom: PAIR_ZOOM,
     ...themed('check', { 'line-width': _lineWidth(), 'line-dasharray': [2, 1.5],
-      'line-opacity': lineOpacity(isCheck('urgency')) }),
+      'line-opacity': lineOpacity(isCheck) }),
   });
-  for (const side of ['even', 'odd']) {
-    addLayer({
-      id: `zones-check-${side}`, type: 'line', minzoom: PAIR_ZOOM, filter: isLine,
-      ...themed('check', { 'line-width': _lineWidth(`urgency_${side}`, CURB_SCALE), 'line-offset': curbOffset(curbLeft(side)),
-                           'line-dasharray': [2, 1.5], 'line-opacity': isCheck(`urgency_${side}`) }),
-    });
+  // Each side on its own from PAIR_ZOOM: its line, its Check sign dashes.
+  for (const key of ['urgency_even', 'urgency_odd']) {
+    const side = key.slice(8), paint = { 'line-width': _lineWidth(key, CURB_SCALE), 'line-offset': curbOffset(curbLeft(side)) };
+    const add = (id, kind, more) => addLayer({ id: `zones-${id}-${side}`, type: 'line', minzoom: PAIR_ZOOM, filter: isLine,
+      layout: { 'line-join': 'round' }, ...themed(`${kind}:${key}`, { ...paint, ...more }) });
+    add('side', 'side');
+    add('check', 'side-check', { 'line-dasharray': [2, 1.5] });
   }
   // Each curb's permit area (pl / pr: left / right): a dotted line outside it, while Permit areas is on.
   for (const [side, left] of [['l', true], ['r', false]]) {
@@ -549,7 +539,7 @@ function applyUrgencyStates() {
       if (had !== undefined) _verdicts.get(had)?.ids.delete(id);
       v.ids.add(id);
       _featKey.set(id, key);
-      map.setFeatureState(_tileAt(id), v.u);
+      map.setFeatureState(_tileAt(id), 'even_left' in f.properties ? { ...v.u, even_first: evenFirst(f) } : v.u);
       wrote = true;
     }
   }

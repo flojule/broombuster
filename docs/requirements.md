@@ -41,7 +41,7 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 
 | ID | Requirement | Verify |
 |---|---|---|
-| F1 | The map shall show each street in view, each side on its own from neighborhood zoom, as Today, Tomorrow, Clear, Check sign or No sweeping. | T |
+| F1 | The map shall show each street in view as Today, Tomorrow, Clear, Check sign or No sweeping; from neighborhood zoom, each side on its own. | T |
 | F2 | The user shall pick a street by moving the map, without tapping it. | D |
 | F3 | For the street at the target, the app shall show, per side, the time of a Today or Tomorrow sweep or Clear until (day, time); one tap adds the posted schedule and the next 7 days. | T |
 | F4 | The app shall show the parking rules at the target (permit area, time limit) where the data exists. (Should) | D |
@@ -67,6 +67,7 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 | F26 | The map shall show buildings in 3D, tilted, with house numbers zoomed in; the user shall switch to a flat 2D map, and the app keeps the choice. | D |
 | F27 | The user shall turn the map and turn it back to north. | D |
 | F28 | Zoomed in, each side shall show its sign's days and times as plain text beside its curb. | D |
+| F29 | A curb shall be one color: red Today, amber Tomorrow, else a light color that differs between the two sides; the calendar's bars tell the sides apart by the same hues. | D |
 
 ## 4. UI/UX rules
 
@@ -130,7 +131,7 @@ profile (150 ms round trip, 1.6 Mbit/s, 4x CPU slowdown). Not yet measured.
 |---|---|---|
 | L1 | Web app (PWA, Progressive Web App), not native. | One codebase, no app store (S2, S3). |
 | L2 | A fixed target at the map center picks the street. | One-handed, no precise tap (F2). |
-| L3 | Phone: street card top left, up to one column of map controls top right (search first; its field covers the card); one bottom bar (car, Park here, menu), the menu opening a sheet with Calendar, Saved and Settings. Desktop: left panel. | Every action within thumb reach (S1); map stays visible (U8). |
+| L3 | Phone: street card top left, up to one column of map controls top right (search first; its field covers the card); one floating bottom capsule (car, Park here, menu), the menu opening a sheet with Calendar, Saved and Settings. Desktop: left panel. | Every action within thumb reach (S1); map stays visible (U8). |
 | L4 | Legend lives in the Layers menu. | U3. |
 | L5 | Sign-in by passkey only. | O1. |
 | L6 | Calendar subscription by ICS (iCalendar) feed. | Works with every calendar app (F13). |
