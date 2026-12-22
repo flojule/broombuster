@@ -12,11 +12,11 @@ function _restBarHTML() {
   const car = mostUrgentCar(), open = _shown() !== 'hidden';
   const u = car && (sweepUrgency(car) || (loadFailed.has(car.id) ? 'check' : null));
   const words = u ? carWords(car) || { short: loadFailed.has(car.id) ? 'Couldn’t check' : URGENCY[u].short } : { short: 'Loading…' };
-  const far = !car && (!map || map.getZoom() < STREET_READ_ZOOM);  // no street in view, nothing saved
+  const far = !car && (!map || map.getZoom() < STREET_READ_ZOOM || !_region);  // no covered street in view, nothing saved
   return (car ? `<button class="bar-car" data-act="car" style="--car-color:${esc(carColor(car))}"><span class="ce-dot">${icon('car')}</span>`
       + `<span class="bar-words"><small>${esc(car.name)}</small><b${u ? ` style="color:${URGENCY[u].color}"` : ''}>${esc(words.short)}</b></span></button>` : '')
     + (far ? `<button class="btn bar-main" data-act="near">${icon('locate')} Near me</button>`
-           : `<button class="btn bar-main" data-act="park">${car ? '' : icon('car')} Park here</button>`)
+           : `<button class="btn bar-main" data-act="park">${car ? 'Park' : `${icon('car')} Park here`}</button>`)
     + `<button class="bar-round" data-act="menu" aria-expanded="${open}" aria-controls="sheet" aria-label="${open ? 'Close' : 'Calendar, saved, settings'}">${icon(open ? 'close' : 'menu')}</button>`;
 }
 

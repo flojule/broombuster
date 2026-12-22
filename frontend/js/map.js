@@ -408,7 +408,7 @@ function addTilePaintLayers() {
     layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 't'], 'text-size': 11, 'text-font': ['Noto Sans Regular'],
               'text-padding': 6, 'text-max-angle': 30, 'text-pitch-alignment': 'viewport' },
     ...themed('sched', { 'text-halo-width': 1.4 }),
-  }, below);
+  });  // on top: placed before street names and house numbers (F28)
   _labelsKey = '';
   // Over the streets: zone rims, the zone at the target outlined, zone names along their edges.
   addLayer({ id: 'zones-edge', type: 'line', filter: zone, ...themed('rim', { 'line-width': RIM_W }) });

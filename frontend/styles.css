@@ -15,7 +15,7 @@
       --r-menu: 24px;   /* pull-down menus, the name box */
       --r-sheet: 36px;  /* the desktop panel */
       /* The screen's corner radius, measured per iPhone (js/core.js). */
-      --screen-r: max(52px, calc(var(--inset-b) + 28px));
+      --screen-r: 44px;
       --page: #ecefea;  /* behind the map, the status bar strip and Safari's bars (= the map's land) */
       --r-alert: 32px;
       --pill: 999px;    /* capsules: buttons, tab bar, segmented control, labels */
@@ -24,8 +24,8 @@
       --tap: 44px;                              /* minimum touch target */
       /* Type scale in --u (16 px at the default text size, following the reader's). */
       --u: 1rem;
-      --fs-2xs: calc(.75 * var(--u)); --fs-xs: calc(.78 * var(--u)); --fs-sm: calc(.8 * var(--u)); --fs-md: calc(.84 * var(--u));
-      --fs-lg: calc(.9 * var(--u)); --fs-xl: calc(1.05 * var(--u)); --fs-title: calc(1.4 * var(--u));
+      --fs-2xs: calc(.75 * var(--u)); --fs-xs: var(--fs-2xs); --fs-sm: calc(.875 * var(--u)); --fs-md: var(--fs-sm);
+      --fs-lg: calc(1 * var(--u)); --fs-xl: calc(1.125 * var(--u)); --fs-title: calc(1.375 * var(--u));
       --edge: 12px;  /* gap between floating panels / map buttons and the screen edge */
       --panel-w: min(340px, 100vw - 24px);  /* desktop: the sheet as a left panel (narrow at 400% zoom; wider on a large screen) */
       --sheet-ease: cubic-bezier(.32, .72, 0, 1);  /* the iOS sheet curve (no bounce) */
@@ -77,16 +77,16 @@
                         --rim: inset 0 0 0 1px var(--border); --blur: none; --sheen: none; }
     }
     /* Clear: controls over the map. Regular: menus and the alert. */
-    :is(#map-ctrl, #search-box.open, .area-label, #sheet.retracted #bar) {
+    :is(#map-ctrl, .area-label) {
       background: var(--sheen), var(--glass); box-shadow: var(--rim), var(--shadow-1);
       -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
     }
-    :is(.pop-menu, #confirm-dialog) {
+    :is(.pop-menu, #confirm-dialog, #search-box) {
       background: var(--glass-regular); box-shadow: var(--rim), var(--shadow-2);
       -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
     }
     /* While the map moves (body.map-moving), the controls turn near-opaque instead of re-blurring. */
-    body.map-moving :is(#map-ctrl, #search-box.open, .area-label, #sheet.retracted #bar) {
+    body.map-moving :is(#map-ctrl, .area-label) {
       background: var(--glass-regular); -webkit-backdrop-filter: none; backdrop-filter: none;
     }
     /* Fills on a surface (iOS's grey control fill, the blue tint); on body, so they follow the theme. */
@@ -148,7 +148,7 @@
     #map-ctrl {
       position: absolute; right: calc(var(--inset-r) + var(--edge)); top: calc(var(--inset-t) + var(--edge)); z-index: 24;
       display: flex; flex-direction: column; align-items: center;
-      padding-top: var(--tap); border-radius: calc(var(--tap) / 2);  /* the first place is the search button's */
+      border-radius: calc(var(--tap) / 2);
     }
     .map-btn {
       position: relative; width: var(--tap); height: var(--tap); display: flex; align-items: center; justify-content: center;
@@ -160,9 +160,9 @@
     .map-btn::before { content: ''; position: absolute; top: 0; left: 10px; right: 10px; border-top: 1px solid var(--hairline); }
     /* Layers menu: one switch row per layer, its map color as the key. */
     .lyr-item[aria-checked="true"] .lyr-check { opacity: 1; }
-    .lyr-check { margin-left: auto; opacity: 0; color: var(--blue); }
+    .lyr-check { margin-left: auto; opacity: 0; color: var(--tint-fg); }
     .lyr-label small { display: block; font-size: var(--fs-xs); color: var(--muted); }
-    .lyr-key { flex: none; width: 14px; height: 14px; border-radius: 4px; background: var(--k); }
+    .lyr-key { flex: none; width: 16px; height: 14px; border-radius: 4px; background: var(--k); }
     img.lyr-key { width: 18px; height: 18px; margin: -2px; background: none; }
     .lyr-legend-btn { margin-top: 4px; border-top: 1px solid var(--hairline); border-radius: 0 0 calc(var(--r-menu) - 6px) calc(var(--r-menu) - 6px);
                       color: var(--muted); font-size: var(--fs-md); }
@@ -204,15 +204,22 @@
     /* Closing: it shrinks back toward its button as it fades (js/ui.js closeMenu). */
     .pop-menu.closing { pointer-events: none; animation: menu-out .12s ease-in forwards; }
     @keyframes menu-out { to { opacity: 0; transform: scale(.85); } }
-    /* Search: the controls' first button; open, it grows left into a field over the street card. */
+    /* Search: the controls' first button; open, it becomes a field over the street card, the other controls 8 px under it. */
     #search-box { position: absolute; z-index: 24; top: calc(var(--inset-t) + var(--edge)); right: calc(var(--inset-r) + var(--edge));
                   display: flex; align-items: center; width: var(--tap); height: var(--tap); border-radius: var(--pill);
-                  transition: width .35s var(--sheet-ease); }
-    #search-box.open { width: min(440px, calc(100% - var(--inset-l) - var(--inset-r) - 2 * var(--edge))); }
-    #btn-search { flex: none; width: var(--tap); height: var(--tap); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--text); }
-    #search-box .field { flex: 1; min-width: 0; min-height: var(--tap); padding: 0; background: none; border: 0; box-shadow: none; outline: none;
-                         opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }  /* closed: takes no taps */
-    #search-box.open .field { padding-right: 14px; opacity: 1; visibility: visible; transition: opacity .2s; }  /* focusable at once */
+                  opacity: 0; visibility: hidden; transition: width .35s var(--sheet-ease), opacity .15s .2s, visibility 0s .35s; }
+    #search-box.open { width: min(440px, calc(100% - var(--inset-l) - var(--inset-r) - 2 * var(--edge)));
+                       opacity: 1; visibility: visible; transition: width .35s var(--sheet-ease), opacity .1s; }  /* focusable at once */
+    #search-box > svg.ic { margin: 0 10px 0 14px; color: var(--muted); }
+    #search-box.busy > svg.ic { animation: none; opacity: .4; }
+    #search-box .field { flex: 1; min-width: 0; min-height: var(--tap); padding: 0; background: none; outline: none; appearance: none; -webkit-appearance: none; }
+    #search-box .field::-webkit-search-cancel-button { display: none; }
+    #btn-search-close { flex: none; width: var(--tap); height: var(--tap); display: grid; place-items: center; border-radius: 50%; color: var(--muted); }
+    #map-ctrl { transition: transform .35s var(--sheet-ease); }
+    #btn-search { overflow: hidden; transition: height .35s var(--sheet-ease), opacity .15s, visibility 0s; }
+    body.searching #map-ctrl { transform: translateY(calc(var(--tap) + 8px)); }
+    body.searching #btn-search { height: 0; opacity: 0; visibility: hidden; }
+    :is(#btn-search, body.searching #btn-layers)::before { display: none; }
     #search-box .search-msg { position: absolute; top: calc(100% + 6px); left: 0; padding: 6px 12px; border-radius: var(--pill);
                               background: var(--glass-regular); box-shadow: var(--shadow-1); font-size: var(--fs-sm); color: var(--urg-today); }
     #search-box .search-msg:empty { display: none; }
@@ -258,16 +265,12 @@
     /* ── Sheet: phone, at the bottom, closing in on its bar as --m goes 0 -> 1 (js/sheet.js); desktop, a left panel ── */
     #sheet {
       --m: 0;
-      --g-open: 8px;                          /* the open sheet's gap to the screen's edges */
-      --g-hid: calc(var(--screen-r) - 28px);  /* hidden: the bar's gap */
-      --tb-in: 14px;                          /* open: the bar's inset, as the content's */
-      --sheet-gap: calc(var(--g-open) + (var(--g-hid) - var(--g-open)) * var(--m));
-      --bar-gap: calc(var(--g-open) + var(--tb-in) + (var(--g-hid) - var(--g-open) - var(--tb-in)) * var(--m));
+      --sheet-gap: 8px;  /* to the screen's edges, open or closed */
+      /* Screen, sheet and the bar's 48 px buttons share one corner center: each radius = screen radius - its gap. */
       --sheet-r: calc(var(--screen-r) - var(--sheet-gap));
-      --bar-r: calc(var(--screen-r) - var(--bar-gap));
-      --bar-in: calc(var(--bar-gap) - var(--sheet-gap));
+      --bar-in: calc(var(--sheet-r) - 24px);
       --r-top: min(32px, var(--sheet-r));
-      --bar-space: calc(2 * (var(--screen-r) - var(--g-open)) - var(--tb-in) + 8px);  /* the bar's room under the content */
+      --bar-space: calc(var(--bar-in) + 48px + 8px);  /* the bar's room under the content */
       position: absolute; left: var(--sheet-gap); right: var(--sheet-gap); bottom: var(--sheet-gap); z-index: 25; height: 220px;
       display: flex; flex-direction: column; overflow: clip;
       background: var(--card); border-radius: var(--r-top) var(--r-top) var(--sheet-r) var(--sheet-r);
@@ -275,10 +278,9 @@
       /* Grouped boxes: a fill over the sheet (as iOS lists on a sheet), in both themes. */
       --group: color-mix(in srgb, var(--text) 6%, transparent);
     }
-    /* The open and hidden gaps in px, for js/sheet.js (sheetGap). */
-    #sheet-probe { position: absolute; visibility: hidden; pointer-events: none; width: var(--g-open); height: var(--g-hid); }
+    /* The gap and the closed height in px (js/sheet.js). */
+    #sheet-probe { position: absolute; visibility: hidden; pointer-events: none; width: var(--sheet-gap); height: calc(var(--bar-in) + 48px + 12px); }
     /* Moving (js/sheet.js _show): laid out open; transforms and clip paths draw the motion. */
-    #sheet.dragging { --sheet-gap: var(--g-open); --bar-gap: calc(var(--g-open) + var(--tb-in)); }
     #sheet.dragging :is(.tab, #tabs, #sheet-grabber) { transition: none; }
     /* The content fades out first, and back in once the sheet has mostly opened. */
     .tab, #tabs, #sheet-grabber { opacity: clamp(0, 1 - 3 * var(--m), 1); transition: opacity .25s .15s; }
@@ -321,26 +323,31 @@
     .text-btn { min-height: var(--tap); padding: 0 8px; color: var(--text); font-size: var(--fs-lg); font-weight: 600; }
     .round-btn { width: 36px; height: 36px; border-radius: 50%; color: var(--text); font-size: calc(1.1 * var(--u)); background: var(--fill); }
     .round-btn::after { content: ''; position: absolute; inset: -4px; }  /* 44 pt touch target */
-    #btn-add, #btn-item-more { color: var(--blue); }
+    #btn-add, #btn-item-more { color: var(--tint-fg); }
     /* The bar: the sheet's foot, or all of it once closed (then glass). */
     #bar {
-      --pad: calc(var(--bar-r) - 24px);
-      z-index: 2; position: absolute; left: var(--bar-in); right: var(--bar-in); bottom: var(--bar-in); height: calc(2 * var(--bar-r));
-      display: flex; gap: 8px; padding: var(--pad); border-radius: var(--pill); touch-action: none; user-select: none;
+      z-index: 2; position: absolute; left: var(--bar-in); right: var(--bar-in); bottom: var(--bar-in); height: 48px;
+      display: flex; gap: 8px; touch-action: none; user-select: none; container-type: inline-size; font-size: var(--u);
     }
-    #sheet:not(.retracted) #bar { padding-inline: 0; }
     /* Dragged, it rides over the content: backed. */
-    #sheet.dragging #bar::before { content: ''; position: absolute; z-index: -1; inset: -8px calc(-1 * var(--bar-in)) -40px; background: var(--card); }
+    #sheet.dragging #bar::before { content: ''; position: absolute; z-index: -1; inset: -8px calc(-1 * var(--bar-in)) calc(-1 * var(--bar-in)); background: var(--card); }
     #sheet.retracted #bar { pointer-events: auto; }
+    #sheet.retracted { background: var(--glass-regular); box-shadow: var(--rim), var(--shadow-1); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+    body.map-moving #sheet.retracted { -webkit-backdrop-filter: none; backdrop-filter: none; }
     #bar > button { min-width: 0; min-height: 48px; border-radius: var(--pill); }
     .bar-main { flex: 1; font-size: calc(1.05 * var(--u)); font-weight: 700; white-space: nowrap; }
-    .bar-car ~ .bar-main { flex: none; padding: 0 16px; font-size: var(--fs-lg); }
+    /* A car saved: its answer leads, "Park" steps back. */
+    .bar-car ~ .bar-main { flex: none; padding: 0 16px; font-size: var(--fs-lg); background: var(--tint-bg); color: var(--tint-fg); }
+    /* Large text: words before the icon and the repeat. */
+    .bar-car .ce-dot { width: clamp(0px, calc((100cqw - 17 * var(--u)) * 999), 32px); overflow: hidden; }
+    .bar-side small { max-height: clamp(0px, calc((100cqw - 17 * var(--u)) * 999), 2em); }
+    #bar > .bar-main:active { transform: scale(1.02); }  /* wide: a larger swell would touch its neighbor */
     .bar-round { flex: none; width: 48px; display: grid; place-items: center; background: var(--fill); font-size: calc(1.15 * var(--u)); }
     .bar-car { flex: 1; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 8px; background: var(--fill); text-align: left; }
     .bar-words { min-width: 0; line-height: 1.2; }
     .bar-words > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .bar-words small { font-size: var(--fs-xs); color: var(--muted); }
-    .bar-words b { font-size: var(--fs-lg); font-weight: 700; }
+    .bar-words b { font-size: min(var(--fs-lg), 5.4cqw); font-weight: 700; }  /* never cut off */
     /* Placing: the sides, each edged in its line's color, with its verdict. */
     .bar-side { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 8px;
                 line-height: 1.2; background: var(--fill); box-shadow: inset 0 0 0 2.5px var(--c); }
@@ -463,7 +470,7 @@
           box-shadow: var(--rim), var(--shadow-1); color: var(--text); font-size: var(--fs-md); line-height: 1.3; }
     .sc:has(.sc-more) { pointer-events: auto; cursor: pointer; }
     .sc-head { display: flex; align-items: center; gap: 6px; }
-    .sc-street { flex: 1; min-width: 0; font-size: var(--fs-lg); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sc-street { flex: 1; min-width: 0; font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sc-more { display: flex; color: var(--muted); }
     .sc-more svg.ic { transform: rotate(90deg); transition: transform .2s; }
     .sc-more[aria-expanded="true"] svg.ic { transform: rotate(-90deg); }
@@ -471,7 +478,7 @@
     .sc-bar { flex: none; align-self: stretch; width: 4px; border-radius: 2px; }
     .sc-side { flex: none; min-width: 3em; padding-top: .15em; font-size: var(--fs-md); font-weight: 600; color: var(--muted); }
     .sc-text { flex: 1 1 6em; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
-    .sc-verdict { font-size: calc(1.02 * var(--u)); font-weight: 700; }
+    .sc-verdict { font-size: var(--fs-lg); font-weight: 700; }
     .sc-detail { font-weight: 400; color: var(--muted); }
     .sc-side-row .sc-detail { display: block; }
     .sc-time { white-space: nowrap; }  /* "7–9AM" never breaks */
@@ -502,10 +509,10 @@
     /* Days outside the month (.cal-out): muted; street days tinted, red today, amber tomorrow. */
     .cal-out { color: var(--muted); }
     /* A street day: a bar under the date, a part per side (js/calendar.js barHTML), red today, amber tomorrow. */
-    .cal-bar { display: flex; gap: 2px; width: 22px; height: 3px; margin-top: 2px; color: var(--urg-safe); }
+    .cal-bar { display: flex; gap: 2px; width: 22px; height: 3px; margin-top: 2px; color: var(--muted); }
     .cal-bar b { flex: 1; border-radius: 2px; background: currentColor; }
     .cal-bar .off { background: none; }
-    .cal-street { height: 4px; border-radius: 2px; background: var(--urg-safe); vertical-align: 3px; }
+    .cal-street { height: 4px; border-radius: 2px; background: var(--muted); vertical-align: 3px; }
     .sw-now  { background: color-mix(in srgb, var(--urg-today) 15%, transparent);    color: var(--urg-today); font-weight: 700; }
     .sw-next { background: color-mix(in srgb, var(--urg-tomorrow) 15%, transparent); color: var(--urg-tomorrow); font-weight: 700; }
     :is(.sw-now, .sw-next) .cal-bar { color: inherit; }
@@ -529,17 +536,17 @@
                   scroll-snap-type: y mandatory; scrollbar-width: none; }
     .cal-grid { grid-auto-rows: 40px; }
     .cal-mo { position: absolute; top: 1px; left: 0; right: 0; font-style: normal; font-size: var(--fs-2xs); line-height: 1; font-weight: 700; color: var(--muted); text-transform: uppercase; }
-    .cal-day:has(> .cal-mo) { padding-top: 9px; }  /* the date clears its month's name */
+    .cal-day:has(> .cal-mo) { padding-top: calc(.56 * var(--u)); }  /* the date clears its month's name */
     .sw-now .cal-mo, .sw-next .cal-mo { color: inherit; }
     /* The selected day's rows, at a fixed height so the sheet's heights stay put. */
-    .cal-detail { flex: none; height: 36px; margin-top: 8px; overflow-y: auto;
+    .cal-detail { flex: none; height: max(36px, calc(2.2 * var(--u))); margin-top: 8px; overflow-y: auto;
                   display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); line-height: 1.3; }
     .cal-rows { flex: none; display: flex; flex-direction: column; background: var(--group); border-radius: var(--r-md); }
     .cal-row { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 12px; }
     .cal-row + .cal-row { border-top: 1px solid var(--hairline); }
     .cal-row .cal-key { flex: none; margin: 0; }
     .cal-rl { flex: 1 1 auto; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .cal-rr { flex: 0 1 auto; min-width: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .cal-rr { flex: none; white-space: nowrap; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
     .cal-rr.muted { font-weight: 400; }
     .cal-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin: 0 3px 0 2px; }
     .cal-key-hol { width: auto; height: auto; font-size: var(--fs-sm); line-height: 1; color: var(--muted); text-decoration-color: currentColor; }  /* a struck date, as the grid's */
@@ -552,11 +559,18 @@
       background: none; color: var(--pin); --icon-tint: .28; filter: drop-shadow(0 1px 2px rgba(0,0,0,.3));
       transition: font-size .12s;
     }
+    /* A saved item: a disc on a stem whose foot is the spot, clear of the target there. */
+    .pin.stem { --icon-tint: .25; width: 34px; height: 34px; font-size: 20px; border-radius: 50%; color: #fff;
+                background: var(--pin); border: 2.5px solid #fff; }
+    .pin.stem::before { content: ''; position: absolute; z-index: -1; left: 50%; top: calc(100% + 1px); width: 3px; height: 15px; margin-left: -1.5px;
+                        border-radius: 2px; background: var(--pin); box-shadow: 0 0 0 1.5px #fff; transform: none; bottom: auto; }
+    .pin.stem .pin-halo { display: none; }
+    .pin.stem.selected { width: 42px; height: 42px; font-size: 26px; }
     .pin svg.ic { width: 1em; height: 1em; overflow: visible; }
     .pin .pin-halo { color: var(--pin-halo); stroke-width: 5.2; --icon-tint: 1; --icon-hole: var(--pin-halo); }
     .pin::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; }  /* 44 pt touch target (Apple HIG) */
     .pin.selected { font-size: 39px; }
-    .pin.selected::before { content: ''; position: absolute; z-index: -1; left: 50%; bottom: -3px; width: 85%; height: 25%;
+    .pin.selected:not(.stem)::before { content: ''; position: absolute; z-index: -1; left: 50%; bottom: -3px; width: 85%; height: 25%;
                             transform: translateX(-50%); border-radius: 50%; background: color-mix(in srgb, var(--pin) 35%, transparent); }
     /* A found address: a blue pin there (the target goes to its curb, js/ui.js). */
     .pin.search-pin { --pin: var(--blue); font-size: 26px; pointer-events: none; }
@@ -652,6 +666,7 @@
       #map-ctrl, #signs { top: var(--edge); }
       #signs { right: auto; width: min(320px, calc(100% - var(--inset-l) - var(--inset-r) - var(--panel-w) - 4 * var(--edge) - var(--tap))); }
       #signs, #net-chip { left: calc(var(--inset-l) + var(--panel-w) + 2 * var(--edge)); }
+      #search-box.open { width: min(440px, calc(100% - var(--inset-l) - var(--inset-r) - var(--panel-w) - 3 * var(--edge))); }
       #net-chip { top: calc(var(--edge) + var(--signs-h, 0px)); }
       .zoom-btn { display: flex; }
       /* Calendar: one month (six 40 px week rows, js/calendar.js), the day details under it. */

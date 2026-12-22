@@ -293,21 +293,19 @@ const btnSearch = document.getElementById('btn-search'), searchBox = document.ge
 const searchMsg = searchBox.querySelector('.search-msg');
 const SNAP_M = 60;  // the address's street: within this distance of the geocoded point
 let _searchPin = null;
-// Open: the button grows into a field over the street card; its button then searches. Closed by Escape, or leaving it empty.
+// Open: a field over the street card. Closed by its X, Escape, a touch on the map, or leaving it empty.
 function setSearch(open) {
   searchBox.classList.toggle('open', open);
   document.body.classList.toggle('searching', open);
   btnSearch.setAttribute('aria-expanded', String(open));
-  searchBox.q.tabIndex = open ? 0 : -1;
-  if (open) searchBox.q.focus();
+  if (open) { searchBox.q.focus(); searchBox.q.select(); }
   else { searchMsg.textContent = ''; searchBox.q.blur(); }
 }
-btnSearch.addEventListener('click', () => {
-  if (!searchBox.classList.contains('open')) setSearch(true);
-  else if (searchBox.q.value.trim()) searchBox.requestSubmit();
-  else setSearch(false);
-});
-searchBox.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); setSearch(false); btnSearch.focus(); } });
+const closeSearch = () => { setSearch(false); btnSearch.focus(); };
+btnSearch.addEventListener('click', () => setSearch(true));
+document.getElementById('btn-search-close').addEventListener('click', () => { searchBox.q.value = ''; closeSearch(); });
+searchBox.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closeSearch(); } });
+mapDiv.addEventListener('pointerdown', () => { if (searchBox.classList.contains('open')) setSearch(false); });
 searchBox.addEventListener('focusout', e => { if (!searchBox.contains(e.relatedTarget) && !searchBox.q.value.trim()) setSearch(false); });
 searchBox.q.addEventListener('input', () => { searchMsg.textContent = ''; });
 searchBox.addEventListener('submit', async e => {
@@ -319,8 +317,11 @@ searchBox.addEventListener('submit', async e => {
   const c = map.getCenter(), region = map.getZoom() >= AREA_ZOOM ? _region || regionAt(c.lat, c.lng) : null;
   let hit;
   searchMsg.textContent = '';
+  searchBox.classList.add('busy');
   try { hit = await geocode(q, region) || (region ? await geocode(q, null) : null); }
   catch (_) { searchMsg.textContent = 'Couldn’t look up the address. Try again.'; return; }
+  finally { searchBox.classList.remove('busy'); }
+  if (!searchBox.classList.contains('open')) return;  // closed while looking
   if (!hit) { searchMsg.textContent = 'Not found'; searchBox.q.select(); return; }
   searchBox.q.value = '';
   setSearch(false);
