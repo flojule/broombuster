@@ -8,10 +8,11 @@ let _compact = false;  // placing: lowered to the bar
 
 const OPEN_MAX = 0.6;         // open: at most this much of the screen...
 const OPEN_FOUR_WEEKS = 0.72; // ...or four weeks when they fit in this much
-// Each detent's height (px); open fits whole calendar weeks.
+// Each detent's height (px); open fits whole calendar weeks, two at least.
 function detentHeights() {
   const H = document.getElementById('app-screen').clientHeight, fit = calFit(), four = fit.weeks(4);
-  return { hidden: barH(), open: four <= H * OPEN_FOUR_WEEKS ? Math.max(four, fit.round(H * OPEN_MAX)) : fit.round(H * OPEN_MAX) };
+  const open = Math.max(fit.weeks(2), fit.round(H * OPEN_MAX));
+  return { hidden: barH(), open: four <= H * OPEN_FOUR_WEEKS ? Math.max(four, open) : open };
 }
 const _shown = () => _compact ? 'hidden' : _detent;
 
@@ -74,7 +75,7 @@ function applyMapInsets(animate = true) {
 }
 
 // ── Dragging (phone): follows the finger, then settles on a detent ───────────
-// While moving it is laid out once at its tallest; transforms and clip paths draw the rest.
+// While moving it is laid out once at its tallest; transforms and a clip path draw the rest.
 const FLICK_V = 0.4;     // px/ms: a release at least this fast is a flick
 const VEL_WINDOW = 100;  // ms of samples for the release speed
 const RB_C = 0.55, RB_L = 120;  // rubber band: give per px pulled, and the most (px)
@@ -84,7 +85,6 @@ function _dragBegin(y, t) { _drag = { y0: y, samples: [{ y, t }], moved: false }
 // --m for a shown height: 1 at hidden, 0 from MORPH_PX above it.
 const MORPH_PX = 160;
 const _morphAt = (h, height) => Math.min(1, Math.max(0, 1 - (height - h.hidden) / MORPH_PX));
-let _radii = '';  // the sheet's corners, read as a move starts
 // --sheet-h places toasts over the sheet at rest; they ride on it while it moves.
 const toastsEl = document.getElementById('toast-container');
 let _sheetH = 0;
@@ -96,19 +96,18 @@ function _setSheetH(px) {
 function _show(height, max, h) {
   const shown = Math.max(height, h.hidden), sink = h.hidden - Math.min(height, h.hidden), dy = max - shown;
   sheet.style.transform = `translateY(${dy + sink}px)`;
-  sheet.style.clipPath = `inset(0 0 ${dy}px round ${_radii})`;
+  sheet.style.setProperty('--dy', dy + 'px');  // clipped by styles.css #sheet.dragging
   bar.style.transform = `translateY(${-dy}px)`;
   _setMorph(_morphAt(h, height));
   toastsEl.style.transform = `translateY(${_sheetH - (sheetGap() + shown - sink)}px)`;
 }
 function _moveBegin(max) {
-  _radii = getComputedStyle(sheet).borderRadius;
   sheet.classList.add('dragging');
   sheet.style.height = max + 'px';
 }
 function _moveEnd(height) {
   sheet.style.height = height + 'px';
-  sheet.style.transform = sheet.style.clipPath = bar.style.transform = toastsEl.style.transform = '';
+  sheet.style.transform = bar.style.transform = toastsEl.style.transform = '';
   void sheet.offsetHeight;
   sheet.classList.remove('dragging');
 }

@@ -3,10 +3,12 @@
       --blue: #2563eb;
       /* Urgency colors (cards, banner, legend); the map paint lives in core.js URGENCY. */
       --urg-today: #b91c1c; --urg-tomorrow: #92400e; --urg-safe: #3b7a53;  /* text and swatches: AA (4.5:1) on card tints; clear is quiet */
-      --urg-today-bg: #b91c1c; --urg-tomorrow-bg: #b45309;  /* calendar fills under white text */
       --urg-check: #475569;  /* swept, day unknown: neither alarm nor clear */
       /* Street lines (map, legend, street card; js/core.js lineColor): contrast on land #f3f3f1. */
       --line-today: #c8102e; --line-tomorrow: #f59f00; --line-safe: #8b95a1; --line-check: #64748b; --line-none: #c3c9d1;
+      /* A street's two sides: a north or west, b south or east; light on the map while clear. */
+      --side-a: #6d28d9; --side-b: #0b6b63; --side-a-light: #b3a4db; --side-b-light: #86bdb6;
+      --side-ab: linear-gradient(90deg, var(--side-a) 50%, var(--side-b) 50%); --side-ab-light: linear-gradient(var(--side-a-light) 50%, var(--side-b-light) 50%);
       --card: #ffffff; --text: #1e293b;
       --muted: #526071; --border: #e2e8f0;
       /* Corner radii (iOS 26), concentric: inner radius = outer radius - the gap. */
@@ -24,7 +26,7 @@
       --tap: 44px;                              /* minimum touch target */
       /* Type scale in --u (16 px at the default text size, following the reader's). */
       --u: 1rem;
-      --fs-2xs: calc(.75 * var(--u)); --fs-xs: var(--fs-2xs); --fs-sm: calc(.875 * var(--u)); --fs-md: var(--fs-sm);
+      --fs-xs: calc(.75 * var(--u)); --fs-sm: calc(.875 * var(--u));
       --fs-lg: calc(1 * var(--u)); --fs-xl: calc(1.125 * var(--u)); --fs-title: calc(1.375 * var(--u));
       --edge: 12px;  /* gap between floating panels / map buttons and the screen edge */
       --panel-w: min(340px, 100vw - 24px);  /* desktop: the sheet as a left panel (narrow at 400% zoom; wider on a large screen) */
@@ -114,7 +116,7 @@
       min-height: var(--tap); padding: 0 18px; background: var(--blue); color: #fff;
       border-radius: var(--pill); font-size: var(--fs-lg); font-weight: 600; text-decoration: none;
     }
-    .btn-sm { position: relative; min-height: 36px; padding: 0 14px; font-size: var(--fs-md); }
+    .btn-sm { position: relative; min-height: 36px; padding: 0 14px; font-size: var(--fs-sm); }
     /* Smaller-looking controls still take a 44 px touch (an invisible margin around them). */
     :is(.btn-sm, .toast-btn)::after { content: ''; position: absolute; inset: -6px -2px; }
     .btn-plain { background: var(--fill); color: var(--text); }        /* secondary: grey fill */
@@ -165,7 +167,7 @@
     .lyr-key { flex: none; width: 16px; height: 14px; border-radius: 4px; background: var(--k); }
     img.lyr-key { width: 18px; height: 18px; margin: -2px; background: none; }
     .lyr-legend-btn { margin-top: 4px; border-top: 1px solid var(--hairline); border-radius: 0 0 calc(var(--r-menu) - 6px) calc(var(--r-menu) - 6px);
-                      color: var(--muted); font-size: var(--fs-md); }
+                      color: var(--muted); font-size: var(--fs-sm); }
     .lyr-chev { margin-left: auto; transition: transform .2s; }
     .lyr-legend-btn[aria-expanded="true"] .lyr-chev { transform: rotate(90deg); }
     .lyr-legend { display: flex; flex-direction: column; gap: 6px; padding: 4px 12px 10px; font-size: var(--fs-xs); }
@@ -231,7 +233,7 @@
     /* ── Sections: a label over a rounded box of text (.sec) or rows (.sec.rows) ── */
     .sec-label { margin: 8px 14px 0; font-size: var(--fs-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
     .sec { display: flex; flex-direction: column; gap: 3px; padding: 12px 16px; background: var(--group); border-radius: var(--r-group);
-           font-size: var(--fs-md); line-height: 1.4; }
+           font-size: var(--fs-sm); line-height: 1.4; }
     .sec .btn { align-self: flex-start; }
     .sec.rows { gap: 0; padding: 4px 0; }
     .menu-item { display: flex; align-items: center; width: 100%; min-height: var(--tap); padding: 0 16px; text-align: left;
@@ -257,15 +259,15 @@
     /* The account's sections (js/account.js) join the tab's column. */
     .set-slot { display: contents; }
     .seg { flex: none; display: flex; padding: 3px; gap: 2px; background: var(--fill); border-radius: var(--pill); }
-    .seg button { position: relative; flex: 1; min-height: 36px; color: var(--text); border-radius: var(--pill); font-size: var(--fs-md); font-weight: 400;
+    .seg button { position: relative; flex: 1; min-height: 36px; color: var(--text); border-radius: var(--pill); font-size: var(--fs-sm); font-weight: 400;
                   transition: background-color .2s, box-shadow .2s; }
     .seg button::after { content: ''; position: absolute; inset: -6px 0; }  /* 44 px tall to the finger (over the control's padding) */
     .seg button:is([aria-checked="true"], [aria-selected="true"]) { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.2); font-weight: 600; }
 
-    /* ── Sheet: phone, at the bottom, closing in on its bar as --m goes 0 -> 1 (js/sheet.js); desktop, a left panel ── */
+    /* ── Sheet: phone, at the bottom, closing into the bar's capsule as --m goes 0 -> 1 (js/sheet.js); desktop, a left panel ── */
     #sheet {
       --m: 0;
-      --sheet-gap: 8px;  /* to the screen's edges, open or closed */
+      --sheet-gap: 8px;  /* to the screen's edges, open */
       /* Screen, sheet and the bar's 48 px buttons share one corner center: each radius = screen radius - its gap. */
       --sheet-r: calc(var(--screen-r) - var(--sheet-gap));
       --bar-in: calc(var(--sheet-r) - 24px);
@@ -279,8 +281,15 @@
       --group: color-mix(in srgb, var(--text) 6%, transparent);
     }
     /* The gap and the closed height in px (js/sheet.js). */
-    #sheet-probe { position: absolute; visibility: hidden; pointer-events: none; width: var(--sheet-gap); height: calc(var(--bar-in) + 48px + 12px); }
-    /* Moving (js/sheet.js _show): laid out open; transforms and clip paths draw the motion. */
+    #sheet-probe { position: absolute; visibility: hidden; pointer-events: none; width: var(--sheet-gap); height: calc(var(--bar-in) + 48px + 6px); }
+    /* Closed: a 60 px capsule, 6 px around the buttons, which stay where they are. */
+    #sheet { --cap: calc(var(--m) * (var(--bar-in) - 6px)); --rt: calc(var(--r-top) + var(--m) * (30px - var(--r-top))); --rb: calc(var(--sheet-r) + var(--m) * (30px - var(--sheet-r))); }
+    #sheet.retracted:not(.dragging) { overflow: visible; background: none; box-shadow: none; }
+    #sheet.retracted:not(.dragging)::before { content: ''; position: absolute; z-index: -1; inset: 0 var(--cap) var(--cap); border-radius: 30px;
+      background: var(--glass-regular); box-shadow: var(--rim), var(--shadow-1); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
+    body.map-moving #sheet.retracted::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
+    /* Moving (js/sheet.js _show): laid out open; transforms and this clip path draw the motion. */
+    #sheet.dragging { clip-path: inset(0 var(--cap) calc(var(--dy) + var(--cap)) round var(--rt) var(--rt) var(--rb) var(--rb)); }
     #sheet.dragging :is(.tab, #tabs, #sheet-grabber) { transition: none; }
     /* The content fades out first, and back in once the sheet has mostly opened. */
     .tab, #tabs, #sheet-grabber { opacity: clamp(0, 1 - 3 * var(--m), 1); transition: opacity .25s .15s; }
@@ -314,7 +323,7 @@
     .tab-title[contenteditable="true"] { cursor: text; border-bottom: 2px solid var(--blue); user-select: text; }
     .tab-body {
       flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom;
-      padding: 0 14px 12px; display: flex; flex-direction: column; gap: 8px; font-size: var(--fs-md);
+      padding: 0 14px 12px; display: flex; flex-direction: column; gap: 8px; font-size: var(--fs-sm);
     }
     /* Scrolled (js/sheet.js): rows fade under the header, no divider (the iOS scroll edge effect). */
     .tab-body.scrolled { -webkit-mask-image: linear-gradient(transparent, #000 14px); mask-image: linear-gradient(transparent, #000 14px); }
@@ -324,7 +333,7 @@
     .round-btn { width: 36px; height: 36px; border-radius: 50%; color: var(--text); font-size: calc(1.1 * var(--u)); background: var(--fill); }
     .round-btn::after { content: ''; position: absolute; inset: -4px; }  /* 44 pt touch target */
     #btn-add, #btn-item-more { color: var(--tint-fg); }
-    /* The bar: the sheet's foot, or all of it once closed (then glass). */
+    /* The bar: the sheet's foot; closed, the capsule around it. */
     #bar {
       z-index: 2; position: absolute; left: var(--bar-in); right: var(--bar-in); bottom: var(--bar-in); height: 48px;
       display: flex; gap: 8px; touch-action: none; user-select: none; container-type: inline-size; font-size: var(--u);
@@ -332,8 +341,6 @@
     /* Dragged, it rides over the content: backed. */
     #sheet.dragging #bar::before { content: ''; position: absolute; z-index: -1; inset: -8px calc(-1 * var(--bar-in)) calc(-1 * var(--bar-in)); background: var(--card); }
     #sheet.retracted #bar { pointer-events: auto; }
-    #sheet.retracted { background: var(--glass-regular); box-shadow: var(--rim), var(--shadow-1); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); }
-    body.map-moving #sheet.retracted { -webkit-backdrop-filter: none; backdrop-filter: none; }
     #bar > button { min-width: 0; min-height: 48px; border-radius: var(--pill); }
     .bar-main { flex: 1; font-size: calc(1.05 * var(--u)); font-weight: 700; white-space: nowrap; }
     /* A car saved: its answer leads, "Park" steps back. */
@@ -348,11 +355,11 @@
     .bar-words > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .bar-words small { font-size: var(--fs-xs); color: var(--muted); }
     .bar-words b { font-size: min(var(--fs-lg), 5.4cqw); font-weight: 700; }  /* never cut off */
-    /* Placing: the sides, each edged in its line's color, with its verdict. */
+    /* Placing: the sides, each edged in its curb's color, with its verdict. */
     .bar-side { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 8px;
                 line-height: 1.2; background: var(--fill); box-shadow: inset 0 0 0 2.5px var(--c); }
     .bar-side b { font-size: var(--fs-lg); }
-    .bar-side small { max-width: 100%; font-size: var(--fs-2xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-side small { max-width: 100%; font-size: var(--fs-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     @media (max-width: 350px) {
       .bar-car { padding: 0 6px 0 12px; } .bar-car .ce-dot { display: none; } .bar-words b { font-size: var(--fs-sm); letter-spacing: -.02em; }
       #bar { gap: 5px; } .bar-round { width: 44px; } .bar-car ~ .bar-main { padding: 0 9px; }
@@ -364,7 +371,7 @@
     body.dark .tab-badge { color: var(--card); }
     .tab-badge.soon { background: none; color: var(--urg-tomorrow); box-shadow: inset 0 0 0 2px var(--urg-tomorrow); }
     /* Saved: one grouped list of cars and homes; an open item shows its own page. */
-    #saved-summary { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-md); font-weight: 600; }
+    #saved-summary { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); font-weight: 600; }
     #saved-summary:empty { display: none; }
     /* Nothing saved: adding a home (the bar parks a car). */
     .empty-saved { display: flex; flex-direction: column; gap: 12px; padding: 4px 0; font-weight: 400; }
@@ -373,6 +380,7 @@
     .lg { display: inline-block; width: 16px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
     .lg-today { background: var(--line-today); } .lg-tomorrow { background: var(--line-tomorrow); }
     .lg-safe { background: var(--line-safe); } .lg-none { background: var(--line-none); }
+    .lg-a { background: var(--side-a-light); } .lg-b { background: var(--side-b-light); }
     .lg-check { background: repeating-linear-gradient(90deg, var(--line-check) 0 4px, transparent 4px 7px); }
     .lg-3 { height: 8px; } .lg-2 { height: 6px; } .lg-1, .lg-0 { height: 4px; }
     #item-list { flex: none; display: flex; flex-direction: column; background: var(--group); border-radius: var(--r-group); overflow: hidden; }
@@ -414,7 +422,7 @@
     /* Sweeping on a car's page: the other side of the street, muted. */
     .tag { display: inline-block; padding: 0 6px; border-radius: 6px; font-size: var(--fs-xs); font-weight: 700;
                         background: color-mix(in srgb, currentColor 12%, transparent); }
-    .car-entry.selected .ce-addr { font-size: var(--fs-md); white-space: normal; }
+    .car-entry.selected .ce-addr { font-size: var(--fs-sm); white-space: normal; }
     .car-entry:not(.selected) .ce-city { display: none; }  /* a row: the street address only (js/cars.js _addrHTML) */
     .car-entry.selected .ce-addr:empty::before { content: 'No address'; opacity: .6; }
     /* The car's side of the street (where the sides differ): one choice per side with its sweeping. */
@@ -432,7 +440,7 @@
     /* A setting inside a section (the home's collection day): label left, control right. */
     .ce-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--tap); }
     .ce-field input.field { width: 8.5em; text-transform: uppercase; }
-    .alert-line { flex-basis: 100%; font-weight: 400; display: flex; gap: 6px; align-items: flex-start; margin-top: 6px; font-size: var(--fs-md); line-height: 1.35; }
+    .alert-line { flex-basis: 100%; font-weight: 400; display: flex; gap: 6px; align-items: flex-start; margin-top: 6px; font-size: var(--fs-sm); line-height: 1.35; }
     .alert-line small { color: var(--muted); }
     /* Rules at a car (permit area, meter, closure): one line each, the source in grey. */
     .ce-rule span { color: var(--muted); }
@@ -445,7 +453,7 @@
     @keyframes alert-in { from { opacity: 0; transform: scale(1.12); } 50% { opacity: 1; } }
     #confirm-dialog::backdrop { background: rgba(0,0,0,.28); }
     #confirm-title { padding: 0 4px 6px; font-size: var(--fs-xl); font-weight: 700; }
-    #confirm-msg { padding: 0 4px 18px; font-size: var(--fs-md); line-height: 1.4; }
+    #confirm-msg { padding: 0 4px 18px; font-size: var(--fs-sm); line-height: 1.4; }
     .dlg-btns { display: flex; gap: 10px; }
     .dlg-btns button { flex: 1; min-height: 48px; border-radius: var(--pill); font-size: var(--fs-lg); font-weight: 600;
                        background: var(--fill); color: var(--text); }
@@ -467,7 +475,7 @@
     #signs.sc-in { animation: fade-in .12s; }
     .sc { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 10px 14px 12px; border-radius: calc(var(--tap) / 2);
           background: var(--glass-regular); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
-          box-shadow: var(--rim), var(--shadow-1); color: var(--text); font-size: var(--fs-md); line-height: 1.3; }
+          box-shadow: var(--rim), var(--shadow-1); color: var(--text); font-size: var(--fs-sm); line-height: 1.3; }
     .sc:has(.sc-more) { pointer-events: auto; cursor: pointer; }
     .sc-head { display: flex; align-items: center; gap: 6px; }
     .sc-street { flex: 1; min-width: 0; font-size: var(--fs-sm); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -475,8 +483,8 @@
     .sc-more svg.ic { transform: rotate(90deg); transition: transform .2s; }
     .sc-more[aria-expanded="true"] svg.ic { transform: rotate(-90deg); }
     .sc-row { display: flex; align-items: flex-start; gap: 0 8px; }
-    .sc-bar { flex: none; align-self: stretch; width: 4px; border-radius: 2px; }
-    .sc-side { flex: none; min-width: 3em; padding-top: .15em; font-size: var(--fs-md); font-weight: 600; color: var(--muted); }
+    .sc-bar { flex: none; align-self: stretch; width: 5px; border-radius: 2.5px; }
+    .sc-side { flex: none; min-width: 3em; padding-top: .15em; font-size: var(--fs-sm); font-weight: 600; color: var(--muted); }
     .sc-text { flex: 1 1 6em; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
     .sc-verdict { font-size: var(--fs-lg); font-weight: 700; }
     .sc-detail { font-weight: 400; color: var(--muted); }
@@ -488,16 +496,15 @@
     div.sc-x { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid var(--hairline); }
     div.sc-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; text-align: center; }
     .sc-week > span { display: flex; flex-direction: column; align-items: center; min-height: 47px; }
-    .sc-week small { font-size: var(--fs-2xs); color: var(--muted); }
+    .sc-week small { font-size: var(--fs-xs); color: var(--muted); }
     .sc-week span > b { min-width: 25px; line-height: 25px; font-weight: 500; font-variant-numeric: tabular-nums; }
     .sc-week .wk-now > b { border-radius: 50%; background: var(--text); color: var(--card); font-weight: 700; }
-    .wk-now .cal-bar { color: var(--urg-today); } .wk-next .cal-bar { color: var(--urg-tomorrow); }
     #signs.compact .sc-x { display: none; }  /* it would cover the target (js/signs.js) */
 
     /* ── Area labels (zoomed out): one per available area; a click flies to it ── */
     .area-label {
       width: auto; min-height: var(--tap); margin: 0; padding: 8px 16px; border-radius: var(--pill);
-      color: var(--text); font-size: var(--fs-md); font-weight: 700;
+      color: var(--text); font-size: var(--fs-sm); font-weight: 700;
     }
 
     .cal-scroll::-webkit-scrollbar { display: none; }
@@ -508,20 +515,24 @@
     }
     /* Days outside the month (.cal-out): muted; street days tinted, red today, amber tomorrow. */
     .cal-out { color: var(--muted); }
-    /* A street day: a bar under the date, a part per side (js/calendar.js barHTML), red today, amber tomorrow. */
-    .cal-bar { display: flex; gap: 2px; width: 22px; height: 3px; margin-top: 2px; color: var(--muted); }
-    .cal-bar b { flex: 1; border-radius: 2px; background: currentColor; }
-    .cal-bar .off { background: none; }
-    .cal-street { height: 4px; border-radius: 2px; background: var(--muted); vertical-align: 3px; }
+    /* A street day: a bar per side in its color (js/calendar.js barsHTML). */
+    .cal-bar { width: 22px; height: 3px; margin-top: 3px; border-radius: 2px; background: var(--muted); }
+    .cal-bar.off { background: none; }
+    .side-key { display: inline-block; flex: none; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; background: var(--muted); }
+    :is(.side-key, .cal-bar).side-a { background: var(--side-a); } :is(.side-key, .cal-bar).side-b { background: var(--side-b); }
+    :is(.side-key, .cal-bar).side-ab { background: var(--side-ab); }
+    /* The street the days are for, and its sides' colors. */
+    .cal-street { flex: none; display: flex; align-items: center; gap: 12px; height: calc(1.5 * var(--u)); margin-bottom: 4px; padding: 0 6px; font-size: var(--fs-sm); }
+    .cal-street b { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .sw-now  { background: color-mix(in srgb, var(--urg-today) 15%, transparent);    color: var(--urg-today); font-weight: 700; }
     .sw-next { background: color-mix(in srgb, var(--urg-tomorrow) 15%, transparent); color: var(--urg-tomorrow); font-weight: 700; }
-    :is(.sw-now, .sw-next) .cal-bar { color: inherit; }
     /* Today: its date on a disc. Selected: a ring in the day's text color. */
-    .sw-today .cal-n { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%;
+    .cal-n { line-height: 21px; }
+    .sw-today .cal-n { display: grid; place-items: center; width: 21px; height: 21px; border-radius: 50%;
                        background: var(--text); color: var(--card); font-weight: 700; }
     .cal-sel { box-shadow: inset 0 0 0 1.5px currentColor; }
     /* One dot per car with sweeping that day, in the car's color. */
-    .cal-dots { display: flex; justify-content: center; gap: 2px; height: 5px; margin-top: 1px; }
+    .cal-dots { position: absolute; top: 5px; right: 4px; display: flex; flex-direction: column; gap: 2px; }
     .cal-dot { width: 5px; height: 5px; }
     /* A no-sweep holiday: struck through, so a weekly street day reads as canceled. */
     .cal-hol { text-decoration: line-through; text-decoration-color: var(--muted); }
@@ -531,13 +542,10 @@
     .cal-nav { width: var(--tap); height: var(--tap); font-size: calc(1.15 * var(--u)); color: var(--tint-fg); }
     /* One grid of weeks for both views, filling what the sheet leaves (js/calendar.js). */
     :is(.cal-wds, .cal-grid) { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; }
-    .cal-wds { flex: none; font-size: var(--fs-2xs); letter-spacing: .04em; color: var(--muted); font-weight: 600; padding-bottom: 2px; }
-    .cal-scroll { flex: 1 1 0; min-height: 40px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+    .cal-wds { flex: none; font-size: var(--fs-xs); letter-spacing: .04em; color: var(--muted); font-weight: 600; padding-bottom: 2px; }
+    .cal-scroll { flex: 1 1 0; min-height: 42px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
                   scroll-snap-type: y mandatory; scrollbar-width: none; }
-    .cal-grid { grid-auto-rows: 40px; }
-    .cal-mo { position: absolute; top: 1px; left: 0; right: 0; font-style: normal; font-size: var(--fs-2xs); line-height: 1; font-weight: 700; color: var(--muted); text-transform: uppercase; }
-    .cal-day:has(> .cal-mo) { padding-top: calc(.56 * var(--u)); }  /* the date clears its month's name */
-    .sw-now .cal-mo, .sw-next .cal-mo { color: inherit; }
+    .cal-grid { grid-auto-rows: 42px; }
     /* The selected day's rows, at a fixed height so the sheet's heights stay put. */
     .cal-detail { flex: none; height: max(36px, calc(2.2 * var(--u))); margin-top: 8px; overflow-y: auto;
                   display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); line-height: 1.3; }
@@ -597,6 +605,7 @@
       --toast-bg: #e2e8f0; --toast-fg: #0f172a; --toast-err: #fecaca; --toast-btn: rgba(15,23,42,.12);
       /* On the dark land (#1d232b): today 6.3:1, tomorrow 8.5:1, check 3.5:1, clear 3.3:1, none 1.8:1. */
       --line-today: #ff7a7a; --line-tomorrow: #f2b33d; --line-safe: #6b7480; --line-check: #6b7787; --line-none: #3f4650;
+      --side-a: #c4b5fd; --side-b: #5eead4; --side-a-light: #6f649c; --side-b-light: #3d7f78;
     }
 
     /* ── Toast notifications ── */
@@ -608,7 +617,7 @@
     }
     .toast {
       background: var(--toast-bg); color: var(--toast-fg); padding: 9px 16px;
-      border-radius: var(--pill); font-size: var(--fs-md); font-weight: 600;
+      border-radius: var(--pill); font-size: var(--fs-sm); font-weight: 600;
       box-shadow: 0 6px 20px rgba(0,0,0,.3); pointer-events: none;
       animation: toast-in .2s ease, toast-out .3s ease 2.7s forwards;
       width: max-content; max-width: min(420px, calc(100vw - 2 * var(--edge))); text-align: center;
@@ -623,7 +632,7 @@
     /* Offline, can't reach the server: a chip under the street card. */
     #net-chip { position: absolute; z-index: 22; top: calc(var(--inset-t) + var(--edge) + var(--signs-h, 0px)); left: calc(var(--inset-l) + var(--edge));
                 padding: 6px 12px; border-radius: var(--pill); background: var(--toast-bg); color: var(--toast-fg);
-                font-size: var(--fs-md); font-weight: 600; box-shadow: var(--shadow-1); pointer-events: none; }
+                font-size: var(--fs-sm); font-weight: 600; box-shadow: var(--shadow-1); pointer-events: none; }
     @keyframes toast-in  { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
     @keyframes toast-out { from { opacity: 1; } to { opacity: 0; } }
 
@@ -669,8 +678,8 @@
       #search-box.open { width: min(440px, calc(100% - var(--inset-l) - var(--inset-r) - var(--panel-w) - 3 * var(--edge))); }
       #net-chip { top: calc(var(--edge) + var(--signs-h, 0px)); }
       .zoom-btn { display: flex; }
-      /* Calendar: one month (six 40 px week rows, js/calendar.js), the day details under it. */
-      .cal-scroll { flex: none; height: calc(6 * 40px + 5 * 3px); overflow-y: hidden; scroll-snap-type: none; }
+      /* Calendar: one month (six 42 px week rows, js/calendar.js), the day details under it. */
+      .cal-scroll { flex: none; height: calc(6 * 42px + 5 * 3px); overflow-y: hidden; scroll-snap-type: none; }
       .cal-detail { margin-top: 10px; height: calc(2 * 34px + 1px); }
       #toast-container { bottom: 24px; left: calc(var(--inset-l) + var(--panel-w) + 2 * var(--edge)); }
     }
@@ -681,13 +690,13 @@
     /* A phone on its side: the panel is the screen's height and the month scrolls. */
     @media (orientation: landscape) and (max-height: 500px) {
       #sheet { height: calc(100% - 2 * var(--edge) - var(--inset-b)); }
-      .cal-scroll { flex: 1 1 0; height: auto; min-height: 43px; overflow-y: auto; }
+      .cal-scroll { flex: 1 1 0; height: auto; min-height: 45px; overflow-y: auto; }
       #signs .sc { padding: 8px 10px; gap: 4px; }
       @media (max-width: 720px) {  /* room for the card beside the panel */
         #app-screen { --panel-w: 240px; }
         .sc-verdict { font-size: var(--fs-sm); } .sc-side { min-width: 2.6em; font-size: var(--fs-sm); padding-top: 0; }
         #tabs button { padding-inline: 2px; font-size: var(--fs-sm); } .tab-title { font-size: var(--fs-lg); }
-        .tab-head { gap: 0; padding-inline: 14px 8px; } #tab-calendar .text-btn { padding: 0 4px; font-size: var(--fs-md); }
+        .tab-head { gap: 0; padding-inline: 14px 8px; } #tab-calendar .text-btn { padding: 0 4px; font-size: var(--fs-sm); }
         .bar-car { padding: 0 4px 0 12px; } .bar-car .ce-dot { display: none; } .bar-words b { font-size: var(--fs-sm); letter-spacing: -.02em; }
         #bar { gap: 5px; } .bar-car ~ .bar-main { padding: 0 9px; }
         .cal-detail { font-size: var(--fs-xs); } .bar-side { padding: 0 2px; } .bar-side small { letter-spacing: -.03em; }
@@ -711,5 +720,5 @@
       transition: transform .4s var(--sheet-ease); left: calc(var(--pad-l, 0px) + (100% - var(--pad-l, 0px)) / 2);
       max-width: min(320px, calc(100% - var(--pad-l, 0px) - 2 * var(--edge))); width: max-content;
       padding: 6px 12px; border-radius: 16px; background: var(--toast-bg); color: var(--toast-fg);
-      font-size: var(--fs-md); font-weight: 600; text-align: center; box-shadow: var(--shadow-1); pointer-events: none;
+      font-size: var(--fs-sm); font-weight: 600; text-align: center; box-shadow: var(--shadow-1); pointer-events: none;
     }

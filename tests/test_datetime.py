@@ -359,6 +359,35 @@ def test_street_card_verdict():
     assert json.loads(out) == [[u, text] for *_, u, text in VERDICT_CASES]
 
 
+# A side keeps its color (js/signs.js evenFirst) whichever way its street was drawn.
+_EVEN_FIRST_JS = r"""
+const fs = require('fs'), src = fs.readFileSync(process.argv[1] + '/signs.js', 'utf8');
+const cut = (a, b) => src.slice(src.indexOf(a), src.indexOf(b));
+const evenFirst = new Function(cut('const _COMPASS', '// [even, odd] side names')
+  + cut('const _isFirst', '// [index in') + cut('const _evenFirst', "// A rule's row")
+  + 'return evenFirst;')();
+const cases = JSON.parse(fs.readFileSync(0, 'utf8'));
+process.stdout.write(JSON.stringify(cases.map(([coordinates, even_left], id) =>
+  evenFirst({ id, properties: { even_left }, geometry: { type: 'LineString', coordinates } }))));
+"""
+
+
+@needs_node
+def test_side_color_ignores_drawing_direction():
+    north, east = [[-122.4, 37.7], [-122.4, 37.8]], [[-122.4, 37.7], [-122.3, 37.7]]
+    # The even side lies: west, west, east, north, north, south.
+    cases = [(north, True), (north[::-1], False), (north, False)]
+    cases += [(east, True), (east[::-1], False), (east, False)]
+    out = subprocess.run(
+        ["node", "-e", _EVEN_FIRST_JS, str(_FRONTEND)],
+        input=json.dumps(cases),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert json.loads(out) == [True, True, False, True, True, False]
+
+
 # The 6 h lead counts real time: a DST night is 23 h (Mar 8 2026) or 25 h (Nov 1 2026).
 # SF Sunday 4AM-6AM: 4AM PDT (11:00Z) is 6 h after 9PM PST; 4AM PST (12:00Z) after 11PM PDT.
 DST_CASES = [

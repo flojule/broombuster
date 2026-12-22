@@ -27,7 +27,7 @@ function _placeBarHTML() {
   let main;
   if (!map || map.getZoom() < PLACE_ZOOM) main = '<button class="btn bar-main" data-act="zoom">Zoom in</button>';
   else if (car && secs.length === 2) {
-    main = secs.map(s => `<button class="bar-side" data-act="set" data-side="${s.key}" style="--c:var(--line-${s.verdict.u})">`
+    main = secs.map(s => `<button class="bar-side" data-act="set" data-side="${s.key}" style="--c:${curbColor(s.verdict.u, s.hue)}">`
       + `<b>${esc(s.tag)}</b><small>${esc(s.verdict.text)}</small></button>`).join('');
   } else main = `<button class="btn bar-main" data-act="set">${icon(placing.kind)} Set here</button>`;
   return `<span class="sr-only" role="status">${placing.editId ? 'Move' : 'Place'} ${placing.kind}</span>${main}`

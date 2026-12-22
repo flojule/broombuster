@@ -47,8 +47,21 @@ function _evenSideDirection(f) {
   }
   return p.side_even ? _compassVector(p.side_even) : null;
 }
-// The order sides are listed in everywhere, as indexes of [even, odd]: north or west first.
-const sideOrder = ([even]) => /^(South|East)/.test(even) ? [1, 0] : [0, 1];
+// The first side (north or west) is listed first and has color a, the other color b, everywhere.
+const _isFirst = name => !/^(South|East)/.test(name);
+// [index in [even, odd], color] per side, first side first.
+const _sides = evenFirst => evenFirst ? [[0, 'a'], [1, 'b']] : [[1, 'a'], [0, 'b']];
+const sideOrder = ([even]) => _sides(_isFirst(even));
+// Whether a tile line's even side is the first, by its end-to-end bearing; kept per feature, as painted.
+const _evenFirst = new Map();
+function evenFirst(f) {
+  if (_evenFirst.has(f.id)) return _evenFirst.get(f.id);
+  const p = f.properties, c = f.geometry.type === 'LineString' ? f.geometry.coordinates : f.geometry.coordinates[0];
+  const [x0, y0] = c[0], [x1, y1] = c[c.length - 1], left = [y0 - y1, (x0 - x1) * Math.cos(y0 * Math.PI / 180)];
+  const first = _isFirst(p.side_even || _compassName(p.even_left ? left : [-left[0], -left[1]]));
+  _evenFirst.set(f.id, first);
+  return first;
+}
 
 // A rule's row: its glyph, the rule in a few words.
 function _ruleHTML({ color, mark, text, detail, said }) {
@@ -57,6 +70,9 @@ function _ruleHTML({ color, mark, text, detail, said }) {
 }
 // Escaped text with each time range kept on one line.
 const _keepTimes = html => html.replace(_RANGE, t => `<span class="sc-time">${t}</span>`);
+
+// A side's color as its curb on the map: red today, amber tomorrow, else light, by side.
+const curbColor = (u, hue) => isSoon(u) || u === 'none' || !hue ? `var(--line-${u})` : `var(--side-${hue}-light)`;
 
 // How long one can park on a side: {u, text}. "Clear until" only when every sweep's day is known.
 function sideVerdict({ entries, lines, rows }, now, skip) {
@@ -73,23 +89,23 @@ function sideVerdict({ entries, lines, rows }, now, skip) {
   return { u, text: w ? entries.some(e => U.unknownReason(e.code, now)) ? w.long.replace('Clear until', 'Sweeps') : w.long : 'Clear' };
 }
 
-// A side's row: its line color, its name, the verdict; opened, its posted schedule under it.
-function _sideHTML({ lines, entries, side, tag, verdict: { u, text } }, now) {
+// A side's row: its curb's color, its name, the verdict; opened, its posted schedule under it.
+function _sideHTML({ lines, entries, side, tag, hue, verdict: { u, text } }, now) {
   const detail = lines.length ? lines.map(l => `${l.days} ${l.time}`.trim()) : u === 'check' ? [noDatesText(entries, now)] : [];
-  return `<div class="sc-row sc-side-row"><i class="sc-bar" style="background:var(--line-${u})" aria-hidden="true"></i>`
+  return `<div class="sc-row sc-side-row"><i class="sc-bar" style="background:${curbColor(u, hue)}" aria-hidden="true"></i>`
        + (tag ? `<span class="sc-side" aria-hidden="true">${esc(tag)}</span>` : '')
        + `<span class="sr-only">${esc([side, text, ...detail].join(', '))}</span>`
        + `<span class="sc-text" aria-hidden="true"><b class="sc-verdict"${isSoon(u) ? ` style="color:var(--urg-${u})"` : ''}>${esc(text)}</b>`
        + (_signsOpen ? detail.map(d => `<span class="sc-detail sc-x">${_keepTimes(esc(d))}</span>`).join('') : '') + '</span></div>';
 }
 
-// Opened: the next seven days, each side its part of the bar.
+// Opened: the next seven days, as in the calendar.
 function _weekHTML(secs, now, skip) {
   const U = BroomUrgency, end = U.addDays(now, 6);
-  const swept = secs.map(s => new Set(U.sweepDays(...s.rows, now, end, skip).map(d => U.dayKey(d))));
+  const swept = secs.map(s => ({ hue: s.hue, days: sweepDayMap(s.rows, now, end, skip) }));
   const days = Array.from({ length: 7 }, (_, i) => {
-    const d = U.addDays(now, i), on = swept.map(s => s.has(U.dayKey(d)));
-    return `<span class="${i ? i === 1 ? 'wk-next' : '' : 'wk-now'}"><small>${U.WEEKDAYS[U.weekday(d)][0]}</small><b>${d.d}</b>${on.includes(true) ? barHTML(on) : ''}</span>`;
+    const d = U.addDays(now, i);
+    return `<span${i ? '' : ' class="wk-now"'}><small>${U.WEEKDAYS[U.weekday(d)][0]}</small><b>${d.d}</b>${barsHTML(swept, U.dayKey(d))}</span>`;
   });
   return `<div class="sc-week sc-x" aria-hidden="true">${days.join('')}</div>`;
 }
@@ -182,14 +198,14 @@ function _tileSides(p, now) {
   return hit;
 }
 
-// The street's sections: one, or one per side in sideOrder, each with its verdict.
+// The street's sections: one, or one per side, first side first, each with its color and verdict.
 function streetSections(f, now = regionNow(_tilesRegion)) {
   const p = f.properties, { sides, same } = _tileSides(p, now), skip = sweepSkip(_tilesRegion, p.city);
   const zone = p.render_type === 'polygon', names = sideNames(f);
   const secs = zone || same
     ? [{ ...sides[0], entries: [...sides[0].entries, ...sides[1].entries], rows: [sides[0].rows, sides[1].rows],
-         side: zone ? 'Zone' : 'Both sides', tag: zone ? '' : 'Both' }]
-    : sideOrder(names).map(i => ({ ...sides[i], rows: i ? [[], sides[i].rows] : [sides[i].rows, []], key: ['even', 'odd'][i],
+         side: zone ? 'Zone' : 'Both sides', tag: zone ? '' : 'Both', hue: zone ? '' : 'ab' }]
+    : _sides(evenFirst(f)).map(([i, hue]) => ({ ...sides[i], hue, rows: i ? [[], sides[i].rows] : [sides[i].rows, []], key: ['even', 'odd'][i],
                                    side: `${names[i]} side`, tag: names[i] }));
   return secs.map(s => ({ ...s, verdict: sideVerdict(s, now, skip) }));
 }

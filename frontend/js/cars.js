@@ -460,13 +460,13 @@ function sidePickHTML(car) {
   const now = schedNow(sched), skip = schedSkip(sched), side = carSide(car);
   const labels = sched.side_labels || ['Even', 'Odd'];
   return '<div class="ce-side" role="radiogroup" aria-label="Your side of the street">'
-    + sideOrder(labels).map(i => {
+    + sideOrder(labels).map(([i, hue]) => {
       const s = ['even', 'odd'][i];
       const raw = i ? sched.schedule_odd : sched.schedule_even, mine = side === s;
       const u = BroomUrgency.checkDaySweeping(BroomUrgency.entries(raw), now, skip);
       const tag = !mine && isSoon(u) ? u : null;
       return `<button type="button" class="ce-pick${side && !mine && !tag ? ' muted' : ''}" role="radio" data-side="${s}" aria-checked="${mine}">`
-        + `<i class="ce-radio" aria-hidden="true"></i><span><b>${esc(labels[i])} side</b>`
+        + `<i class="ce-radio" aria-hidden="true"></i><span><b><i class="side-key side-${hue}"></i>${esc(labels[i])} side</b>`
         + _sideLines(raw, now).map(l => `<span>${esc(l)}</span>`).join('') + '</span>'
         + (tag ? tagHTML(tag) : '') + '</button>';
     }).join('') + '</div>';

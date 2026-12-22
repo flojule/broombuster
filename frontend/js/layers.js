@@ -184,7 +184,8 @@ function _legendHTML() {
     .map(([u, name, w]) => `<li><i class="lg lg-${w} lg-${u}"></i>${name}</li>`).join('');
   return `<button class="ctx-item lyr-legend-btn" aria-expanded="${_legendOpen}" aria-controls="lyr-legend">`
        + `Legend<svg class="ic lyr-chev" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>`
-       + `<div class="lyr-legend" id="lyr-legend"${_legendOpen ? '' : ' hidden'}><b>Street colors</b><ul class="legend">${items}</ul></div>`;
+       + `<div class="lyr-legend" id="lyr-legend"${_legendOpen ? '' : ' hidden'}><b>Streets</b><ul class="legend">${items}</ul>`
+       + `<b>Clear, zoomed in</b><ul class="legend"><li><i class="lg lg-1 lg-a"></i>North, west</li><li><i class="lg lg-1 lg-b"></i>South, east</li></ul></div>`;
 }
 
 // A turned-on layer the map's zoom hides.
