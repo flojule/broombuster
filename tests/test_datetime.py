@@ -319,15 +319,15 @@ def test_sweep_deadline(entries, at, want):
 
 # The street card's answer (js/signs.js sideVerdict): never "Clear until" for an unknown day.
 VERDICT_CASES = [
-    ([("WE", "9AM-11AM")], now(WED, 7, 0), "today", "Sweeps at 9AM"),
+    ([("WE", "9AM-11AM")], now(WED, 7, 0), "today", "Today 9AM"),
     ([("WE", "9AM-11AM")], now(WED, 10, 0), "today", "Sweeping now"),
     ([("WE", "9AM-11AM")], now(WED, 12, 0), "safe", "Clear until Wed Oct 21 9AM"),
-    ([("THE", "9AM-11AM")], now(WED, 7, 0), "tomorrow", "Clear until Thu 9AM"),
-    ([("THE", "12AM-3AM")], now(WED, 20, 0), "today", "Sweeps at midnight"),
-    ([("WE", "")], now(WED, 7, 0), "today", "Sweeps today"),
+    ([("THE", "9AM-11AM")], now(WED, 7, 0), "tomorrow", "Tomorrow 9AM"),
+    ([("THE", "12AM-3AM")], now(WED, 20, 0), "today", "Tonight midnight"),
+    ([("WE", "")], now(WED, 7, 0), "today", "Today"),
     ([], now(WED), "none", "No sweeping"),
     ([("BOGUS", "9AM-11AM")], now(WED), "check", "Check sign"),
-    ([("BOGUS", ""), ("THE", "9AM-11AM")], now(WED, 7, 0), "tomorrow", "Sweeps Thu 9AM"),
+    ([("BOGUS", ""), ("THE", "9AM-11AM")], now(WED, 7, 0), "tomorrow", "Tomorrow 9AM"),
 ]
 _VERDICT_JS = r"""
 const fs = require('fs'), [dir] = process.argv.slice(1);

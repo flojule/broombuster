@@ -4,11 +4,11 @@
 // band (permit areas); focus: the area at the target outlined. No layer takes red, amber or green.
 const LAYER_STYLE = {
   parking: { color: '#7c3aed', focus: true, tint: ['interpolate', ['linear'], ['zoom'], 12, 0.12, 17, 0.08], key: 'conic-gradient(#7c3aed 0 25%, #0d9488 0 50%, #c026d3 0 75%, #2563eb 0)' },
-  meters:  { color: cssVar('--rule-meter'), minzoom: 16 },
+  meters:  { get color() { return bodyVar('--rule-meter'); }, minzoom: 16 },
   winter:  { color: cssVar('--rule-snow') },
   ev:      { color: '#0369a1', minzoom: 12, fill: true, icon: 'M13.5 3 6 13.5h5L10 21l8-11h-5.2l.7-7z' },
   markets: { color: '#7e22ce', fill: true, icon: 'M3.5 20.5 12 9.6a3.3 3.3 0 0 1 4.9 4.1z', line: 'M15.4 8.6l.9-4.6M16.4 9.6l4.4-1.2M15.9 9.1l3.6-3.6' },
-  closures: { color: '#334155' },
+  closures: { get color() { return bodyVar('--muted'); }, key: 'repeating-linear-gradient(90deg, var(--muted) 0 6px, transparent 6px 10px)' },  // dashed, as drawn
 };
 const LAYER_PREFIX = 'lyr-';
 const LAYER_GRAY = '#475569';  // a layer with no color of its own

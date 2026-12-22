@@ -245,7 +245,7 @@ if (navigator.standalone && /iPhone/.test(navigator.userAgent)) {
   setAppH();
   _landscape.addEventListener('change', setAppH);
   // Screen corner radius (pt) by screen size, community-measured.
-  const SCREEN_CORNER = { '402x874': 62, '440x956': 62, '393x852': 55, '430x932': 55,
+  const SCREEN_CORNER = { '375x812': 41.5, '414x896': 41.5, '420x912': 62, '402x874': 62, '440x956': 62, '393x852': 55, '430x932': 55,
                           '428x926': 53.33, '390x844': 47.33 };
   const r = SCREEN_CORNER[[screen.width, screen.height].sort((a, b) => a - b).join('x')];
   if (r) document.documentElement.style.setProperty('--screen-r', r + 'px');

@@ -8,11 +8,10 @@ let _compact = false;  // placing: lowered to the bar
 
 const OPEN_MAX = 0.6;         // open: at most this much of the screen...
 const OPEN_FOUR_WEEKS = 0.72; // ...or four weeks when they fit in this much
-const BAR_H = 56;             // px: the closed sheet (styles.css)
 // Each detent's height (px); open fits whole calendar weeks.
 function detentHeights() {
   const H = document.getElementById('app-screen').clientHeight, fit = calFit(), four = fit.weeks(4);
-  return { hidden: BAR_H, open: four <= H * OPEN_FOUR_WEEKS ? Math.max(four, fit.round(H * OPEN_MAX)) : fit.round(H * OPEN_MAX) };
+  return { hidden: barH(), open: four <= H * OPEN_FOUR_WEEKS ? Math.max(four, fit.round(H * OPEN_MAX)) : fit.round(H * OPEN_MAX) };
 }
 const _shown = () => _compact ? 'hidden' : _detent;
 
@@ -28,12 +27,10 @@ function setCompact(on) {
   applySheet();
 }
 
-// The sheet's gap to the screen's edges, open or hidden (styles.css #sheet-probe).
+// The sheet's gap to the screen's edges, and its closed height (styles.css #sheet-probe).
 const sheetProbe = document.getElementById('sheet-probe');
-const sheetGap = (hidden = _shown() === 'hidden') => {
-  const r = sheetProbe.getBoundingClientRect();
-  return hidden ? r.height : r.width;
-};
+const sheetGap = () => sheetProbe.offsetWidth;
+const barH = () => sheetProbe.offsetHeight;
 // --m: 0 open, 1 hidden, in between while dragged (styles.css draws from it).
 function _setMorph(m) {
   sheet.style.setProperty('--m', m);
@@ -87,11 +84,7 @@ function _dragBegin(y, t) { _drag = { y0: y, samples: [{ y, t }], moved: false }
 // --m for a shown height: 1 at hidden, 0 from MORPH_PX above it.
 const MORPH_PX = 160;
 const _morphAt = (h, height) => Math.min(1, Math.max(0, 1 - (height - h.hidden) / MORPH_PX));
-let _geo = null;  // px gaps, bar inset and screen corner radius, read as a move starts
-function _readGeo() {
-  const open = sheetGap(false), hid = sheetGap(true);
-  return { open, hid, tbIn: parseFloat(getComputedStyle(sheet).getPropertyValue('--tb-in')), screenR: hid + 28 };
-}
+let _radii = '';  // the sheet's corners, read as a move starts
 // --sheet-h places toasts over the sheet at rest; they ride on it while it moves.
 const toastsEl = document.getElementById('toast-container');
 let _sheetH = 0;
@@ -101,27 +94,21 @@ function _setSheetH(px) {
 }
 // Draws the sheet at `height` while laid out at `max`.
 function _show(height, max, h) {
-  const g = _geo, m = _morphAt(h, height);
-  const r = (g.hid - g.open) * m;                                  // the sheet's gap, past the open one
-  const gb = g.open + g.tbIn + (g.hid - g.open - g.tbIn) * m;      // the bar's gap to the screen
-  const c = gb - g.open - g.tbIn;                                  // the bar, inside its open box
   const shown = Math.max(height, h.hidden), sink = h.hidden - Math.min(height, h.hidden), dy = max - shown;
-  const rs = g.screenR - g.open - r, rt = Math.min(32, rs);
-  sheet.style.transform = `translateY(${dy - r + sink}px)`;
-  sheet.style.clipPath = `inset(0 ${r}px ${dy}px ${r}px round ${rt}px ${rt}px ${rs}px ${rs}px)`;
-  bar.style.transform = `translateY(${r - dy}px)`;
-  bar.style.clipPath = c > 0.01 ? `inset(${c}px round ${g.screenR - gb}px)` : '';
-  _setMorph(m);
-  toastsEl.style.transform = `translateY(${_sheetH - (g.open + r + shown - sink)}px)`;
+  sheet.style.transform = `translateY(${dy + sink}px)`;
+  sheet.style.clipPath = `inset(0 0 ${dy}px round ${_radii})`;
+  bar.style.transform = `translateY(${-dy}px)`;
+  _setMorph(_morphAt(h, height));
+  toastsEl.style.transform = `translateY(${_sheetH - (sheetGap() + shown - sink)}px)`;
 }
 function _moveBegin(max) {
-  _geo = _readGeo();
+  _radii = getComputedStyle(sheet).borderRadius;
   sheet.classList.add('dragging');
   sheet.style.height = max + 'px';
 }
 function _moveEnd(height) {
   sheet.style.height = height + 'px';
-  sheet.style.transform = sheet.style.clipPath = bar.style.transform = bar.style.clipPath = toastsEl.style.transform = '';
+  sheet.style.transform = sheet.style.clipPath = bar.style.transform = toastsEl.style.transform = '';
   void sheet.offsetHeight;
   sheet.classList.remove('dragging');
 }
@@ -188,7 +175,7 @@ function _settle(to) {
   const v0 = _settleFrom ? _settleV : SETTLE_W * A, w = A * v0 > 0 ? Math.max(SETTLE_W, v0 / A) : SETTLE_W, B = w * A - v0;
   _moveBegin(max);
   // Toasts go straight to where the sheet is heading.
-  _setSheetH(to + sheetGap(m1 === 1));
+  _setSheetH(to + sheetGap());
   const st = _settling = { raf: 0, height: from };
   let t0 = null;
   const step = now => {
@@ -212,7 +199,7 @@ function _settle(to) {
 function _stopSettle() {
   if (!_settling) return;
   cancelAnimationFrame(_settling.raf);
-  const at = Math.max(BAR_H, Math.round(_settling.height));
+  const at = Math.max(barH(), Math.round(_settling.height));
   _settling = null;
   _moveEnd(at);
 }

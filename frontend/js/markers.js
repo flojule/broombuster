@@ -2,10 +2,10 @@
 const _carMarkers  = new Map();  // car id -> maplibregl.Marker
 const _homeMarkers = new Map();  // home id -> maplibregl.Marker
 // Moves `marker` to {lat, lon}, creating it from makeEl() when absent; null `at` removes it.
-function placeMarker(marker, at, makeEl) {
+function placeMarker(marker, at, makeEl, anchor = 'center') {
   if (!at) { marker?.remove(); return null; }
   if (marker) return marker.setLngLat([at.lon, at.lat]);
-  return new maplibregl.Marker({ element: makeEl(), anchor: 'center' })
+  return new maplibregl.Marker({ element: makeEl(), anchor })
     .setLngLat([at.lon, at.lat]).addTo(map);
 }
 
@@ -20,12 +20,12 @@ function _syncPins(markers, items, kind, color, name, offset = () => 0) {
   for (const item of items) {
     const marker = placeMarker(markers.get(item.id), item, () => {
       const el = document.createElement('button');
-      el.className = 'pin';
-      el.innerHTML = pinGlyph(kind);
+      el.className = 'pin stem';
+      el.innerHTML = icon(kind);
       el.addEventListener('click', e => { e.stopPropagation(); openItem(item.id); });
       return el;
-    });
-    marker.setOffset([offset(item), 0]);
+    }, 'bottom');
+    marker.setOffset([offset(item), -14]);
     marker.getElement().style.setProperty('--pin', color(item));
     marker.getElement().setAttribute('aria-label', name(item));
     markers.set(item.id, marker);
@@ -34,12 +34,12 @@ function _syncPins(markers, items, kind, color, name, offset = () => 0) {
 }
 
 function updateCarMarkers() {
-  // Cars at one spot (~1 m) sit side by side, 18 px apart.
+  // Cars at one spot (~1 m) sit side by side, 40 px apart.
   const spot = c => `${c.lat.toFixed(5)},${c.lon.toFixed(5)}`, at = new Map();
   for (const c of cars) at.set(spot(c), [...(at.get(spot(c)) || []), c.id]);
   _syncPins(_carMarkers, cars, 'car', carColor, c => c.name, c => {
     const same = at.get(spot(c));
-    return (same.indexOf(c.id) - (same.length - 1) / 2) * 18;
+    return (same.indexOf(c.id) - (same.length - 1) / 2) * 40;
   });
   renderCarsPanel();
 }

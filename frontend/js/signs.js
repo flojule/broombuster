@@ -65,11 +65,12 @@ function sideVerdict({ entries, lines, rows }, now, skip) {
   if (u === 'none' || !lines.length) return { u: 'none', text: u !== 'none' && U.seasonOver(entries, now) ? 'Season over' : 'No sweeping' };
   if (u === 'today') {
     const { state, at } = U.sweepDeadline(entries, now, skip);
-    return { u, text: state === 'running' ? 'Sweeping now' : !at ? 'Sweeps today'
-      : at === 'midnight' || U.sweptLaterToday(entries, now, skip) ? `Sweeps at ${at}` : `Sweeps tonight ${at}` };
+    return { u, text: state === 'running' ? 'Sweeping now' : !at ? 'Today'
+      : `${at !== 'midnight' && U.sweptLaterToday(entries, now, skip) ? 'Today' : 'Tonight'} ${at}` };
   }
-  const w = clearUntilWords(...rows, now, skip, entries)?.long || 'Clear';
-  return { u, text: entries.some(e => U.unknownReason(e.code, now)) ? w.replace('Clear until', 'Sweeps') : w };
+  const w = clearUntilWords(...rows, now, skip, entries);
+  if (u === 'tomorrow') return { u, text: `Tomorrow${w?.at || ''}` };
+  return { u, text: w ? entries.some(e => U.unknownReason(e.code, now)) ? w.long.replace('Clear until', 'Sweeps') : w.long : 'Clear' };
 }
 
 // A side's row: its line color, its name, the verdict; opened, its posted schedule under it.
@@ -105,7 +106,7 @@ function clearUntilWords(even, odd, now, skip, entries) {
   const far = BroomUrgency.diffDays(now, day) >= 7;
   const wd = far ? BroomUrgency.dayLabel(day) : BroomUrgency.WEEKDAYS[BroomUrgency.weekday(day)];
   const short = far ? monthDay(day) : wd;
-  return { short: `Clear until ${short}`, long: `Clear until ${wd}${at}` };
+  return { short: `Clear until ${short}`, long: `Clear until ${wd}${at}`, at };
 }
 
 // A rule's glyph (i-<kind>).

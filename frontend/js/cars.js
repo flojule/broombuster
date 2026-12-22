@@ -497,7 +497,7 @@ function renderCarsPanel() {
       words: sched ? carWords(car) : loadFailed.has(car.id) ? { short: 'Couldn’t check', long: 'Couldn’t check the street' } : null,
       addr: addrText, retry: !sched && loadFailed.has(car.id),
       detail: `
-        ${sweeping}${dataAgeHTML(sched)}
+        ${remindHTML()}${sweeping}${dataAgeHTML(sched)}
         ${rulesBlockHTML(placeRules[car.id])}
         ${vehicleHTML(car)}`,
     });
@@ -512,6 +512,7 @@ function renderCarsPanel() {
     });
 
     for (const b of entry.querySelectorAll('.ce-btn-retry')) b.addEventListener('click', () => checkCar(car, true));
+    entry.querySelector('.ce-remind')?.addEventListener('click', openReminders);
     const sideGroup = entry.querySelector('.ce-side');
     if (sideGroup) radioTabs(sideGroup);
     sideGroup?.addEventListener('click', e => {

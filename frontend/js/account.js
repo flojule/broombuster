@@ -335,6 +335,14 @@ function _calendarItems() {
 // ── Notifications (Web Push): reminders on this device at the times picked ────
 const _pushOk = 'PushManager' in window && 'serviceWorker' in navigator && 'Notification' in window;
 let _pushOn = false;  // this device is subscribed
+// On a car's page while this device has no reminders: to the setting, signing in first.
+const remindHTML = () => accountEnabled && _pushOk && !_pushOn && Notification.permission !== 'denied' && (account || _passkeysOk)
+  ? '<button class="btn btn-tinted btn-wide ce-remind">Remind me</button>' : '';
+function openReminders() {
+  if (account) { _pushTurnOn(); return; }
+  showTab('settings');
+  document.getElementById('set-account').firstElementChild?.scrollIntoView({ block: 'start' });
+}
 const _pushSub = async () => (await navigator.serviceWorker.ready).pushManager.getSubscription();
 async function _checkPush() {
   if (!_pushOk || !account) return;
