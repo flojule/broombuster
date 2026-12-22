@@ -123,7 +123,7 @@ def _update(tmp, modes, files=None):
     return r, head, good, target, bad.read_text().strip() if bad.exists() else None, _log(env)
 
 
-# ── update.sh ────────────────────────────────────────────────────────────────
+# -- update.sh
 
 
 @needs_bash
@@ -167,7 +167,7 @@ def test_update_failed_install_restores_without_restart_or_mark(tmp_path):
     assert (head, bad, log) == (good, None, [])  # retried on the next run
 
 
-# ── auto-update.sh ───────────────────────────────────────────────────────────
+# -- auto-update.sh
 
 
 @needs_bash
@@ -197,7 +197,7 @@ def test_auto_update_deploys_the_newest_green_commit(tmp_path, runs, bad, verify
     assert _log(env) == ([f"deploy {sha[deployed]}"] if deployed else [])
 
 
-# ── install.sh ───────────────────────────────────────────────────────────────
+# -- install.sh
 
 
 def _host(tmp: Path, env_file: str = "", db: str | None = None, state_db: str | None = None):
@@ -262,7 +262,7 @@ def test_install_accepts_bb_db_only_in_the_state_directory(tmp_path, line, rc):
     assert moved.exists() == (rc == 0)
 
 
-# ── smoke.sh points ──────────────────────────────────────────────────────────
+# -- smoke.sh points
 
 
 def test_smoke_checks_find_a_street_in_every_region(app_client):

@@ -17,9 +17,7 @@ from shapely.geometry import LineString, MultiLineString, Point, Polygon
 
 from broombuster import analysis, gps, normalize, resolve, tiles
 
-# ---------------------------------------------------------------------------
 # Reference implementations (plain row-by-row scans)
-# ---------------------------------------------------------------------------
 
 
 _REF_TABLES: dict = {}
@@ -153,9 +151,7 @@ def _position(gdf, row):
     return gdf.index.get_loc(row.name)
 
 
-# ---------------------------------------------------------------------------
 # Real data
-# ---------------------------------------------------------------------------
 
 
 @pytest.fixture(scope="module")
@@ -265,9 +261,7 @@ def test_resolver_matches_row_scan_on_chicago_zones(chicago_3857):
     assert hits, "expected some points inside Chicago zones"
 
 
-# ---------------------------------------------------------------------------
 # Synthetic edge cases
-# ---------------------------------------------------------------------------
 
 
 def _synthetic():
@@ -399,9 +393,7 @@ def test_resolver_matches_row_scan_on_edge_cases(xy):
     assert (_position(gdf, got.segment), got.is_polygon) == ref[:2]
 
 
-# ---------------------------------------------------------------------------
 # Startup indexing
-# ---------------------------------------------------------------------------
 
 
 def test_startup_prebuilds_indexes(app_client):
@@ -411,9 +403,7 @@ def test_startup_prebuilds_indexes(app_client):
     assert gdf.has_sindex
 
 
-# ---------------------------------------------------------------------------
 # Address: /check never waits on Nominatim; GET /address adds the number
-# ---------------------------------------------------------------------------
 
 _OAKLAND = {"lat": 37.821326, "lon": -122.280705, "region": "bay_area"}
 

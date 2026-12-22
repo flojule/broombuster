@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 import shapely
 
-from broombuster import config, gps, net, normalize, resolve
+from broombuster import config, gps, layers, net, normalize, resolve
 from broombuster.cities import REGIONS
 
 TIMEOUT_S = 8
@@ -94,10 +94,16 @@ def _iso_utc(ms_or_iso) -> str:
     return str(ms_or_iso or "")
 
 
-# ── Street closures ───────────────────────────────────────────────────────────
-# Each closure: a GeoJSON Feature with properties {title, start, end, street, kind,
-# source}; start/end are ISO date-times (UTC when they end in +00:00 / Z, else local).
+# -- Street closures
 CLOSURE_DAYS = 14  # closures starting within this many days
+
+
+def _closure(geometry, title, start, end, street, kind, status, source) -> dict:
+    """A closure as a GeoJSON Feature; start / end are ISO date-times (UTC when they end in
+    +00:00 / Z, else local) or dates."""
+    props = {"title": title, "start": start, "end": end, "street": street}
+    props |= {"kind": kind, "status": status, "source": source}
+    return {"type": "Feature", "geometry": geometry, "properties": props}
 
 
 def _sf_closures(now: datetime.datetime):
@@ -115,19 +121,16 @@ def _sf_closures(now: datetime.datetime):
     for f in data.get("features") or []:
         p = f.get("properties") or {}
         out.append(
-            {
-                "type": "Feature",
-                "geometry": f.get("geometry"),
-                "properties": {
-                    "title": p.get("case_name") or p.get("type") or "Street closure",
-                    "start": (p.get("start_utc") or "")[:19] + "Z",
-                    "end": (p.get("end_utc") or "")[:19] + "Z",
-                    "street": p.get("loc_desc") or p.get("street") or "",
-                    "kind": p.get("type") or "",
-                    "status": p.get("status") or "",
-                    "source": "DataSF temporary street closures",
-                },
-            }
+            _closure(
+                f.get("geometry"),
+                p.get("case_name") or p.get("type") or "Street closure",
+                (p.get("start_utc") or "")[:19] + "Z",
+                (p.get("end_utc") or "")[:19] + "Z",
+                p.get("loc_desc") or p.get("street") or "",
+                p.get("type") or "",
+                p.get("status") or "",
+                "DataSF temporary street closures",
+            )
         )
     return out
 
@@ -158,19 +161,16 @@ def _oakland_closures(now: datetime.datetime):
         if isinstance(start, int | float) and start / 1000 > soon.timestamp():
             continue
         out.append(
-            {
-                "type": "Feature",
-                "geometry": f.get("geometry"),
-                "properties": {
-                    "title": p.get("Event_type") or "Street closure",
-                    "start": _iso_utc(start)[:10],
-                    "end": _iso_utc(p.get("End_date"))[:10],
-                    "street": str(p.get("ST_NAME") or "").title(),
-                    "kind": p.get("Event_time") or "",
-                    "status": p.get("Status") or "",
-                    "source": "City of Oakland special event closures",
-                },
-            }
+            _closure(
+                f.get("geometry"),
+                p.get("Event_type") or "Street closure",
+                _iso_utc(start)[:10],
+                _iso_utc(p.get("End_date"))[:10],
+                str(p.get("ST_NAME") or "").title(),
+                p.get("Event_time") or "",
+                p.get("Status") or "",
+                "City of Oakland special event closures",
+            )
         )
     return out
 
@@ -203,19 +203,16 @@ def _511_work_zones(now: datetime.datetime):
         except ValueError:
             pass
         out.append(
-            {
-                "type": "Feature",
-                "geometry": f.get("geometry"),
-                "properties": {
-                    "title": core.get("description") or "Work zone",
-                    "start": start,
-                    "end": end,
-                    "street": ", ".join(core.get("road_names") or []),
-                    "kind": "Work zone",
-                    "status": "",
-                    "source": "511 SF Bay work zones (WZDx)",
-                },
-            }
+            _closure(
+                f.get("geometry"),
+                core.get("description") or "Work zone",
+                start,
+                end,
+                ", ".join(core.get("road_names") or []),
+                "Work zone",
+                "",
+                "511 SF Bay work zones (WZDx)",
+            )
         )
     return out
 
@@ -390,7 +387,7 @@ def _when(start: str, end: str, region_key: str) -> str:
     return f"{day} {hm(a)} to {b:%a %b} {b.day} {hm(b)}"
 
 
-# ── Chicago: towed and relocated vehicles ─────────────────────────────────────
+# -- Chicago: towed and relocated vehicles
 
 
 def _plate(plate: str) -> str:
@@ -400,10 +397,9 @@ def _plate(plate: str) -> str:
 def chicago_vehicle(plate: str, state: str = "IL") -> dict | None:
     """Recent tows and relocations of a plate in Chicago (last 90 days), or None when
     the portal could not answer. The plate is only kept in this short cache."""
-    p = _plate(plate)
-    st = (state or "IL").upper()[:2]
+    p, st = _plate(plate), state.upper()
     if not (len(st) == 2 and st.isalpha()):
-        st = "IL"
+        raise ValueError(f"bad state {state!r}")
     if not p:
         return {"towed": [], "relocated": []}
 
@@ -461,15 +457,13 @@ def chicago_vehicle(plate: str, state: str = "IL") -> dict | None:
         return None
 
 
-# ── Chicago: permit zones by address ──────────────────────────────────────────
+# -- Chicago: permit zones by address
 _zones: pd.DataFrame | None = None
 
 
 def _permit_zones() -> pd.DataFrame:
     global _zones
     if _zones is None:
-        from broombuster import layers
-
         path = layers.city_dir("chicago_all") / "permit_zones.csv"
         _zones = (
             pd.read_csv(path, dtype={"zone": str})

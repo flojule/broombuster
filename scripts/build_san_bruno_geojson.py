@@ -3,10 +3,8 @@
 Build data/san_bruno/StreetSweeping.geojson from the city's sweeping routes and the county
 centerlines (both fetched by scripts/rebuild_city_data.py san_bruno).
 
-Usage (from repo root):  python scripts/build_san_bruno_geojson.py
 Input:  data/san_bruno/routes.geojson       route lines: weeks and day, posted hours, notes
         data/san_bruno/centerlines.geojson  San Mateo County centerlines in San Bruno
-Output: data/san_bruno/StreetSweeping.geojson
 
 Each block takes the curb route running along it (median-island routes are left out). A
 route with posted hours is ticketed; one without is swept, nobody ticketed (NT): "most City

@@ -136,7 +136,7 @@ def test_session_in_use_is_renewed(env, client, monkeypatch):
         assert db.execute("SELECT expires_at FROM sessions").fetchone()[0] >= full
 
 
-# ── Phone position updates ────────────────────────────────────────────────────
+# -- Phone position updates
 OAKLAND = {"lat": 37.821326, "lon": -122.280705}  # Chestnut St: swept
 ORIGIN = {"Origin": BASE}
 
@@ -189,7 +189,7 @@ def test_database_is_wal_and_a_polled_feed_marks_its_use_hourly(env, monkeypatch
     assert used() >= now
 
 
-# ── Passkeys, invites, shared accounts ────────────────────────────────────────
+# -- Passkeys, invites, shared accounts
 # The WebAuthn library's checks are its own; these tests fake its verdict and test
 # the glue: challenges used once, the right account, the right session.
 def _cid(name):
@@ -377,7 +377,7 @@ def test_merge_keeps_the_side_picked_for_the_stored_position():
     assert (got["lat"], got["side"]) == (1.0, "even")
 
 
-# ── Two devices, one account ──────────────────────────────────────────────────
+# -- Two devices, one account
 CAR2 = {"id": "c2", "name": "Van", "lat": 37.81, "lon": -122.25, "color": "#3b82f6"}
 
 
@@ -487,7 +487,7 @@ def test_client_reapplies_its_edits_on_the_account_lists():
     ]
 
 
-# ── Abuse limits ──────────────────────────────────────────────────────────────
+# -- Abuse limits
 def _from(ip):
     """A client behind the tunnel with this visitor IP."""
     tunnel = TestClient(app, client=("127.0.0.1", 50000), follow_redirects=False)
@@ -587,7 +587,7 @@ def test_sessions_are_capped_and_sign_out_everywhere(env, client, monkeypatch):
     assert _login(client, monkeypatch, _cid("cred-a")).status_code == 204  # the passkey stays
 
 
-# ── Notifications (api/push.py) ───────────────────────────────────────────────
+# -- Notifications (api/push.py)
 APPLE = "https://web.push.apple.com/QGuk"
 
 

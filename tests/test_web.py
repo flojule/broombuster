@@ -39,10 +39,6 @@ def test_rate_limit_counts_a_whole_ipv6_64(monkeypatch):
     assert _from("2001:db8:0:1::1").get("/api/me").status_code == 200  # another /64
 
 
-def test_next_sweep_file_is_rate_limited():
-    assert web._limit_for("/api/next-sweep.ics") == ("/api/next-sweep", 30)
-
-
 def test_idle_clients_are_pruned_at_most_once_per_window(monkeypatch):
     now = [1000.0]
     monkeypatch.setattr(web.time, "monotonic", lambda: now[0])

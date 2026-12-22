@@ -1,9 +1,6 @@
-// ── Toast notifications ────────────────────────────────────────────────────────
+// ── Toasts ────────────────────────────────────────────────────────────────────
 const _toastContainer = document.getElementById('toast-container');
-// The container is a polite live region, so screen readers announce each toast. A note
-// fades after `ms`; an error stays until closed (x) and can offer Retry. `opts`: ms, or
-// {ms, retry, action: {label, run} (Undo, Reload: a button on a note), sticky}. The same
-// message is not shown twice at once.
+// opts: ms, or {ms, retry, action: {label, run}, sticky}; with Retry or sticky it stays until closed.
 function showToast(msg, isError = false, opts = {}) {
   if (typeof opts === 'number') opts = { ms: opts };
   if ([..._toastContainer.children].some(t => t.dataset.msg === msg)) return;
@@ -19,7 +16,6 @@ function showToast(msg, isError = false, opts = {}) {
   };
   if (opts.retry) btn('Retry', '', opts.retry);
   if (opts.action) btn(opts.action.label, '', opts.action.run);
-  // An error with Retry (or marked sticky) stays until closed; the rest fade.
   if (opts.retry || opts.sticky) btn('\u00d7', 'Dismiss');
   else {
     const ms = opts.ms || (isError ? 5000 : 3100);
@@ -29,21 +25,18 @@ function showToast(msg, isError = false, opts = {}) {
   _toastContainer.appendChild(el);
 }
 
-// ── Connection chip: "Offline" or "Can't reach the server" over the map, so a
-// failure never reads as "nothing here". ──────────────────────────────────────────
+// ── Connection chip: "Offline · <data age>" or "Can't reach the server" ───────
 const netChip = document.getElementById('net-chip');
-let _citiesFailed = false;  // /api/cities failed (data.js retries it)
-// When the server last answered with schedules (core.js loadSchedule, data.js loadCities),
-// kept on this device: offline, the chip says how old what shows is.
-const DATA_AT_KEY = 'bb_data_at';
+let _citiesFailed = false;
+const DATA_AT_KEY = 'bb_data_at';  // when the server last answered with data
 function noteDataFresh() { _store(DATA_AT_KEY, String(Date.now())); }
-// "9:30PM" today, else "Nov 22", in the region's clock; '' when never.
+// "9:30PM" today, else "Nov 22", on the region clock; '' when never.
 function dataAgeText() {
   const at = Number(_read(DATA_AT_KEY));
   if (!at) return '';
   const then = regionNow(_region, new Date(at)), now = regionNow(_region);
   return BroomUrgency.isoDay(then) === BroomUrgency.isoDay(now) ? BroomUrgency.clockText(then.min).replace('midnight', '12AM')
-    : BroomUrgency.dayLabel(then).replace(/^\S+ /, '');
+    : monthDay(then);
 }
 function updateNetChip() {
   const age = navigator.onLine ? '' : dataAgeText();
@@ -62,30 +55,22 @@ window.addEventListener('online', () => {
   loadAlerts();
 });
 
-// Once, after the first car or home is saved (the user has seen what the app is for):
-// Chrome and Android offer Install (their install prompt). Safari has none: no tip (U3).
+// Chrome's install prompt, offered once after the first save (Safari has none).
 let _installPrompt = null;
-// Held for after the first save; once offered, the browser's own prompts are left alone.
 window.addEventListener('beforeinstallprompt', e => { if (_read('bb_install_hint')) return; e.preventDefault(); _installPrompt = e; });
 function offerInstall() {
-  if (_read('bb_install_hint')) return;
-  if (_installPrompt) {
-    _store('bb_install_hint', '1');
-    const p = _installPrompt;
-    _installPrompt = null;
-    showToast('Install app?', false, { ms: 10000, action: { label: 'Install', run: () => p.prompt() } });
-  }
+  if (_read('bb_install_hint') || !_installPrompt) return;
+  _store('bb_install_hint', '1');
+  const p = _installPrompt;
+  _installPrompt = null;
+  showToast('Install app?', false, { ms: 10000, action: { label: 'Install', run: () => p.prompt() } });
 }
 
-// ── Menus ("+", an item's "…", Layers, and "Add here" at a point on the map) ──
-// As iOS pull-down menus: one open at a time, modal (what they cover takes no taps or
-// focus), closed by a pick, a tap elsewhere or Esc (which returns focus to the button).
-// The arrow keys, Home and End move between the items.
-let _openMenu = null;  // { menu, anchor (null: opened at a point) }
+// ── Menus: one open at a time, modal; closed by a pick, a tap elsewhere, Esc or Back ──
+let _openMenu = null;  // {menu, anchor (null: opened at a point)}
 const _clamp = (v, lo, hi) => Math.max(lo, Math.min(v, hi));
-// Under `anchor` (or above it when the sheet sits low), or at the point `at` {x, y};
-// kept inside the screen. It grows out of the button or the point (styles.css .pop-menu).
-const _menuCloseT = new WeakMap();  // a closing menu's timer, until it hides
+const _menuCloseT = new WeakMap();  // a closing menu's hide timer
+// Opens `menu` under `anchor` (above it when there is no room) or at point `at`, inside the screen.
 function openMenu(menu, anchor, at = null) {
   closeMenu();
   _openMenu = { menu, anchor };
@@ -94,7 +79,6 @@ function openMenu(menu, anchor, at = null) {
   menu.hidden = false;
   anchor?.setAttribute('aria-expanded', 'true');
   sheet.inert = true;
-  // A long menu (Layers and its legend) scrolls rather than covering its button.
   menu.style.maxHeight = anchor && !at ? Math.max(200, window.innerHeight - anchor.getBoundingClientRect().bottom - 14) + 'px' : '';
   const h = menu.offsetHeight, w = menu.offsetWidth, W = window.innerWidth, H = window.innerHeight;
   let left, top, ox, oy;
@@ -110,11 +94,10 @@ function openMenu(menu, anchor, at = null) {
   menu.style.left = left + 'px';
   menu.style.top = top + 'px';
   menu.style.transformOrigin = `${ox - left}px ${oy - top}px`;
-  (menu.querySelector('input, button'))?.focus();
+  menu.querySelector('input, button')?.focus();
   syncHistory();
 }
-// Returns whether a menu was open. It is closed at once; it fades out over 120 ms
-// (styles.css .pop-menu.closing), then hides.
+// Returns whether a menu was open; it fades out (styles.css .pop-menu.closing), then hides.
 function closeMenu(refocus = false) {
   if (!_openMenu) return false;
   const { menu, anchor } = _openMenu;
@@ -128,8 +111,9 @@ function closeMenu(refocus = false) {
   return true;
 }
 document.addEventListener('keydown', e => {
-  // Tab stays in the menu (it is modal), going round from its last control to its first.
-  if (_openMenu && e.key === 'Tab') {
+  if (!_openMenu) return;
+  // Tab cycles within the menu.
+  if (e.key === 'Tab') {
     const fs = [..._openMenu.menu.querySelectorAll('button, input')].filter(el => !el.disabled && el.offsetParent);
     if (!fs.length) return;
     const i = fs.indexOf(document.activeElement), j = e.shiftKey ? (i <= 0 ? fs.length - 1 : i - 1) : (i + 1) % fs.length;
@@ -137,15 +121,14 @@ document.addEventListener('keydown', e => {
     fs[j].focus();
     return;
   }
-  if (!_openMenu || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+  if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
   const items = [..._openMenu.menu.querySelectorAll('button')];
   if (!items.length) return;
   e.preventDefault();
   const i = items.indexOf(document.activeElement), n = items.length;
-  const next = { ArrowDown: (i + 1) % n, ArrowUp: (i - 1 + n) % n, Home: 0, End: n - 1 }[e.key];
-  items[next].focus();
+  items[{ ArrowDown: (i + 1) % n, ArrowUp: (i - 1 + n) % n, Home: 0, End: n - 1 }[e.key]].focus();
 });
-// A button that toggles `menu` (the click must not reach the closing listener below).
+// `btn` toggles `menu`.
 function menuButton(btn, menu, beforeOpen) {
   btn.addEventListener('click', e => {
     e.stopPropagation();
@@ -156,15 +139,13 @@ function menuButton(btn, menu, beforeOpen) {
 }
 document.addEventListener('click', e => { if (_openMenu && !_openMenu.menu.contains(e.target)) closeMenu(); });
 
-// ── Back button: one history entry while anything closable is open (a menu, the name
-// box, placing, an item's page); Back closes the top one (as Escape does, js/data.js), so it
-// never leaves the app with something open. Closed by other means, the entry is taken back.
+// ── Back button: one history entry while a menu, placing or an item is open ───
 let _historyQueued = false, _ownBack = false;
 const _layerOpen = () => !!(_openMenu || placing || _selectedId);
 function syncHistory() {
   if (_historyQueued) return;
   _historyQueued = true;
-  queueMicrotask(() => {  // several changes in one step (a menu replacing another): one decision
+  queueMicrotask(() => {  // several changes in one step: one decision
     _historyQueued = false;
     const ours = history.state?.bb === 1;
     if (_layerOpen() && !ours) history.pushState({ bb: 1 }, '');
@@ -173,14 +154,12 @@ function syncHistory() {
 }
 window.addEventListener('popstate', () => {
   if (_ownBack) { _ownBack = false; syncHistory(); return; }
-  // Only Forward lands on our entry (opening a layer after Back drops the forward one): its layer is closed.
-  if (history.state?.bb === 1) { history.back(); return; }
+  if (history.state?.bb === 1) { history.back(); return; }  // Forward onto our entry
   dismissLayer(false);
-  syncHistory();  // more open: a new entry for them
+  syncHistory();
 });
 
-// ── Radio groups (Appearance, a car's side): one Tab stop, the checked radio (else the
-// first); the arrow keys check the next or previous one, as native radios do.
+// ── Radio groups: one Tab stop; arrow keys check the next or previous radio ──
 function radioTabs(group) {
   const rs = [...group.querySelectorAll('[role="radio"]')];
   const on = rs.find(r => r.getAttribute('aria-checked') === 'true') || rs[0];
@@ -193,11 +172,11 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
   const rs = [...g.querySelectorAll('[role="radio"]')];
   const next = rs[(rs.indexOf(r) + step + rs.length) % rs.length];
-  next.click();  // a group re-rendered by the click focuses its own new radio (js/cars.js)
+  next.click();  // a group re-rendered by the click focuses its own new radio
   if (next.isConnected) next.focus();
 });
 
-// ── Confirmation (as an iOS alert): a modal <dialog>; resolves true on the action ──
+// ── Confirmation dialog: resolves true on the action ─────────────────────────
 const confirmDialog = document.getElementById('confirm-dialog');
 function askConfirm(title, message, action) {
   confirmDialog.querySelector('#confirm-title').textContent = title;
@@ -208,42 +187,39 @@ function askConfirm(title, message, action) {
     // Resolved after the dialog has put focus back, so the caller can move it.
     confirmDialog.addEventListener('close', () => setTimeout(() => resolve(confirmDialog.returnValue === 'ok')), { once: true });
     confirmDialog.showModal();
-    confirmDialog.querySelector('[value="cancel"]').focus();  // the safe choice is the default
+    confirmDialog.querySelector('[value="cancel"]').focus();
   });
 }
 
-// ── Dark mode ─────────────────────────────────────────────────────────────────
-// Switch UI chrome AND basemap together.
+// ── Theme: UI and basemap together ────────────────────────────────────────────
+const LIGHT_STYLE = 'https://tiles.openfreemap.org/styles/positron';
+const DARK_STYLE  = 'https://tiles.openfreemap.org/styles/dark';
+const _sysDark = window.matchMedia('(prefers-color-scheme: dark)');
+const _themePref = () => _stored('bb_theme', ['light', 'dark'], 'auto');
+const _wantDark = () => { const p = _themePref(); return p === 'auto' ? _sysDark.matches : p === 'dark'; };
+let _mapStyle = _wantDark() ? DARK_STYLE : LIGHT_STYLE;
 function _applyDark(on) {
   document.body.classList.toggle('dark', on);
-  // Browser bars (older Safari, Chrome) take the map's own color: html's background (styles.css --page).
   document.querySelector('meta[name="theme-color"]').content = getComputedStyle(document.documentElement).backgroundColor;
   const style = on ? DARK_STYLE : LIGHT_STYLE;
-  const styleChanged = _mapStyle !== style;
+  if (!map || _mapStyle === style) { _mapStyle = style; return; }
   _mapStyle = style;
-  if (map && styleChanged) {
-    // Carry the street source and layers into the new basemap so they never blink
-    // out (layers with a theme paint take the new theme's, themePaint). Their urgency
-    // and the target's marks are re-applied once it settles, in case the swap dropped
-    // feature-state.
-    // The map layers that are on (js/layers.js, sources "lyr-…") come along too.
-    // Lines and areas go under the new basemap's labels, point markers over them.
-    map.setStyle(_mapStyle, { transformStyle: (prev, next) => {
-      const base = tuneBasemap(next).layers;
-      if (!prev?.sources?.[TILES_SOURCE]) return { ...next, layers: base };
-      const overlay = id => id.startsWith(LAYER_PREFIX);
-      const ours = prev.layers.filter(l => ZONE_LAYERS.includes(l.id) || overlay(l.source || ''))
-        .map(l => l.metadata?.bbTheme ? { ...l, paint: { ...l.paint, ...themePaint(l.metadata.bbTheme) } } : l);
-      const under = ours.filter(l => l.type !== 'symbol' && l.type !== 'circle'), over = ours.filter(l => !under.includes(l));
-      const at = base.findIndex(l => l.id === firstLabelLayer(base));
-      const layers = at < 0 ? [...base, ...under, ...over] : [...base.slice(0, at), ...under, ...base.slice(at), ...over];
-      const srcs = Object.fromEntries(Object.entries(prev.sources).filter(([k]) => k === TILES_SOURCE || k === LABELS_SOURCE || overlay(k)));
-      return { ...next, sources: { ...next.sources, ...srcs }, layers };
-    } });
-    map.once('idle', () => { scheduleUrgencyUpdate(); remarkTarget(); });
-  }
+  // Our street and layer sources and layers carry over (themed paint re-applied): lines and
+  // areas under the new basemap's labels, point markers over them.
+  map.setStyle(_mapStyle, { transformStyle: (prev, next) => {
+    const base = tuneBasemap(next).layers;
+    if (!prev?.sources?.[TILES_SOURCE]) return { ...next, layers: base };
+    const overlay = id => id.startsWith(LAYER_PREFIX);
+    const ours = prev.layers.filter(l => ZONE_LAYERS.includes(l.id) || overlay(l.source || ''))
+      .map(l => l.metadata?.bbTheme ? { ...l, paint: { ...l.paint, ...themePaint(l.metadata.bbTheme) } } : l);
+    const under = ours.filter(l => l.type !== 'symbol' && l.type !== 'circle'), over = ours.filter(l => !under.includes(l));
+    const at = base.findIndex(l => l.id === firstLabelLayer(base));
+    const layers = at < 0 ? [...base, ...under, ...over] : [...base.slice(0, at), ...under, ...base.slice(at), ...over];
+    const srcs = Object.fromEntries(Object.entries(prev.sources).filter(([k]) => k === TILES_SOURCE || k === LABELS_SOURCE || overlay(k)));
+    return { ...next, sources: { ...next.sources, ...srcs }, layers };
+  } });
+  map.once('idle', () => { scheduleUrgencyUpdate(); remarkTarget(); });  // feature-state may be gone
 }
-// Menu choice (auto / light / dark); auto also reacts to the system changing.
 function setThemePref(pref) {
   _store('bb_theme', pref === 'auto' ? null : pref);
   _applyDark(_wantDark());
@@ -252,22 +228,31 @@ function setThemePref(pref) {
 }
 setThemePref(_themePref());
 _sysDark.addEventListener('change', () => { if (_themePref() === 'auto') _applyDark(_wantDark()); });
+// Panels: glass, or solid (Safari has no prefers-reduced-transparency).
+const panelSeg = document.getElementById('panel-seg');
+function setPanels(pref) {
+  _store('bb_panels', pref === 'glass' ? null : pref);
+  document.body.classList.toggle('solid', pref === 'solid');
+  panelSeg.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.panels === pref)));
+  radioTabs(panelSeg);
+}
+setPanels(_stored('bb_panels', ['solid'], 'glass'));
+panelSeg.addEventListener('click', e => {
+  const b = e.target.closest('button[data-panels]');
+  if (b) setPanels(b.dataset.panels);
+});
 document.getElementById('theme-seg').addEventListener('click', e => {
   const b = e.target.closest('button[data-theme]');
   if (b) setThemePref(b.dataset.theme);
 });
 
-// ── Center target ─────────────────────────────────────────────────────────────
-// The signs and calendar report the street under the map's center (the
-// mobile-friendly equivalent of hovering); the crosshair marks that point.
-const _crosshair  = document.getElementById('center-crosshair');
+// ── Center target: the street the card and calendar read ─────────────────────
+const _crosshair = document.getElementById('center-crosshair');
 
-// Query the feature under the map's center (small pixel box so thin street lines
-// are forgiving on touch): the street nearest the center (the box can hold a cross
-// street), else the zone there, else null.
+// The street line nearest the target (zoomed in to read one), else the zone there, else null.
 function _centerFeature() {
-  if (!map || map.getZoom() < STREET_READ_ZOOM) return null;  // zoomed out a line is a block of streets
-  const { p: c, box } = targetHits();  // one query per frame (js/map.js)
+  if (!map || map.getZoom() < STREET_READ_ZOOM) return null;
+  const { p: c, box } = targetHits();
   const feats = box.filter(f => HOVER_LAYERS.includes(f.layer.id));
   let best = null, bestD = Infinity;
   for (const f of feats) {
@@ -277,17 +262,14 @@ function _centerFeature() {
   return best || feats[0] || null;
 }
 
-// Whether a street or zone of the data is drawn within `m` meters of the target (at any
-// zoom); null while unknown (no street tiles here, or still loading).
+// Whether a street or zone is drawn within `m` meters of the target; null while unknown.
 function streetNear(m) {
-  if (!map || !HOVER_LAYERS.some(l => map.getLayer(l))) return null;
+  if (!map || !HOVER_LAYERS.some(l => map.getLayer(l)) || !map.isSourceLoaded(TILES_SOURCE)) return null;
   const c = map.getCenter(), r = Math.min(m / metersPerPx(c.lat), 400);
-  try { if (!map.isSourceLoaded(TILES_SOURCE)) return null; } catch (_) { return null; }
   return queryNear(map.project(c), r, HOVER_LAYERS).length > 0;
 }
 
-// The segment of a street (line feature) nearest the screen point c: {d: distance (px),
-// dir: [dx, dy] its drawing direction on screen, at: the nearest point on it}; null for a zone.
+// A line feature's segment nearest screen point c: {d (px), dir (screen), geo ([east, south]), at}; null for a zone.
 function nearestSegment(f, c) {
   const g = f.geometry;
   const parts = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
@@ -298,36 +280,50 @@ function nearestSegment(f, c) {
       const a = pts[i], b = pts[i + 1], dx = b.x - a.x, dy = b.y - a.y;
       const t = Math.max(0, Math.min(1, ((c.x - a.x) * dx + (c.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
       const d = Math.hypot(a.x + t * dx - c.x, a.y + t * dy - c.y);
-      if (!best || d < best.d) best = { d, dir: [dx, dy], at: { x: a.x + t * dx, y: a.y + t * dy } };
+      const [p0, p1] = [part[i], part[i + 1]];
+      const geo = [(p1[0] - p0[0]) * Math.cos(p0[1] * Math.PI / 180), p0[1] - p1[1]];
+      if (!best || d < best.d) best = { d, dir: [dx, dy], geo, at: { x: a.x + t * dx, y: a.y + t * dy } };
     }
   }
   return best;
 }
 
-// ── Find an address: the map goes there, with a pin on the address and the target on
-// the curb of the nearest street with data (the card and calendar read that street).
-// Searched in the region on the map, then everywhere (a cold open shows no region).
+// ── Find an address: a pin there, the target on the nearest curb of its street ──
 const btnSearch = document.getElementById('btn-search'), searchBox = document.getElementById('search-box');
+const searchMsg = searchBox.querySelector('.search-msg');
 const SNAP_M = 60;  // the address's street: within this distance of the geocoded point
 let _searchPin = null;
-menuButton(btnSearch, searchBox);
-btnSearch.addEventListener('click', () => { if (_openMenu?.menu === searchBox) { searchMsg.textContent = ''; searchBox.q.focus(); } });
-searchBox.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closeMenu(true); } });
-// A failed search says why under the field, which stays open to fix the address.
-const searchMsg = searchBox.querySelector('.search-msg');
+// Open: the button grows into a field over the street card; its button then searches. Closed by Escape, or leaving it empty.
+function setSearch(open) {
+  searchBox.classList.toggle('open', open);
+  document.body.classList.toggle('searching', open);
+  btnSearch.setAttribute('aria-expanded', String(open));
+  searchBox.q.tabIndex = open ? 0 : -1;
+  if (open) searchBox.q.focus();
+  else { searchMsg.textContent = ''; searchBox.q.blur(); }
+}
+btnSearch.addEventListener('click', () => {
+  if (!searchBox.classList.contains('open')) setSearch(true);
+  else if (searchBox.q.value.trim()) searchBox.requestSubmit();
+  else setSearch(false);
+});
+searchBox.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); setSearch(false); btnSearch.focus(); } });
+searchBox.addEventListener('focusout', e => { if (!searchBox.contains(e.relatedTarget) && !searchBox.q.value.trim()) setSearch(false); });
 searchBox.q.addEventListener('input', () => { searchMsg.textContent = ''; });
 searchBox.addEventListener('submit', async e => {
   e.preventDefault();
   const q = searchBox.q.value.trim();
   if (!map) return;
   if (!q) { searchMsg.textContent = 'Type an address.'; return; }
+  // In the region on the map, then anywhere.
   const c = map.getCenter(), region = map.getZoom() >= AREA_ZOOM ? _region || regionAt(c.lat, c.lng) : null;
   let hit;
   searchMsg.textContent = '';
   try { hit = await geocode(q, region) || (region ? await geocode(q, null) : null); }
   catch (_) { searchMsg.textContent = 'Couldn’t look up the address. Try again.'; return; }
   if (!hit) { searchMsg.textContent = 'Not found'; searchBox.q.select(); return; }
-  closeMenu(true);
+  searchBox.q.value = '';
+  setSearch(false);
   goToAddress(hit, q);
 });
 function goToAddress(hit, label) {
@@ -335,24 +331,22 @@ function goToAddress(hit, label) {
     const el = document.createElement('div');
     el.className = 'pin search-pin';
     el.setAttribute('role', 'img');
-    el.innerHTML = '<svg class="ic"><use class="pin-halo" href="#i-pin"/><use href="#i-pin"/></svg>';
+    el.innerHTML = pinGlyph('pin');
     return el;
   });
   _searchPin.getElement().setAttribute('aria-label', label);
   _searchPin.getElement().title = label;
   map.jumpTo({ center: [hit.lon, hit.lat], zoom: 17 });
-  let moved = false;  // the user panned before the streets loaded: leave the map where they put it
+  let moved = false;  // panned by the user before the streets loaded: left there
   const onMove = e => { if (e.originalEvent) moved = true; };
   map.on('movestart', onMove);
-  // The street the address names ("1500 Valencia St": VALENCIA), when it is among those near.
+  // Whether a street is the one the address names ("1500 Valencia St": VALENCIA).
   const words = label.toUpperCase().replace(/[^A-Z0-9 ]/g, ' ');
   const named = f => {
     const n = String(f.properties.street || '').toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/)
       .filter(w => w.length > 2 && !/^(ST|AVE|BLVD|STREET|AVENUE|ROAD|DRIVE|WAY|LANE|PLACE|COURT)$/.test(w));
     return n.length > 0 && n.every(w => new RegExp(`\\b${w}\\b`).test(words));
   };
-  // Once the streets there have loaded: the target onto the nearest curb line of that street,
-  // else of any street.
   map.once('idle', () => {
     map.off('movestart', onMove);
     if (moved) return;
@@ -368,14 +362,13 @@ function goToAddress(hit, label) {
   });
 }
 
-// ── Zoom buttons (desktop) ────────────────────────────────────────────────────
 document.getElementById('btn-zoom-in').addEventListener('click', () => map?.zoomIn());
 document.getElementById('btn-zoom-out').addEventListener('click', () => map?.zoomOut());
+const btnView = document.getElementById('btn-view'), btnNorth = document.getElementById('btn-north');
 
-// ── Under the target, outside coverage: "Not covered". ─────────────────────────────────────────────────────────────────
+// ── "Not covered" under the target ────────────────────────────────────────────
 const mapHint = document.getElementById('map-hint');
-// No swept street anywhere on screen once its tiles have loaded (the region's circle is
-// coarse: it takes in towns the data doesn't cover).
+// No swept street in view once its tiles loaded (a region's circle takes in uncovered towns).
 function _noStreetsInView() {
   const ids = STREET_LINE_LAYERS.filter(id => map.getLayer(id));
   return ids.length > 0 && map.areTilesLoaded() && !map.queryRenderedFeatures({ layers: ids }).length;
@@ -383,8 +376,8 @@ function _noStreetsInView() {
 function updateMapHint() {
   let text = '';
   if (map && Object.keys(regions).length && !placing) {
-    const z = map.getZoom(), c = map.getCenter();
-    if (z >= AREA_ZOOM && (!regionAt(c.lat, c.lng) || _noStreetsInView())) text = 'Not covered';
+    const c = map.getCenter();
+    if (map.getZoom() >= AREA_ZOOM && (!regionAt(c.lat, c.lng) || _noStreetsInView())) text = 'Not covered';
   }
   if (mapHint.textContent !== text) mapHint.textContent = text;
   mapHint.hidden = !text;

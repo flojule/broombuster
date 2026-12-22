@@ -98,7 +98,7 @@ VIEWS = {
         pg.evaluate("setDetent('medium')"),
         pg.click('.car-entry[data-id="c1"] .ce-header'),
     ),
-    # Its "…" menu, and removing it (the confirmation).
+    # Its "..." menu, and removing it (the confirmation).
     "more": lambda pg: (
         pg.evaluate("openItem('c1')"),
         pg.wait_for_timeout(600),

@@ -3,10 +3,8 @@
 Build data/millbrae/StreetSweeping.geojson from the city's sweeping parcels and the county
 centerlines (both fetched by scripts/rebuild_city_data.py millbrae).
 
-Usage (from repo root):  python scripts/build_millbrae_geojson.py
 Input:  data/millbrae/parcels.geojson      per parcel: address, sweep day, hours, car removal
         data/millbrae/centerlines.geojson  San Mateo County centerlines in Millbrae
-Output: data/millbrae/StreetSweeping.geojson
 
 Each block side takes the most common schedule of the parcels on it (street, house number
 in range, same parity). "POSTED MANDATORY CAR REMOVAL" is ticketed; "CAR REMOVAL

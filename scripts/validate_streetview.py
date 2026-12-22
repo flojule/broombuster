@@ -32,7 +32,7 @@ import requests
 import shapely
 from PIL import Image
 
-from broombuster import analysis, schedule
+from broombuster import analysis, normalize, schedule
 from broombuster.cities import CITIES, REGIONS
 from broombuster.config import REPO_ROOT
 
@@ -47,7 +47,7 @@ SUPPLEMENT = 15  # minimum samples per small sweeping stratum
 _GROUPS = {"sweeping": ("scheduled", "unscheduled"), "parking": ("parking",)}
 _UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/126 Safari/537.36"}
 _TILE = 512
-_DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+_DAYS = normalize.WEEKDAYS
 
 
 def _imagery_since(city: str) -> tuple[int, int]:

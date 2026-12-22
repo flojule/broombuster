@@ -3,10 +3,8 @@
 Build data/san_mateo/StreetSweeping.geojson from the city's sweeping parcels and the county
 centerlines (both fetched by scripts/rebuild_city_data.py san_mateo).
 
-Usage (from repo root):  python scripts/build_san_mateo_geojson.py
 Input:  data/san_mateo/parcels.geojson      per parcel: address, sweep day, weeks, hours
         data/san_mateo/centerlines.geojson  San Mateo County centerlines in San Mateo
-Output: data/san_mateo/StreetSweeping.geojson
 
 Each block side takes the most common schedule of the parcels on it (street, house number
 in range, same parity). The city does not say which sides go unticketed: every side keeps

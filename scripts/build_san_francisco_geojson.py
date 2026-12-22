@@ -3,11 +3,9 @@
 Build data/san_francisco/StreetSweeping.geojson from DataSF's sweeping schedule, its street
 centerlines and the county line (all fetched by scripts/rebuild_city_data.py san_francisco).
 
-Usage (from repo root):  python scripts/build_san_francisco_geojson.py
 Input:  data/san_francisco/yhqp-riqs.geojson  schedule rows per cnn and curb
         data/san_francisco/3psu-pn9h.geojson  centerline per cnn
         data/san_francisco/county.geojson     San Francisco County (Census TIGER)
-Output: data/san_francisco/StreetSweeping.geojson
 
 A row without geometry takes its cnn's centerline. Each row keeps the stretch of its block
 whose curb lies inside the county (Mission St 5900 block: the county line runs down the

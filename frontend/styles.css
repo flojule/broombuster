@@ -5,20 +5,16 @@
       --urg-today: #b91c1c; --urg-tomorrow: #92400e; --urg-safe: #3b7a53;  /* text and swatches: AA (4.5:1) on card tints; clear is quiet */
       --urg-today-bg: #b91c1c; --urg-tomorrow-bg: #b45309;  /* calendar fills under white text */
       --urg-check: #475569;  /* swept, day unknown: neither alarm nor clear */
-      /* Street lines (map, legend, street card; js/core.js lineColor), by contrast with the
-         land (#f3f3f1): today 5.3:1, tomorrow 1.9:1 (amber, on its dark casing), check 3.3:1
-         (dashed), clear 3.1:1, no sweeping 1.4:1 (it recedes). */
-      --line-today: #c8102e; --line-tomorrow: #f59f00; --line-safe: #2f855a; --line-check: #64748b; --line-none: #737d89;
+      /* Street lines (map, legend, street card; js/core.js lineColor): contrast on land #f3f3f1. */
+      --line-today: #c8102e; --line-tomorrow: #f59f00; --line-safe: #8b95a1; --line-check: #64748b; --line-none: #c3c9d1;
       --card: #ffffff; --text: #1e293b;
       --muted: #526071; --border: #e2e8f0;
-      /* Corner radii (iOS 26): concentric, so a box inside another keeps an even margin
-         (inner radius = outer radius - the gap between them). */
+      /* Corner radii (iOS 26), concentric: inner radius = outer radius - the gap. */
       --r-sm: 12px; --r-md: 14px;  /* calendar days; text fields and inputs */
       --r-group: 22px;  /* grouped lists and sections on the sheet */
       --r-menu: 24px;   /* pull-down menus, the name box */
       --r-sheet: 36px;  /* the desktop panel */
-      /* The screen's corner radius: measured per iPhone (js/core.js); else one that keeps
-         the hidden tab bar clear of the home indicator. The sheet is drawn around it. */
+      /* The screen's corner radius, measured per iPhone (js/core.js). */
       --screen-r: max(52px, calc(var(--inset-b) + 28px));
       --page: #ecefea;  /* behind the map, the status bar strip and Safari's bars (= the map's land) */
       --r-alert: 32px;
@@ -26,9 +22,7 @@
       --shadow-1: 0 4px 14px rgba(0,0,0,.14);   /* floating controls */
       --shadow-2: 0 10px 34px rgba(0,0,0,.20);  /* floating panels, menus */
       --tap: 44px;                              /* minimum touch target */
-      /* Type scale (sizes; weights 400 text, 600 labels and actions, 700 titles and verdicts),
-         12 px at the least, in --u: 16 px at the default text size, following the reader's
-         text size (iOS Dynamic Type below, the browser's elsewhere). */
+      /* Type scale in --u (16 px at the default text size, following the reader's). */
       --u: 1rem;
       --fs-2xs: calc(.75 * var(--u)); --fs-xs: calc(.78 * var(--u)); --fs-sm: calc(.8 * var(--u)); --fs-md: calc(.84 * var(--u));
       --fs-lg: calc(.9 * var(--u)); --fs-xl: calc(1.05 * var(--u)); --fs-title: calc(1.4 * var(--u));
@@ -48,38 +42,26 @@
       /* Toasts and the connection chip: dark on the light theme, light on the dark one. */
       --toast-bg: #1e293b; --toast-fg: #f1f5f9; --toast-err: #7f1d1d; --toast-btn: rgba(255,255,255,.16);
 
-      /* Layers: map pins (MapLibre markers) < crosshair 15 < place banner 20 < street signs 21
-         < map controls 24 < sheet 25 < long-press ring 199 < menus 200 < toasts 9999. */
+      /* Layers: pins < crosshair 15 < signs 21 < controls 24 < sheet 25 < ring 199 < menus 200 < toasts 9999. */
     }
-    /* 100vh, not 100%: in an iOS home-screen app with a translucent status bar, 100% is the
-       layout viewport, which is shorter than the screen and leaves a strip at the bottom. */
+    /* 100vh, not 100%: an iOS home-screen app's 100% is shorter than the screen. */
     /* Overflow: keep map drags from scrolling/rubber-banding the page behind it. */
     html, body { height: 100vh; overflow: hidden; overscroll-behavior: none;
                  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--text); }
-    /* iOS Dynamic Type: the root takes the reader's body text size (17 px at the default
-       setting), and --u scales the type by it, so the default size stays 16 px.
-       (-webkit-touch-callout: iOS only: macOS Safari's body text is 13 px.) */
+    /* iOS Dynamic Type: the root takes the reader's text size; --u keeps the default at 16 px. */
     @supports (font: -apple-system-body) and (-webkit-touch-callout: none) {
       html { font: -apple-system-body; font-family: system-ui, -apple-system, sans-serif; }
       :root { --u: calc(1rem * 16 / 17); }
     }
 
-    /* ── Glass (iOS 26 Liquid Glass, as far as Safari goes) ──
-       Floating surfaces are a blurred, saturated tint of what lies behind, with a light rim
-       on their edge. Two strengths: "clear" for controls over the map, "regular" (thicker)
-       for anything holding text to read (the sheet, menus, the alert). Safari cannot bend
-       the light behind (SVG refraction in backdrop-filter is Chromium only), so there is no
-       lensing. Where blur is missing, or Reduce Transparency / Increase Contrast is on,
-       they are opaque. Content (the sheet with its lists and calendar, the street card) is never
-       glass: it is opaque, so the map's lines never run through text. */
+    /* ── Glass: blurred tint with a rim; "clear" for controls, "regular" for text; opaque content ── */
     body { --glass: var(--card); --glass-regular: var(--card); --hairline: var(--border);
            --rim: inset 0 0 0 1px var(--border); --blur: none; --sheen: none; }
     @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
       body { --glass: color-mix(in srgb, var(--card) 66%, transparent);
              --glass-regular: color-mix(in srgb, var(--card) 92%, transparent);
              --hairline: color-mix(in srgb, var(--text) 13%, transparent);
-             /* The rim: a bright top edge, a faint outline and a darker lower edge, as light
-                catching glass; the sheen: a soft highlight near the top. */
+             /* The rim (bright top, faint outline, darker bottom) and a sheen near the top. */
              --rim: inset 0 1px 0 rgba(255,255,255,.8), inset 0 -1px 0 rgba(15,23,42,.08), inset 0 0 0 1px rgba(255,255,255,.3);
              --sheen: radial-gradient(120% 90% at 25% -15%, rgba(255,255,255,.6), rgba(255,255,255,0) 60%);
              --blur: blur(16px) saturate(1.8); }
@@ -87,14 +69,15 @@
                   --rim: inset 0 1px 0 rgba(255,255,255,.2), inset 0 -1px 0 rgba(0,0,0,.3), inset 0 0 0 1px rgba(255,255,255,.08);
                   --sheen: radial-gradient(120% 90% at 25% -15%, rgba(255,255,255,.12), rgba(255,255,255,0) 60%); }
     }
-    /* An override, not a condition on the block above: Safari does not know
-       prefers-reduced-transparency, and an unknown query is false. */
+    /* An override: Safari does not know prefers-reduced-transparency. */
+    body.solid, body.solid.dark { --glass: var(--card); --glass-regular: var(--card); --hairline: var(--border);
+                                  --rim: inset 0 0 0 1px var(--border); --blur: none; --sheen: none; }
     @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
       body, body.dark { --glass: var(--card); --glass-regular: var(--card); --hairline: var(--border);
                         --rim: inset 0 0 0 1px var(--border); --blur: none; --sheen: none; }
     }
     /* Clear: controls over the map. Regular: menus and the alert. */
-    :is(#map-ctrl, #place-banner, .area-label, #tabbar) {
+    :is(#map-ctrl, #search-box.open, .area-label, #sheet.retracted #bar) {
       background: var(--sheen), var(--glass); box-shadow: var(--rim), var(--shadow-1);
       -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
     }
@@ -102,9 +85,8 @@
       background: var(--glass-regular); box-shadow: var(--rim), var(--shadow-2);
       -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
     }
-    /* While the map moves (js/map.js toggles body.map-moving on movestart / moveend), the
-       controls over it are not re-blurred every frame: they turn near-opaque instead. */
-    body.map-moving :is(#map-ctrl, #place-banner, .area-label, #sheet.retracted #tabbar) {
+    /* While the map moves (body.map-moving), the controls turn near-opaque instead of re-blurring. */
+    body.map-moving :is(#map-ctrl, #search-box.open, .area-label, #sheet.retracted #bar) {
       background: var(--glass-regular); -webkit-backdrop-filter: none; backdrop-filter: none;
     }
     /* Fills on a surface (iOS's grey control fill, the blue tint); on body, so they follow the theme. */
@@ -148,24 +130,17 @@
     :is(.btn, .map-btn, .round-btn):not(:disabled):active { transform: scale(1.06); }
 
     /* ── App ── */
-    /* Fixed to the full screen so the map runs under the status bar / Dynamic Island.
-       --app-h is the screen height in an iPhone home-screen app (js/core.js), where the
-       viewport units can come up short. In a browser it is the visible height (dvh):
-       Safari clips fixed content at its floating address bar, so a 100vh app would put
-       the cards under it. The page behind is map-colored, which Safari also uses to
-       tint its bars, so nothing white can show at an edge. */
+    /* Fixed to the full screen; --app-h in an iPhone home-screen app (js/core.js), else dvh. */
     html { background: var(--page); } html:has(body.dark) { --page: #121212; }
-    /* Under the status bar: an opaque, map-colored strip fading into the map. iOS 26 blurs a
-       home-screen app's top edge (the status bar and about 40 pt); a fixed bar there is
-       reported to stop it. */
+    /* Under the status bar: an opaque, map-colored strip fading into the map. */
+    body:has(#car-menu:not([hidden])) #toast-container { visibility: hidden; }  /* the menu opens over it */
     #status-strip { position: fixed; z-index: 19; top: 0; left: 0; right: 0; height: var(--inset-t); background: var(--page); pointer-events: none; }
     #status-strip::after { content: ''; position: absolute; top: 100%; left: 0; right: 0; height: min(12px, var(--inset-t));
                            background: linear-gradient(var(--page), transparent); }
     #app-screen { position: fixed; top: 0; left: 0; right: 0; height: var(--app-h, 100vh); }
     /* Inside @supports: an unknown unit in a var() fallback would void the height, not fall back. */
     @supports (height: 100dvh) { #app-screen { height: var(--app-h, 100dvh); } }
-    /* Floating panels take no page gestures (a drag that leaves them must not pan the
-       map or the page); their scrollers allow their own direction back. */
+    /* Floating panels take no page gestures; their scrollers allow their own direction back. */
     #sheet, #map-ctrl { touch-action: none; }
 
     /* ── Map controls: top right, below the status bar (as in Find My) ── */
@@ -173,15 +148,16 @@
     #map-ctrl {
       position: absolute; right: calc(var(--inset-r) + var(--edge)); top: calc(var(--inset-t) + var(--edge)); z-index: 24;
       display: flex; flex-direction: column; align-items: center;
-      border-radius: var(--pill);
+      padding-top: var(--tap); border-radius: calc(var(--tap) / 2);  /* the first place is the search button's */
     }
-    body.placing #map-ctrl { display: none; }
     .map-btn {
       position: relative; width: var(--tap); height: var(--tap); display: flex; align-items: center; justify-content: center;
       color: var(--text); border-radius: var(--pill); font-size: calc(1.1 * var(--u));
     }
     .zoom-btn { display: none; }
-    .map-btn + .map-btn::before { content: ''; position: absolute; top: 0; left: 10px; right: 10px; border-top: 1px solid var(--hairline); }
+    #btn-view[aria-pressed="true"] { color: var(--blue); }
+    .compass { transition: transform .2s; }
+    .map-btn::before { content: ''; position: absolute; top: 0; left: 10px; right: 10px; border-top: 1px solid var(--hairline); }
     /* Layers menu: one switch row per layer, its map color as the key. */
     .lyr-item[aria-checked="true"] .lyr-check { opacity: 1; }
     .lyr-check { margin-left: auto; opacity: 0; color: var(--blue); }
@@ -208,21 +184,7 @@
     .maplibregl-ctrl-bottom-right,
     .maplibregl-ctrl-bottom-left { display: none !important; }
 
-    /* ── Place banner (tap-to-place mode) ── */
-    #place-banner {
-      position: absolute; bottom: calc(var(--sheet-h) + 10px);
-      left: 50%; transform: translate(-50%, var(--lift, 0px));  /* --lift: riding on the moving sheet (js/sheet.js) */
-      z-index: 20; display: none; align-items: center; gap: 8px;
-      color: var(--text);
-      border-radius: var(--pill); padding: 6px 6px 6px 16px;
-      font-size: var(--fs-md); font-weight: 600;
-      white-space: nowrap; pointer-events: auto;
-    }
-    #place-banner.active { display: flex; }
-    #place-banner-text { display: flex; align-items: center; gap: 6px; }
-
-    /* A long press on the map: after 150 ms (a tap or a pan stays clear of it) a ring at the
-       finger fills until the "Add here" menu opens at 500 ms (js/data.js). */
+    /* A long press on the map: a ring at the finger fills from 150 ms to 500 ms (js/data.js). */
     #press-ring { position: fixed; z-index: 199; width: 44px; height: 44px; transform: translate(-50%, -50%) rotate(-90deg);
                   pointer-events: none; animation: press-show .08s .15s both; }
     #press-ring svg { width: 100%; height: 100%; fill: none; stroke-width: 3; }
@@ -233,9 +195,7 @@
     @keyframes press-fill { to { stroke-dashoffset: 0; } }
 
     /* ── Pop-up menus: "Add here" (right-click / long press) and "+" ── */
-    /* As iOS 26 menus: regular glass with round rows and no lines between them; a line
-       between groups. Each time one shows it grows out of its button or the finger
-       (transform-origin, from JS) with a small spring. */
+    /* Regular glass, round rows; each grows out of its button or the finger with a spring. */
     .pop-menu {
       position: fixed; z-index: 200; padding: 6px; border-radius: var(--r-menu); min-width: 210px; animation: menu-in .28s var(--spring);
       max-height: calc(100dvh - 16px); overflow-y: auto; overscroll-behavior: contain;
@@ -244,17 +204,24 @@
     /* Closing: it shrinks back toward its button as it fades (js/ui.js closeMenu). */
     .pop-menu.closing { pointer-events: none; animation: menu-out .12s ease-in forwards; }
     @keyframes menu-out { to { opacity: 0; transform: scale(.85); } }
-    #search-box { width: min(300px, calc(100vw - 2 * var(--edge))); }
-    #search-box .field { width: 100%; min-height: var(--tap); }
-    #search-box .search-msg { padding: 6px 8px 2px; font-size: var(--fs-sm); color: var(--urg-today); }
+    /* Search: the controls' first button; open, it grows left into a field over the street card. */
+    #search-box { position: absolute; z-index: 24; top: calc(var(--inset-t) + var(--edge)); right: calc(var(--inset-r) + var(--edge));
+                  display: flex; align-items: center; width: var(--tap); height: var(--tap); border-radius: var(--pill);
+                  transition: width .35s var(--sheet-ease); }
+    #search-box.open { width: min(440px, calc(100% - var(--inset-l) - var(--inset-r) - 2 * var(--edge))); }
+    #btn-search { flex: none; width: var(--tap); height: var(--tap); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--text); }
+    #search-box .field { flex: 1; min-width: 0; min-height: var(--tap); padding: 0; background: none; border: 0; box-shadow: none; outline: none;
+                         opacity: 0; visibility: hidden; transition: opacity .2s, visibility .2s; }  /* closed: takes no taps */
+    #search-box.open .field { padding-right: 14px; opacity: 1; visibility: visible; transition: opacity .2s; }  /* focusable at once */
+    #search-box .search-msg { position: absolute; top: calc(100% + 6px); left: 0; padding: 6px 12px; border-radius: var(--pill);
+                              background: var(--glass-regular); box-shadow: var(--shadow-1); font-size: var(--fs-sm); color: var(--urg-today); }
     #search-box .search-msg:empty { display: none; }
     .ctx-item { display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--tap); padding: 0 12px;
                 border-radius: calc(var(--r-menu) - 6px); text-align: left; font-size: var(--fs-lg); }
     .ctx-item:hover, .ctx-item:focus-visible { background: var(--fill); }
     .pop-menu hr { height: 0; margin: 5px 12px; border: none; border-top: 1px solid var(--hairline); }  /* a group break */
 
-    /* ── Sections (as iOS grouped lists), on every tab: a small caps label over a rounded
-       box holding text (.sec) or tappable rows (.sec.rows); a muted note under or in one. ── */
+    /* ── Sections: a label over a rounded box of text (.sec) or rows (.sec.rows) ── */
     .sec-label { margin: 8px 14px 0; font-size: var(--fs-xs); font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
     .sec { display: flex; flex-direction: column; gap: 3px; padding: 12px 16px; background: var(--group); border-radius: var(--r-group);
            font-size: var(--fs-md); line-height: 1.4; }
@@ -286,30 +253,21 @@
     .seg button { position: relative; flex: 1; min-height: 36px; color: var(--text); border-radius: var(--pill); font-size: var(--fs-md); font-weight: 400;
                   transition: background-color .2s, box-shadow .2s; }
     .seg button::after { content: ''; position: absolute; inset: -6px 0; }  /* 44 px tall to the finger (over the control's padding) */
-    .seg button[aria-checked="true"] { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.2); font-weight: 600; }
+    .seg button:is([aria-checked="true"], [aria-selected="true"]) { background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.2); font-weight: 600; }
 
-    /* ── Sheet (as in Find My) ──
-       Phone: at the bottom, its height one of three detents (js/sheet.js), dragged by the
-       grabber, the tab bar, a tab's header or its content. It floats clear of the screen's
-       edges, and its bottom corners and the tab bar's ends share the screen corners' centers
-       (concentric: one gap along the sides, the bottom and around the corners):
-         sheet radius = --screen-r - the sheet's gap; tab bar radius = --screen-r - the bar's gap.
-       The top corners are smaller (32 px); the header's buttons sit under the grabber. --m (js/sheet.js) takes it all from open (0) to hidden
-       (1), following the finger while dragged: the content fades, and the sheet closes in on
-       the tab bar (56 px, ends 28 px round) to become its capsule.
-       Desktop: a panel on the left, the calendar's height, with the tabs as a segmented control. */
+    /* ── Sheet: phone, at the bottom, closing in on its bar as --m goes 0 -> 1 (js/sheet.js); desktop, a left panel ── */
     #sheet {
       --m: 0;
       --g-open: 8px;                          /* the open sheet's gap to the screen's edges */
-      --g-hid: calc(var(--screen-r) - 28px);  /* hidden: the tab bar's gap */
-      --tb-in: 14px;                          /* open: the tab bar's inset, as the content's */
+      --g-hid: calc(var(--screen-r) - 28px);  /* hidden: the bar's gap */
+      --tb-in: 14px;                          /* open: the bar's inset, as the content's */
       --sheet-gap: calc(var(--g-open) + (var(--g-hid) - var(--g-open)) * var(--m));
       --bar-gap: calc(var(--g-open) + var(--tb-in) + (var(--g-hid) - var(--g-open) - var(--tb-in)) * var(--m));
       --sheet-r: calc(var(--screen-r) - var(--sheet-gap));
       --bar-r: calc(var(--screen-r) - var(--bar-gap));
       --bar-in: calc(var(--bar-gap) - var(--sheet-gap));
       --r-top: min(32px, var(--sheet-r));
-      --bar-space: calc(2 * var(--bar-r) + var(--bar-in) + 12px);  /* the content's room for the tab bar */
+      --bar-space: calc(2 * (var(--screen-r) - var(--g-open)) - var(--tb-in) + 8px);  /* the bar's room under the content */
       position: absolute; left: var(--sheet-gap); right: var(--sheet-gap); bottom: var(--sheet-gap); z-index: 25; height: 220px;
       display: flex; flex-direction: column; overflow: clip;
       background: var(--card); border-radius: var(--r-top) var(--r-top) var(--sheet-r) var(--sheet-r);
@@ -319,94 +277,91 @@
     }
     /* The open and hidden gaps in px, for js/sheet.js (sheetGap). */
     #sheet-probe { position: absolute; visibility: hidden; pointer-events: none; width: var(--g-open); height: var(--g-hid); }
-    /* Moving (js/sheet.js _show): laid out open, whatever --m; the height and the closing in
-       on the tab bar are drawn by transforms and clip paths, so no frame takes a layout. Its
-       motion is all from JS: no transitions here. */
+    /* Moving (js/sheet.js _show): laid out open; transforms and clip paths draw the motion. */
     #sheet.dragging { --sheet-gap: var(--g-open); --bar-gap: calc(var(--g-open) + var(--tb-in)); }
-    #sheet.dragging :is(.tab, #sheet-grabber) { transition: none; }
+    #sheet.dragging :is(.tab, #tabs, #sheet-grabber) { transition: none; }
     /* The content fades out first, and back in once the sheet has mostly opened. */
-    .tab, #sheet-grabber { opacity: clamp(0, 1 - 3 * var(--m), 1); transition: opacity .25s .15s; }
+    .tab, #tabs, #sheet-grabber { opacity: clamp(0, 1 - 3 * var(--m), 1); transition: opacity .25s .15s; }
     #sheet.retracted { pointer-events: none; }
-    #sheet.retracted :is(.tab, #sheet-grabber) { visibility: hidden; transition: opacity .15s, visibility 0s .15s; }
-    /* 24 px tall, over the headers' top padding (their buttons start below it). */
-    #sheet-grabber { position: absolute; z-index: 1; top: 0; left: 50%; width: 96px; height: 24px; transform: translateX(-50%);
+    #sheet.retracted :is(.tab, #tabs, #sheet-grabber) { visibility: hidden; transition: opacity .15s, visibility 0s .15s; }
+    /* The whole top strip, 24 px tall, over the headers' top padding (their buttons start below it). */
+    #sheet-grabber { position: absolute; z-index: 1; top: 0; left: 0; width: 100%; height: 24px;
                      display: flex; align-items: center; justify-content: center; cursor: grab; }
     #sheet-grabber span { width: 36px; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text) 28%, transparent); }
-    .tab { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+    #tabs { margin: 24px 14px 0; }
+    .tab { flex: 1 1 auto; min-height: 0; margin-bottom: var(--bar-space); display: flex; flex-direction: column; }
     /* A tab's content fades in when it is chosen (js/sheet.js showTab). */
     .tab.tab-in { animation: fade-in .12s ease-out; }
     @keyframes fade-in { from { opacity: 0; } }
-    /* An item's page slides in from the right, and the list back from the left, as iOS
-       navigation does (js/markers.js applySelection). */
+    /* An item's page slides in from the right, the list back from the left. */
     #tab-saved.push-in :is(.tab-title, #cars-panel) { animation: push-in .22s var(--sheet-ease); }
     #tab-saved.pop-in :is(.tab-title, #cars-panel) { animation: pop-in .22s var(--sheet-ease); }
     @keyframes push-in { from { opacity: 0; transform: translateX(32px); } }
     @keyframes pop-in { from { opacity: 0; transform: translateX(-32px); } }
     /* The calendar stays laid out (unseen) under the other tabs: it sets the sheet's heights (js/calendar.js calFit). */
-    #tab-calendar[hidden] { display: flex !important; visibility: hidden; position: absolute; inset: 0; }  /* over the global [hidden] */
+    #tab-calendar[hidden] { display: flex !important; visibility: hidden; position: absolute; inset: 68px 0 0; }  /* over the global [hidden]; under the tabs */
     /* Buttons 14 px from the sides and under the grabber (24 px); the title on their line. */
     .tab-head {
-      flex: none; display: flex; align-items: center; gap: 4px; height: 68px;
-      padding: 24px 14px 8px 20px; user-select: none;
+      flex: none; display: flex; align-items: center; gap: 4px; height: 52px;
+      padding: 4px 14px 4px 20px; user-select: none;
     }
     /* An item's page: ‹ back to the list before its title (as an iOS navigation bar). */
     .tab-head:has(#btn-item-back:not([hidden])) { padding-left: 14px; gap: 8px; }
     .tab-title { flex: 1; min-width: 0; font-size: var(--fs-title); font-weight: 700; letter-spacing: -.01em;
                  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; outline: none; }
     .tab-title[contenteditable="true"] { cursor: text; border-bottom: 2px solid var(--blue); user-select: text; }
-    /* The content scrolls under the glass tab bar; its padding lets the last row clear it. */
     .tab-body {
       flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom;
-      padding: 0 14px var(--bar-space); display: flex; flex-direction: column; gap: 8px; font-size: var(--fs-md);
+      padding: 0 14px 12px; display: flex; flex-direction: column; gap: 8px; font-size: var(--fs-md);
     }
+    /* Scrolled (js/sheet.js): rows fade under the header, no divider (the iOS scroll edge effect). */
+    .tab-body.scrolled { -webkit-mask-image: linear-gradient(transparent, #000 14px); mask-image: linear-gradient(transparent, #000 14px); }
     :is(.head-btn, .round-btn) { flex: none; position: relative; display: flex; align-items: center; justify-content: center; }
     .head-btn { color: var(--muted); }
-    .text-btn { min-height: var(--tap); padding: 0 8px; color: var(--tint-fg); font-size: var(--fs-lg); font-weight: 600; }
+    .text-btn { min-height: var(--tap); padding: 0 8px; color: var(--text); font-size: var(--fs-lg); font-weight: 600; }
     .round-btn { width: 36px; height: 36px; border-radius: 50%; color: var(--text); font-size: calc(1.1 * var(--u)); background: var(--fill); }
     .round-btn::after { content: ''; position: absolute; inset: -4px; }  /* 44 pt touch target */
     #btn-add, #btn-item-more { color: var(--blue); }
-    /* Tab bar (iOS 26): a glass capsule at the sheet's foot, 14 px in when open (the content's
-       edge), icon over label, the selected tab in blue on a pill that slides to it (--i: the
-       selected tab's index, from JS); the pill's 48 px stay concentric with the bar's ends.
-       A red dot on Saved: a car must move today. */
-    #tabbar {
+    /* The bar: the sheet's foot, or all of it once closed (then glass). */
+    #bar {
       --pad: calc(var(--bar-r) - 24px);
-      position: absolute; left: var(--bar-in); right: var(--bar-in); bottom: var(--bar-in); height: calc(2 * var(--bar-r));
-      display: flex; padding: var(--pad); border-radius: var(--pill);
-      box-shadow: var(--rim), inset 0 0 0 1px var(--hairline), 0 4px 16px rgba(0,0,0,.1);  /* on the sheet: its hairline */
+      z-index: 2; position: absolute; left: var(--bar-in); right: var(--bar-in); bottom: var(--bar-in); height: calc(2 * var(--bar-r));
+      display: flex; gap: 8px; padding: var(--pad); border-radius: var(--pill); touch-action: none; user-select: none;
     }
-    #sheet.retracted #tabbar { pointer-events: auto; }
-    #tabbar::before {
-      content: ''; position: absolute; top: var(--pad); bottom: var(--pad); left: var(--pad);
-      width: calc((100% - 2 * var(--pad)) / 3); border-radius: var(--pill);
-      background: var(--fill);
-      transform: translateX(calc(var(--i, 0) * 100%));
-      transition: transform .25s cubic-bezier(.2, .8, .2, 1);
+    #sheet:not(.retracted) #bar { padding-inline: 0; }
+    /* Dragged, it rides over the content: backed. */
+    #sheet.dragging #bar::before { content: ''; position: absolute; z-index: -1; inset: -8px calc(-1 * var(--bar-in)) -40px; background: var(--card); }
+    #sheet.retracted #bar { pointer-events: auto; }
+    #bar > button { min-width: 0; min-height: 48px; border-radius: var(--pill); }
+    .bar-main { flex: 1; font-size: calc(1.05 * var(--u)); font-weight: 700; white-space: nowrap; }
+    .bar-car ~ .bar-main { flex: none; padding: 0 16px; font-size: var(--fs-lg); }
+    .bar-round { flex: none; width: 48px; display: grid; place-items: center; background: var(--fill); font-size: calc(1.15 * var(--u)); }
+    .bar-car { flex: 1; display: flex; align-items: center; gap: 8px; padding: 0 12px 0 8px; background: var(--fill); text-align: left; }
+    .bar-words { min-width: 0; line-height: 1.2; }
+    .bar-words > * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .bar-words small { font-size: var(--fs-xs); color: var(--muted); }
+    .bar-words b { font-size: var(--fs-lg); font-weight: 700; }
+    /* Placing: the sides, each edged in its line's color, with its verdict. */
+    .bar-side { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0 8px;
+                line-height: 1.2; background: var(--fill); box-shadow: inset 0 0 0 2.5px var(--c); }
+    .bar-side b { font-size: var(--fs-lg); }
+    .bar-side small { max-width: 100%; font-size: var(--fs-2xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    @media (max-width: 350px) {
+      .bar-car { padding: 0 6px 0 12px; } .bar-car .ce-dot { display: none; } .bar-words b { font-size: var(--fs-sm); letter-spacing: -.02em; }
+      #bar { gap: 5px; } .bar-round { width: 44px; } .bar-car ~ .bar-main { padding: 0 9px; }
+      .bar-side { padding: 0 1px; } .bar-side small { letter-spacing: -.03em; }
     }
-    #tabbar [role="tab"] {
-      flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      gap: 1px; min-height: 48px; border-radius: var(--pill); font-size: var(--fs-xs); font-weight: 600; color: var(--text);
-    }
-    #tabbar [role="tab"] svg.ic { width: 24px; height: 24px; }
-    #tabbar [aria-selected="true"] { color: var(--tint-fg); }
-    /* A "!" on it, so it reads as a warning (not color alone); tomorrow's is a ring. */
-    .tab-badge { position: absolute; top: 2px; left: calc(50% + 6px); width: 14px; height: 14px; border-radius: 50%;
-                 display: grid; place-items: center; font: 800 11px/1 system-ui, sans-serif; font-style: normal; color: #fff;
-                 background: var(--urg-today); box-shadow: 0 0 0 2px var(--card); }
-    .tab-badge.soon { background: var(--card); color: var(--urg-tomorrow); box-shadow: inset 0 0 0 2px var(--urg-tomorrow), 0 0 0 2px var(--card); }
-    /* Saved: the verdict line, then one grouped list of cars and homes (as Find My's
-       Items list); an open item hides the rest and shows its own page. */
-    #saved-summary .note { margin: 0; font-size: var(--fs-md); }
+    /* Saved's "!" (not color alone); tomorrow's is a ring. */
+    .tab-badge { display: inline-grid; place-items: center; width: 14px; height: 14px; margin-left: 5px; border-radius: 50%; vertical-align: 1px;
+                 font: 800 11px/1 system-ui, sans-serif; font-style: normal; color: #fff; background: var(--urg-today); }
+    body.dark .tab-badge { color: var(--card); }
+    .tab-badge.soon { background: none; color: var(--urg-tomorrow); box-shadow: inset 0 0 0 2px var(--urg-tomorrow); }
+    /* Saved: one grouped list of cars and homes; an open item shows its own page. */
     #saved-summary { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-md); font-weight: 600; }
     #saved-summary:empty { display: none; }
-    /* Nothing saved: what saving does, and the two ways to start. */
+    /* Nothing saved: adding a home (the bar parks a car). */
     .empty-saved { display: flex; flex-direction: column; gap: 12px; padding: 4px 0; font-weight: 400; }
-    .empty-saved .note { margin: 0 2px; font-size: var(--fs-md); }
-    .empty-btns { display: flex; flex-wrap: wrap; gap: 8px; }
-    .empty-btns .btn { flex: 1 1 8em; }
-    body.placing .empty-btns { display: none; }  /* the banner's "Set here" is the one action */
     .urg-today { color: var(--urg-today); } .urg-tomorrow { color: var(--urg-tomorrow); }
-    .urg-safe { color: var(--urg-safe); } .urg-check { color: var(--urg-check); } .urg-none { color: var(--muted); }
     /* Legend swatch: the map's line color and thickness (today thickest), Check sign dashed. */
     .lg { display: inline-block; width: 16px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
     .lg-today { background: var(--line-today); } .lg-tomorrow { background: var(--line-tomorrow); }
@@ -434,14 +389,9 @@
     /* The verdict: colored words with an icon (never color alone), no tinted row. */
     .ce-status { flex: none; display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
     .ce-detail { display: flex; flex-direction: column; gap: 6px; }
-    /* A car's actions under its verdict: Update to my location, Add to calendar (side by
-       side; one over the other when they do not fit). */
-    .ce-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-    .ce-actions .btn { flex: 1 1 auto; padding: 0 14px; white-space: nowrap; }
     .car-entry:not(.selected) .ce-detail { display: none; }
 
-    /* An item's page: its name is the tab's title; under it the verdict and the address,
-       the one action, then its sections. */
+    /* An item's page: the verdict and address under its title, then its sections. */
     #cars-panel.item-open #saved-summary, #cars-panel.item-open .car-entry:not(.selected) { display: none; }
     #cars-panel.item-open #item-list { background: none; border-radius: 0; overflow: visible; }
     /* The status card: the verdict in large words over the address, tinted when the car must move. */
@@ -481,8 +431,7 @@
     .ce-rule span { color: var(--muted); }
     .ce-rule.warn { color: var(--urg-tomorrow); }
 
-    /* ── Confirmation (as an iOS 26 alert): text to the left, capsule buttons side by side;
-       it springs in from slightly larger. ── */
+    /* ── Confirmation (as an iOS 26 alert) ── */
     #confirm-dialog { margin: auto; width: min(300px, calc(100vw - 40px)); padding: 22px 18px 18px; border: none;
                       border-radius: var(--r-alert); color: var(--text); }
     #confirm-dialog[open] { animation: alert-in .35s var(--spring); }
@@ -495,53 +444,52 @@
                        background: var(--fill); color: var(--text); }
     .dlg-btns .dlg-danger { color: var(--urg-today); }
 
-    /* ── Calendar tab: one week (small sheet) unfolding into the month view ── */
-    #ic-cal { padding-bottom: calc(var(--bar-space) - 8px); gap: 0; overflow: hidden; }
+    /* ── Calendar tab ── */
+    #ic-cal { padding-bottom: 0; gap: 0; overflow: hidden; }
     .muted { color: var(--muted); }  /* secondary text: loading, ended, the other side */
 
-    /* ── Street card: what applies on the street at the target (js/signs.js): the street's
-       name (a broom when it has sweeping), the sweeping rows, a hairline, the rules; one row
-       each of at most two lines: a mark (a sweeping side's bar in its map line color, one
-       bar down all of a side's rows; a rule's glyph), the text, and a muted detail. Top
-       left, under the status bar. ── */
+    /* ── Street card at the target (js/signs.js): name, a verdict per side; opened: schedules, seven days, rules ── */
+    /* Top left, up to the map controls. */
     #signs {
-      position: absolute; z-index: 21; top: calc(var(--inset-t) + var(--edge)); left: var(--edge);
-      pointer-events: none; transition: opacity .12s;
+      position: absolute; z-index: 21; top: calc(var(--inset-t) + var(--edge)); left: calc(var(--inset-l) + var(--edge));
+      right: calc(var(--inset-r) + 2 * var(--edge) + var(--tap)); pointer-events: none; transition: opacity .12s;
     }
-    /* Off a street it fades out (then hides, js/signs.js), and fades in on the next one. */
-    #signs.sc-out { opacity: 0; }
+    /* Off a street it fades out (then hides, js/signs.js), and fades in on the next one; under the open search it hides. */
+    #signs.sc-out, body.searching #signs { opacity: 0; }
+    body.searching #signs { visibility: hidden; }
     #signs.sc-in { animation: fade-in .12s; }
-    /* At least 200 px wide, so it keeps a steady size from street to street. */
-    .sc { display: flex; flex-direction: column; gap: 5px; width: max-content; min-width: 200px; padding: 8px 10px 9px;
-          max-width: min(260px, calc(100vw - 3 * var(--edge) - var(--tap) - var(--inset-l) - var(--inset-r)));  /* clear of the map buttons */
-          border-radius: var(--r-md); background: var(--card); color: var(--text); box-shadow: inset 0 0 0 1px var(--hairline), var(--shadow-1);
-          font-size: var(--fs-md); line-height: 1.3; }  /* read walking to the car: rows 12.8 px, labels from 10.6 px */
+    .sc { position: relative; display: flex; flex-direction: column; gap: 6px; padding: 10px 14px 12px; border-radius: calc(var(--tap) / 2);
+          background: var(--glass-regular); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+          box-shadow: var(--rim), var(--shadow-1); color: var(--text); font-size: var(--fs-md); line-height: 1.3; }
+    .sc:has(.sc-more) { pointer-events: auto; cursor: pointer; }
     .sc-head { display: flex; align-items: center; gap: 6px; }
-    .sc-when { flex: none; margin-left: auto; padding: 1px 6px; border-radius: var(--pill); color: #fff; font-size: var(--fs-xs); font-weight: 700; }
-    .sc-street { min-width: 0; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
-                 white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .sc-row { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 6px; }
-    .sc-row > .sc-text { flex: 1 1 6em; }  /* large text: under the side's name once 6em no longer fit beside it */
-    .sc-side { flex: none; min-width: 3.1em; padding-top: 1px; font-size: var(--fs-xs); font-weight: 600; color: var(--muted); }
-    .sc-side.ghost { visibility: hidden; }  /* a side's next row: its text lines up with the first */
-    .sc-mark { flex: none; }
-    .sc-bar { align-self: stretch; width: 3px; border-radius: 2px; }
-    /* A side's next row: its bar runs on from the one above, across the 5 px row gap. */
-    .sc-cont .sc-bar { margin-top: -5px; border-top-left-radius: 0; border-top-right-radius: 0; }
-    .sc-row:has(+ .sc-cont) .sc-bar { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
-    .sc-glyph { display: flex; color: var(--k); }
-    .sc-glyph svg.ic { width: 16px; height: 16px; }
-    body.dark .sc-permit { color: color-mix(in srgb, var(--k) 75%, #fff); }  /* a dark area color, readable on the dark card */
-    .sc-rule { border: none; height: 1px; margin: 1px 0; background: var(--hairline); }
-    .sc-text { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+    .sc-street { flex: 1; min-width: 0; font-size: var(--fs-lg); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sc-more { display: flex; color: var(--muted); }
+    .sc-more svg.ic { transform: rotate(90deg); transition: transform .2s; }
+    .sc-more[aria-expanded="true"] svg.ic { transform: rotate(-90deg); }
+    .sc-row { display: flex; align-items: flex-start; gap: 0 8px; }
+    .sc-bar { flex: none; align-self: stretch; width: 4px; border-radius: 2px; }
+    .sc-side { flex: none; min-width: 3em; padding-top: .15em; font-size: var(--fs-md); font-weight: 600; color: var(--muted); }
+    .sc-text { flex: 1 1 6em; min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+    .sc-verdict { font-size: calc(1.02 * var(--u)); font-weight: 700; }
     .sc-detail { font-weight: 400; color: var(--muted); }
+    .sc-side-row .sc-detail { display: block; }
     .sc-time { white-space: nowrap; }  /* "7–9AM" never breaks */
-    /* Short screens: the card would cover the target; it keeps its first two rows (js/signs.js). */
-    #signs.compact :is(.sc-row ~ .sc-row ~ .sc-row, .sc-rule, .sc-rule ~ .sc-row) { display: none; }
+    .sc-glyph { flex: none; display: flex; color: var(--k); }
+    .sc-glyph svg.ic { width: 17px; height: 17px; }
+    body.dark .sc-permit { color: color-mix(in srgb, var(--k) 75%, #fff); }  /* a dark area color, readable on the dark card */
+    div.sc-x { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid var(--hairline); }
+    div.sc-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0; text-align: center; }
+    .sc-week > span { display: flex; flex-direction: column; align-items: center; min-height: 47px; }
+    .sc-week small { font-size: var(--fs-2xs); color: var(--muted); }
+    .sc-week span > b { min-width: 25px; line-height: 25px; font-weight: 500; font-variant-numeric: tabular-nums; }
+    .sc-week .wk-now > b { border-radius: 50%; background: var(--text); color: var(--card); font-weight: 700; }
+    .wk-now .cal-bar { color: var(--urg-today); } .wk-next .cal-bar { color: var(--urg-tomorrow); }
+    #signs.compact .sc-x { display: none; }  /* it would cover the target (js/signs.js) */
 
     /* ── Area labels (zoomed out): one per available area; a click flies to it ── */
     .area-label {
-      width: auto; margin: 0; padding: 8px 16px; border-radius: var(--pill);
+      width: auto; min-height: var(--tap); margin: 0; padding: 8px 16px; border-radius: var(--pill);
       color: var(--text); font-size: var(--fs-md); font-weight: 700;
     }
 
@@ -551,20 +499,16 @@
       min-width: 0; border-radius: var(--r-sm); font-size: var(--fs-sm); line-height: 1.15; color: var(--text);
       font-variant-numeric: tabular-nums; scroll-snap-align: start;
     }
-    /* Days outside the month in the header (.cal-out, js/calendar.js): muted digits; in the
-       month view, light digits without the street tint or dots (today's red or amber stays).
-       Street days: soft tiles, a light tint of the clear color; red today, amber tomorrow
-       (as on the map and the street card), tinted with the date in that color. */
+    /* Days outside the month (.cal-out): muted; street days tinted, red today, amber tomorrow. */
     .cal-out { color: var(--muted); }
-    #ic-cal:not(.cal-small) .cal-out:not(.sw-now, .sw-next) { background: none; }
-    #ic-cal:not(.cal-small) .cal-out:not(.sw-now, .sw-next) :is(.cal-dots, .cal-bar) { visibility: hidden; }
-    /* A street day: a bar under the date (3:1 on the sheet) in the clear color; red today,
-       amber tomorrow, on a tint with the date in that color. */
-    .cal-bar { display: none; width: 14px; height: 3px; margin-top: 2px; border-radius: 2px; background: var(--urg-safe); }
-    .sw-day .cal-bar { display: block; }
+    /* A street day: a bar under the date, a part per side (js/calendar.js barHTML), red today, amber tomorrow. */
+    .cal-bar { display: flex; gap: 2px; width: 22px; height: 3px; margin-top: 2px; color: var(--urg-safe); }
+    .cal-bar b { flex: 1; border-radius: 2px; background: currentColor; }
+    .cal-bar .off { background: none; }
+    .cal-street { height: 4px; border-radius: 2px; background: var(--urg-safe); vertical-align: 3px; }
     .sw-now  { background: color-mix(in srgb, var(--urg-today) 15%, transparent);    color: var(--urg-today); font-weight: 700; }
     .sw-next { background: color-mix(in srgb, var(--urg-tomorrow) 15%, transparent); color: var(--urg-tomorrow); font-weight: 700; }
-    :is(.sw-now, .sw-next) .cal-bar { background: currentColor; }
+    :is(.sw-now, .sw-next) .cal-bar { color: inherit; }
     /* Today: its date on a disc. Selected: a ring in the day's text color. */
     .sw-today .cal-n { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%;
                        background: var(--text); color: var(--card); font-weight: 700; }
@@ -578,27 +522,18 @@
     .cal-past :is(.cal-dots, .cal-bar) { opacity: .5; }
 
     .cal-nav { width: var(--tap); height: var(--tap); font-size: calc(1.15 * var(--u)); color: var(--tint-fg); }
-    /* One grid of weeks for both views: it fills what the sheet leaves (the sheet's heights
-       fit whole weeks), down to the one week the small sheet shows; then it neither scrolls
-       nor shows the day details (a swipe steps a week, js/calendar.js). */
+    /* One grid of weeks for both views, filling what the sheet leaves (js/calendar.js). */
     :is(.cal-wds, .cal-grid) { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; }
     .cal-wds { flex: none; font-size: var(--fs-2xs); letter-spacing: .04em; color: var(--muted); font-weight: 600; padding-bottom: 2px; }
     .cal-scroll { flex: 1 1 0; min-height: 40px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
                   scroll-snap-type: y mandatory; scrollbar-width: none; }
-    #ic-cal.cal-small .cal-scroll { overflow-y: hidden; touch-action: none; scroll-snap-type: none; }  /* hidden weeks are no snap points */
-    #ic-cal.cal-folded .cal-day:not(.cal-on) { visibility: hidden; }
-    /* Dragged up, the weeks below unfold under the finger (those above stay hidden). */
-    #sheet.dragging #tab-calendar:not([hidden]) .cal-near { visibility: visible; }
     .cal-grid { grid-auto-rows: 40px; }
     .cal-mo { position: absolute; top: 1px; left: 0; right: 0; font-style: normal; font-size: var(--fs-2xs); line-height: 1; font-weight: 700; color: var(--muted); text-transform: uppercase; }
     .cal-day:has(> .cal-mo) { padding-top: 9px; }  /* the date clears its month's name */
     .sw-now .cal-mo, .sw-next .cal-mo { color: inherit; }
-    /* The selected day: a grouped box of rows (a car, a home, a holiday); a fixed height
-       (one row or the Add car button on a phone, two on a desktop; more scroll), so the
-       sheet's heights stay put. */
+    /* The selected day's rows, at a fixed height so the sheet's heights stay put. */
     .cal-detail { flex: none; height: 36px; margin-top: 8px; overflow-y: auto;
                   display: flex; flex-direction: column; gap: 6px; font-size: var(--fs-sm); line-height: 1.3; }
-    .cal-detail:has(> .cal-empty) { overflow: visible; }  /* the button's touch margin runs past the box, unscrolled */
     .cal-rows { flex: none; display: flex; flex-direction: column; background: var(--group); border-radius: var(--r-md); }
     .cal-row { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 12px; }
     .cal-row + .cal-row { border-top: 1px solid var(--hairline); }
@@ -608,15 +543,10 @@
     .cal-rr.muted { font-weight: 400; }
     .cal-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin: 0 3px 0 2px; }
     .cal-key-hol { width: auto; height: auto; font-size: var(--fs-sm); line-height: 1; color: var(--muted); text-decoration-color: currentColor; }  /* a struck date, as the grid's */
-    /* Nothing saved at all: the button to add a car. */
-    .cal-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; padding: 0 4px; }
     /* A car's mark is round, a home's pickup square (the dots above, the keys here). */
     :is(.cal-dot, .cal-key).cal-round { border-radius: 50%; }
     :is(.cal-dot, .cal-key).cal-square { border-radius: 1px; }
-    /* ── Map pins (MapLibre HTML markers): the item's line glyph in its color (--pin, set
-       from JS: the car's color or --home), tinted inside, on an outline (--pin-halo) that
-       sets it off the map (js/markers.js draws the glyph twice). Selected: larger, on a
-       glow in its color. ── */
+    /* ── Map pins: the item's glyph in its color (--pin) on a halo; selected: larger, on a glow ── */
     .pin {
       display: flex; align-items: center; justify-content: center; width: 1em; height: 1em; font-size: 30px;
       background: none; color: var(--pin); --icon-tint: .28; filter: drop-shadow(0 1px 2px rgba(0,0,0,.3));
@@ -630,7 +560,6 @@
                             transform: translateX(-50%); border-radius: 50%; background: color-mix(in srgb, var(--pin) 35%, transparent); }
     /* A found address: a blue pin there (the target goes to its curb, js/ui.js). */
     .pin.search-pin { --pin: var(--blue); font-size: 26px; pointer-events: none; }
-    /* The spot a new car is being named at: its pin to be, faded. */
     /* You are here: a blue dot, and the fix's accuracy as a halo (--halo: diameter, from JS). */
     .here { width: 18px; height: 18px; pointer-events: none; }  /* MapLibre positions it (absolute) */
     .here-dot, .here-halo { position: absolute; left: 50%; top: 50%; border-radius: 50%; transform: translate(-50%, -50%); }
@@ -642,6 +571,8 @@
     @keyframes spin { to { transform: rotate(360deg); } }
 
     /* ── Dark mode ── */
+    /* The 3D button's blue at 3:1 on the dark card. */
+    body.dark #btn-view[aria-pressed="true"] { color: #93b4f8; }
     body.dark {
       --card: #1e293b; --text: #e2e8f0;
       --muted: #a8b3c4; --border: #334155;  /* muted 4.7:1 on the card's red tint */
@@ -651,14 +582,14 @@
       --pin-halo: #111418;
       --toast-bg: #e2e8f0; --toast-fg: #0f172a; --toast-err: #fecaca; --toast-btn: rgba(15,23,42,.12);
       /* On the dark land (#1d232b): today 6.3:1, tomorrow 8.5:1, check 3.5:1, clear 3.3:1, none 1.8:1. */
-      --line-today: #ff7a7a; --line-tomorrow: #f2b33d; --line-safe: #3a7f55; --line-check: #6b7787; --line-none: #626c7a;
+      --line-today: #ff7a7a; --line-tomorrow: #f2b33d; --line-safe: #6b7480; --line-check: #6b7787; --line-none: #3f4650;
     }
 
     /* ── Toast notifications ── */
     #toast-container {
       position: fixed; bottom: calc(var(--sheet-h) + 12px);
       left: var(--edge); right: var(--edge);
-      z-index: 9999; display: flex; flex-direction: column; gap: 8px;
+      z-index: 190; display: flex; flex-direction: column; gap: 8px;
       pointer-events: none; align-items: center;
     }
     .toast {
@@ -675,19 +606,16 @@
     .toast-btn { position: relative; min-height: 32px; padding: 0 10px; border-radius: var(--pill); font-weight: 700;
                  background: var(--toast-btn); color: inherit; }
 
-    /* Offline, can't reach the server: a chip at the top of the map. */
-    /* Under the street card (--signs-h: its height and a gap, from js/signs.js), never over it. */
+    /* Offline, can't reach the server: a chip under the street card. */
     #net-chip { position: absolute; z-index: 22; top: calc(var(--inset-t) + var(--edge) + var(--signs-h, 0px)); left: calc(var(--inset-l) + var(--edge));
                 padding: 6px 12px; border-radius: var(--pill); background: var(--toast-bg); color: var(--toast-fg);
                 font-size: var(--fs-md); font-weight: 600; box-shadow: var(--shadow-1); pointer-events: none; }
     @keyframes toast-in  { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
     @keyframes toast-out { from { opacity: 1; } to { opacity: 0; } }
 
-    /* ── Center target (tiny always-on dot marking the point the signs read) ──
-       At the center of the map area the sheet leaves free (--pad-*: the map's padding, from JS);
-       moved by a transform, so following the sheet takes no layout. */
+    /* ── Center target: at the center of the free map area (--pad-l, --pad-y: js/sheet.js), over the pins ── */
     #center-crosshair {
-      position: absolute; top: 50%; transform: translate(-50%, calc(-50% - var(--pad-b, 0px) / 2));
+      position: absolute; top: 50%; transform: translate(-50%, calc(-50% - var(--pad-y, 0px) / 2));
       transition: transform .4s var(--sheet-ease); left: calc(var(--pad-l, 0px) + (100% - var(--pad-l, 0px)) / 2);
       z-index: 15; display: none; width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%;
       --t-ink: rgba(15,23,42,.85); --t-halo: rgba(255,255,255,.9);  /* a ring and center dot on a halo */
@@ -696,7 +624,6 @@
       pointer-events: none;
     }
     #center-crosshair.visible { display: block; }
-    #center-crosshair.under-pin:not(.placing) { display: none; }  /* a pin sits on the target (js/markers.js) */
     body.dark #center-crosshair { --t-ink: rgba(226,232,240,.95); --t-halo: rgba(0,0,0,.7); }
     /* Placement: emphasize the target so it reads as the spot being set. */
     #center-crosshair.placing {
@@ -706,70 +633,66 @@
     }
     body.dark #center-crosshair.placing { box-shadow: 0 0 0 2px rgba(0,0,0,.6), 0 0 0 3.5px var(--blue); }
 
-    /* ── Desktop (and a phone on its side, too short for a bottom sheet): the sheet is a
-       left panel (as Find My on the Mac) the screen's height, tabs on top as a segmented control;
-       the signs sit at the top left of the map beside it. Keep the query in step with
-       isDesktop(). ── */
+    /* ── Desktop (and a short landscape phone): a left panel; keep in step with isDesktop() ── */
     @media (min-width: 768px), (orientation: landscape) and (max-height: 500px) {
-      /* The calendar sets the panel's height for every tab: it stays laid out (unseen) under
-         the others, which take no height of their own (contain: size) and scroll in it. */
+      /* The calendar sets the panel's height; the other tabs take none (contain: size). */
       #sheet { left: calc(var(--inset-l) + var(--edge)); top: var(--edge); bottom: auto; right: auto; width: var(--panel-w); height: auto;
-               max-height: calc(100% - 2 * var(--edge) - var(--inset-b)); display: grid; grid-template-rows: auto minmax(0, 1fr);
-               border-radius: var(--r-sheet); --bar-space: 12px; }
-      /* The same capsule and pill as a segmented control at the top. */
-      #tabbar { --pad: 3px; grid-row: 1; position: relative; left: auto; right: auto; bottom: auto; height: auto;
-                margin: 14px 14px 6px; box-shadow: none;
-                background: color-mix(in srgb, var(--text) 7%, var(--card)); -webkit-backdrop-filter: none; backdrop-filter: none; }
+               max-height: calc(100% - 2 * var(--edge) - var(--inset-b)); display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+               border-radius: var(--r-sheet); --bar-space: 0px; }
+      #tabs { grid-row: 1; margin: 14px 14px 6px; }
       .tab { grid-area: 2 / 1; }
+      #bar { grid-row: 3; position: static; height: auto; padding: 0; margin: 8px 14px 14px; box-shadow: none; background: none; }
+      #bar [data-act="menu"] { display: none; }  /* the panel is always open */
       #tab-calendar[hidden] { position: static; }  /* in the grid: it sets the panel's height */
       #tab-saved, #tab-settings { contain: size; }
       #ic-cal { overflow-y: auto; }
       #sheet-grabber { display: none; }
       .tab-head { height: auto; min-height: var(--tap); padding: 4px 12px 6px 20px; }
       .tab-title { font-size: calc(1.2 * var(--u)); }
-      #tabbar::before { background: var(--card); box-shadow: 0 1px 4px rgba(0,0,0,.18); }
-      /* Words only (as a Mac segmented control): three of them fit the panel's width. */
-      #tabbar [role="tab"] { min-width: 0; min-height: 34px; font-size: var(--fs-sm); }
-      @media (pointer: coarse) { #tabbar [role="tab"] { min-height: var(--tap); } }  /* a tablet: finger-sized */
-      #tabbar [role="tab"] svg.ic { display: none; }
-      .tab-badge { top: 3px; left: auto; right: 3px; width: 8px; height: 8px; }
       #map-ctrl, #signs { top: var(--edge); }
+      #signs { right: auto; width: min(320px, calc(100% - var(--inset-l) - var(--inset-r) - var(--panel-w) - 4 * var(--edge) - var(--tap))); }
       #signs, #net-chip { left: calc(var(--inset-l) + var(--panel-w) + 2 * var(--edge)); }
       #net-chip { top: calc(var(--edge) + var(--signs-h, 0px)); }
       .zoom-btn { display: flex; }
       /* Calendar: one month (six 40 px week rows, js/calendar.js), the day details under it. */
       .cal-scroll { flex: none; height: calc(6 * 40px + 5 * 3px); overflow-y: hidden; scroll-snap-type: none; }
       .cal-detail { margin-top: 10px; height: calc(2 * 34px + 1px); }
-      /* Centered in the map area right of the panel. */
-      #place-banner { bottom: auto; top: var(--edge); left: calc((100% + var(--inset-l) + var(--panel-w) + var(--edge)) / 2); }
       #toast-container { bottom: 24px; left: calc(var(--inset-l) + var(--panel-w) + 2 * var(--edge)); }
     }
     /* A large screen: a wider panel, larger type. */
     @media (min-width: 1200px) and (min-height: 700px) {
       :root { --panel-w: min(400px, 100vw - 24px); --u: 1.07rem; }
     }
-    /* A phone on its side: the panel is the screen's height and the month scrolls in it, so
-       the day details stay in view. */
+    /* A phone on its side: the panel is the screen's height and the month scrolls. */
     @media (orientation: landscape) and (max-height: 500px) {
       #sheet { height: calc(100% - 2 * var(--edge) - var(--inset-b)); }
       .cal-scroll { flex: 1 1 0; height: auto; min-height: 43px; overflow-y: auto; }
+      #signs .sc { padding: 8px 10px; gap: 4px; }
+      @media (max-width: 720px) {  /* room for the card beside the panel */
+        #app-screen { --panel-w: 240px; }
+        .sc-verdict { font-size: var(--fs-sm); } .sc-side { min-width: 2.6em; font-size: var(--fs-sm); padding-top: 0; }
+        #tabs button { padding-inline: 2px; font-size: var(--fs-sm); } .tab-title { font-size: var(--fs-lg); }
+        .tab-head { gap: 0; padding-inline: 14px 8px; } #tab-calendar .text-btn { padding: 0 4px; font-size: var(--fs-md); }
+        .bar-car { padding: 0 4px 0 12px; } .bar-car .ce-dot { display: none; } .bar-words b { font-size: var(--fs-sm); letter-spacing: -.02em; }
+        #bar { gap: 5px; } .bar-car ~ .bar-main { padding: 0 9px; }
+        .cal-detail { font-size: var(--fs-xs); } .bar-side { padding: 0 2px; } .bar-side small { letter-spacing: -.03em; }
+      }
+      #tabs { margin-top: 10px; } .tab-head { padding-block: 0; } .cal-detail { height: 36px; margin-top: 4px; }
+      #ic-cal { overflow: hidden; }
     }
 
-    /* === map/shell (agent B) === */
     /* Keyboard: the first Tab stop skips the map's buttons to the map itself (index.html). */
     .skip-link { position: absolute; z-index: 10000; left: calc(var(--inset-l) + var(--edge)); top: calc(var(--inset-t) + var(--edge));
                  padding: 10px 14px; border-radius: var(--pill); background: var(--toast-bg); color: var(--toast-fg);
                  font-weight: 600; transform: translateY(calc(-100% - var(--inset-t) - var(--edge) - 8px)); }
     .skip-link:focus { transform: none; }
-    /* The tab bar comes before the panels in the DOM (tab order): it stays drawn over them. */
-    #tabbar { z-index: 2; }
     /* The calendar waits for the region's clock (js/app.js). */
     #ic-cal.cal-wait { visibility: hidden; }
     /* On the "you are here" dot, the target is a ring around it (js/markers.js syncCrosshair). */
     #center-crosshair.on-here:not(.placing) { width: 34px; height: 34px; background: none; }
     /* Under the target: outside coverage ("Not covered"). */
     #map-hint {
-      position: absolute; z-index: 15; top: 50%; transform: translate(-50%, calc(20px - var(--pad-b, 0px) / 2));
+      position: absolute; z-index: 15; top: 50%; transform: translate(-50%, calc(20px - var(--pad-y, 0px) / 2));
       transition: transform .4s var(--sheet-ease); left: calc(var(--pad-l, 0px) + (100% - var(--pad-l, 0px)) / 2);
       max-width: min(320px, calc(100% - var(--pad-l, 0px) - 2 * var(--edge))); width: max-content;
       padding: 6px 12px; border-radius: 16px; background: var(--toast-bg); color: var(--toast-fg);

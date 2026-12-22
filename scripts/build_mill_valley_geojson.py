@@ -4,8 +4,6 @@ Build data/mill_valley/StreetSweeping.geojson from Mill Valley Refuse Service's 
 lists (scripts/mvrs.py) and the county's road centerlines (fetched by
 scripts/rebuild_city_data.py mill_valley).
 
-Usage (from repo root):  python scripts/build_mill_valley_geojson.py
-Output: data/mill_valley/StreetSweeping.geojson
 """
 
 import mvrs

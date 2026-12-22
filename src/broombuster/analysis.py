@@ -6,7 +6,6 @@ import shapely
 
 from broombuster import normalize
 
-# ---------------------------------------------------------------------------
 # Sweep-code grammar (evaluated by frontend/js/urgency.js)
 #
 #   code     := DAYS [ "E" | ORDINALS ] | "E" | "DATES:" iso-date{,iso-date}
@@ -14,50 +13,28 @@ from broombuster import normalize
 #   ORDINALS := week-of-month digits 1..5        (e.g. "135" = 1st, 3rd, 5th)
 #
 # DAYS with no suffix or "E" sweep every week; "E" alone is every day.
-# ---------------------------------------------------------------------------
 
 # Code token -> (weekday Mon=0..Sun=6, display).
 WEEKDAY_CODES = {
     tok: (i, normalize.WEEKDAYS[i]) for i, tok in enumerate(("M", "T", "W", "TH", "F", "S", "SU"))
 }
 
-# Codes that explicitly mean "no sweeping" (compared upper-cased, stripped).
-# Oakland: N-E / N-O = no even / odd addresses; MS = "major street uses 2
-# lines"; DM = "shown in a different map".
+# Codes that mean "no sweeping" (compared upper-cased, stripped). Oakland: N-E / N-O = no
+# even / odd addresses; MS = "major street uses 2 lines"; DM = "shown in a different map".
 NO_SWEEP_CODES = frozenset(
-    {
-        "N",
-        "NS",
-        "O",
-        "N-S",
-        "N-E",
-        "N-O",
-        "NS-UC",
-        "NS-H",
-        "NS-O",
-        "NS-A",
-        "MS",
-        "DM",
-    }
+    {"N", "NS", "O", "N-S", "N-E", "N-O", "NS-UC", "NS-H", "NS-O", "NS-A", "MS", "DM"}
 )
-
-
 # Codes for sides that are swept on a day no source gives (Oakland's S / SU): no dates are
 # computed; the description and hours are shown so the driver reads the posted sign.
 UNDATED_CODES = frozenset({"POSTED"})
 
 
 def is_no_sweep_code(code) -> bool:
-    """True if the given DAY_* code is one of the explicit no-sweep markers."""
     return isinstance(code, str) and code.strip().upper() in NO_SWEEP_CODES
 
 
 def schedules_for_segment(segment):
-    """Return (schedule_even, schedule_odd) for a single segment.
-
-    Each is a list of zero or one (code, desc, time) tuples — the format
-    the frontend already consumes via schedule_even / schedule_odd.
-    """
+    """(schedule_even, schedule_odd): lists of zero or one (code, desc, time)."""
     if segment is None:
         return [], []
     e = get_schedule(segment, 0)
@@ -74,7 +51,7 @@ def schedules_for_all_matching_rows(gdf_3857, resolved):
     (tiles.merge_segment_rows) show the union. A MultiLineString row (Alameda: one per street)
     matches the rows of any of its blocks.
 
-    Returns deduped lists of (code, desc, time) tuples, sorted by code.
+    Deduped lists of (code, desc, time), sorted.
     """
     if resolved is None or resolved.segment is None:
         return [], []
@@ -98,17 +75,16 @@ def schedules_for_all_matching_rows(gdf_3857, resolved):
     )
     rows = np.unique(crow[j[ok]])
 
-    even_out: list = []
-    odd_out: list = []
+    out: tuple[list, list] = ([], [])
     for r in rows.tolist():
         row = {c: v[r] for c, v in a.schedule.items()}
-        for side, out in ((0, even_out), (1, odd_out)):
+        for side in (0, 1):
             e = get_schedule(row, side)
-            if e and e not in out:
-                out.append(e)
-    even_out.sort(key=lambda t: (t[0] or "", t[1] or "", t[2] or ""))
-    odd_out.sort(key=lambda t: (t[0] or "", t[1] or "", t[2] or ""))
-    return even_out, odd_out
+            if e and e not in out[side]:
+                out[side].append(e)
+    for o in out:
+        o.sort(key=lambda t: tuple(x or "" for x in t))
+    return out
 
 
 _SCHEDULE_COLS = ("DAY_EVEN", "DESC_EVEN", "TIME_EVEN", "DAY_ODD", "DESC_ODD", "TIME_ODD")
@@ -227,11 +203,8 @@ def coincide(parts, keys, cities, i, j) -> np.ndarray:
 
 
 def side_entry(code, desc, time):
-    """(code, desc, time) for one side, or None for a missing / no-sweep code.
-
-    Placeholder desc / time ("N/A", NaN, …) become "". No-sweep rows still drive
-    the map color, but have no schedule to render.
-    """
+    """(code, desc, time) for one side, None for a missing or no-sweep code; placeholder
+    desc / time ("N/A", NaN) become ""."""
     if not normalize.is_text(code) or is_no_sweep_code(code):
         return None
     return code, normalize.clean_text(desc), normalize.clean_text(time)
@@ -244,19 +217,11 @@ def get_schedule(row, side):
 
 
 def format_dates_by_month(dates) -> str:
-    """Group sorted dates into "Apr 17, 18; May 15" (preserving date order)."""
-    grouped: dict = {}
-    order: list = []
+    """Sorted dates as "Apr 17, 18; May 15"."""
+    months: dict = {}
     for d in dates:
-        key = (d.year, d.month)
-        if key not in grouped:
-            grouped[key] = []
-            order.append(key)
-        grouped[key].append(d.day)
-    return "; ".join(
-        f"{calendar.month_abbr[m]} " + ", ".join(str(day) for day in grouped[(y, m)])
-        for (y, m) in order
-    )
+        months.setdefault((d.year, d.month), []).append(str(d.day))
+    return "; ".join(f"{calendar.month_abbr[m]} {', '.join(v)}" for (_, m), v in months.items())
 
 
 DEFAULT_SIDE_LABELS = ("Even", "Odd")

@@ -16,18 +16,15 @@ from broombuster import resolve
 from broombuster.cities import CITIES, REGIONS
 from broombuster.config import REPO_ROOT
 
-# theme -> name in the Layers menu; map: drawn on the map (else lookups only);
-# near_m: how close a car must be for the feature to apply (0: inside a polygon);
-# applies_to: "car" rules, "home" facts, or "map" only.
+# theme -> name in the Layers menu; near_m: how close a car must be for a feature to apply
+# (0: inside a polygon; None: map only, no rules).
 THEMES = {
-    "parking": {"name": "Permit areas", "map": True, "near_m": 12, "applies_to": "car"},
+    "parking": {"name": "Permit areas", "near_m": 12},
     # Meters: block centerlines (Oakland, Berkeley); 15 m reaches the curb, not past the corner.
-    "meters": {"name": "Meters", "map": True, "near_m": 15, "applies_to": "car"},
-    "winter": {"name": "Winter parking bans", "map": True, "near_m": 15, "applies_to": "car"},
-    "ev": {"name": "EV charging", "map": True, "near_m": 0, "applies_to": "map"},
-    "fire": {"name": "Fire hazard zones", "map": True, "near_m": 0, "applies_to": "home"},
-    "evac": {"name": "Evacuation zones", "map": False, "near_m": 0, "applies_to": "home"},
-    "markets": {"name": "Farmers markets", "map": True, "near_m": 0, "applies_to": "map"},
+    "meters": {"name": "Meters", "near_m": 15},
+    "winter": {"name": "Winter parking bans", "near_m": 15},
+    "ev": {"name": "EV charging", "near_m": None},
+    "markets": {"name": "Farmers markets", "near_m": None},
 }
 
 GPS_MARGIN_M = 4  # a polygon applies this close outside it when the point is inside none
@@ -131,7 +128,7 @@ def catalog(region_key: str) -> list[dict]:
     out = []
     for theme, meta in THEMES.items():
         path = _FRONTEND / region_key / f"{theme}.geojson"
-        if meta["map"] and path.exists():
+        if path.exists():
             v = file_version(path)
             entry = {
                 "id": theme,
@@ -152,7 +149,7 @@ def catalog(region_key: str) -> list[dict]:
     return out
 
 
-def rules_at(region_key: str, lat: float, lon: float, applies_to: str) -> list[dict]:
+def rules_at(region_key: str, lat: float, lon: float) -> list[dict]:
     """[{theme, label, rule, asof, city}] of the features that apply at a point, nearest
     first per theme, one per (theme, label). A permit area applies by its curbs; away
     from any curb, anywhere inside the area as drawn on the map. It carries its map
@@ -161,10 +158,10 @@ def rules_at(region_key: str, lat: float, lon: float, applies_to: str) -> list[d
     pt = shapely.Point(*resolve.to_3857(lon, lat))
     out = []
     for theme, gdf in _loaded.get(region_key, {}).items():
-        meta = THEMES[theme]
-        if meta["applies_to"] != applies_to:
+        near_m = THEMES[theme]["near_m"]
+        if near_m is None:
             continue
-        near = meta["near_m"] * k
+        near = near_m * k
         idx = gdf.sindex.query(pt.buffer(max(near, GPS_MARGIN_M * k)), predicate="intersects")
         geoms, polys, cols = _arrays[region_key, theme]
         d, is_poly = shapely.distance(geoms[idx], pt), polys[idx]

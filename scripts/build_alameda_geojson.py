@@ -3,10 +3,8 @@
 Build data/alameda/StreetSweeping.geojson from the city's sweeping map and the
 county's street centerlines (both fetched by scripts/rebuild_city_data.py alameda).
 
-Usage (from repo root):  python scripts/build_alameda_geojson.py
 Input:  data/alameda/schedule.geojson     day, posted time, signed or not per block side
         data/alameda/centerlines.geojson  the same blocks, with geometry
-Output: data/alameda/StreetSweeping.geojson
 
 The city serves no geometry, so each block takes the county centerline with the same
 street name (after renames) and address ranges, else the one sharing most house numbers;

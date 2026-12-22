@@ -33,7 +33,7 @@ import build_vacaville_geojson as vacaville
 
 _LINE = LineString([(0, 0), (1, 0)])
 
-# ── Berkeley ─────────────────────────────────────────────────────────────────
+# -- Berkeley
 
 
 def test_berkeley_rows_read_thurs_both_sides_and_pdf_slips():
@@ -119,7 +119,7 @@ def test_berkeley_side_letter_beats_slipped_numbers_and_renumbered_streets_still
     assert out.loc["ETON CT"].DAY_EVEN == "F3"  # the city's centerline numbers it 1-25
 
 
-# ── Alameda ──────────────────────────────────────────────────────────────────
+# -- Alameda
 
 
 def test_alameda_only_signed_sides_are_enforced():
@@ -192,7 +192,7 @@ def test_alameda_block_takes_the_centerline_of_its_street_and_range():
     assert (kitty.L_F_ADD, kitty.R_F_ADD) == (301, 300)  # the centerline's own left / right
 
 
-# ── Contra Costa (TIGER/Line centerlines) ────────────────────────────────────
+# -- Contra Costa (TIGER/Line centerlines)
 
 
 def _street(name, y, ranges=(None, None, None, None), x=-121.9):
@@ -261,7 +261,7 @@ def test_oakley_list_rows_and_streets_it_gives_several_schedules():
     assert out["SLOAN WAY"] == "POSTED"  # not listed, nothing to go by
 
 
-# ── San Jose / Milpitas ──────────────────────────────────────────────────────
+# -- San Jose / Milpitas
 
 
 def _sj(**row):
@@ -336,7 +336,7 @@ def test_alameda_renamed_and_unranged_blocks_find_their_centerline():
     assert "AUGHINBAUGH WAY" not in out.index  # no county block 1100: dropped, unsigned
 
 
-# ── Oakland ──────────────────────────────────────────────────────────────────
+# -- Oakland
 
 
 def _oakland(**row):
@@ -371,7 +371,7 @@ def test_oakland_street_name_keeps_its_direction():
     assert _oakland(NAME="Home", TYPE="Pl", SUFFIX="W").STREET_NAME == "HOME PL W"
 
 
-# ── San Francisco: daytime-only holidays ─────────────────────────────────────
+# -- San Francisco: daytime-only holidays
 
 
 def test_sf_daytime_holiday_keeps_night_cleaning():
@@ -388,7 +388,7 @@ def test_sf_daytime_holiday_keeps_night_cleaning():
     assert items == [("even", "2AM–6AM")]
 
 
-# ── North Bay: rotations and seasonal schedules as DATES codes ───────────────
+# -- North Bay: rotations and seasonal schedules as DATES codes
 
 
 def _dates(code, month=None):
@@ -451,7 +451,7 @@ def test_benicia_brochure_overrides_the_city_layer():
     assert benicia.entry("First Wednesday")[0] == "W1"
 
 
-# ── Marin: Mill Valley Refuse lists, Corte Madera DPW PDF, Sausalito table ───
+# -- Marin: Mill Valley Refuse lists, Corte Madera DPW PDF, Sausalito table
 
 
 def test_mvrs_lists_read_town_tabs_headings_and_items():
@@ -528,7 +528,7 @@ def test_san_rafael_zones_courtesy_but_the_signed_canal_zone():
     assert sr.zone_entry("PSPD", "Fridays 4/10, 4/17")[1] == "Fridays 4/10, 4/17 2026, no tickets"
 
 
-# ── San Mateo County cities ──────────────────────────────────────────────────
+# -- San Mateo County cities
 
 import build_daly_city_geojson as daly_city  # noqa: E402
 import build_san_bruno_geojson as san_bruno  # noqa: E402
@@ -633,7 +633,7 @@ def test_address_points_land_on_their_block_side():
     assert list(out["DAY_EVEN"]) == ["ME", "WE"] and list(out["DAY_ODD"]) == ["FE", None]
 
 
-# ── Alameda County cities ────────────────────────────────────────────────────
+# -- Alameda County cities
 
 _EAST = LineString([(-122.290, 37.835), (-122.289, 37.835)])  # 88 m heading east
 

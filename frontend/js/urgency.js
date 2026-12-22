@@ -1,7 +1,4 @@
-// Sweep-code evaluation and schedule display (grammar: data/README.md). Tiles
-// and /check carry raw codes; checkDaySweeping gives today/tomorrow/safe
-// against a region-local "now", minus the city's holidays (`skip`, holidaySkip). Tested by tests/test_urgency.py and
-// tests/test_datetime.py.
+// Sweep codes (grammar: data/README.md): verdicts, sweep days and schedule text on a region clock.
 (function (global) {
   'use strict';
 
@@ -25,13 +22,10 @@
     return typeof code === 'string' && NO_SWEEP[code.trim().toUpperCase()] === 1;
   }
 
-  // Same set as analysis.UNDATED_CODES: swept on a day only the posted sign gives.
-  var UNDATED = { POSTED: 1 };
-  // Swept, nobody ticketed (scripts/citykit.COURTESY): never urgent, not unknown.
-  var COURTESY = 'NT';
+  var UNDATED = { POSTED: 1 };  // analysis.UNDATED_CODES: the day is on the sign only
+  var COURTESY = 'NT';  // swept, nobody ticketed: never urgent, not unknown
 
-  // ── Days (calendar arithmetic only; no JS Date tz pitfalls) ──────────────────
-  // Days are {y, m, d}. Python weekday(): Mon=0..Sun=6; JS getUTCDay(): Sun=0.
+  // Days are {y, m, d}; weekdays Mon=0..Sun=6 (Python's).
   function pyWeekday(y, m, d) { return (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7; }
 
   function dayKey(y, m, d) { return y * 10000 + m * 100 + d; }
@@ -47,8 +41,7 @@
 
   function pad2(n) { return (n < 10 ? '0' : '') + n; }
 
-  // "2026-10-14" (the /check-home pickup format).
-  // "2026-11-10" or "2026-11-10T14:23" (a local time) -> {y, m, d, min}; else null.
+  // "2026-11-10" or "2026-11-10T14:23" -> {y, m, d, min}; else null.
   function parseIso(s) {
     var m = /^(\d{4})-(\d\d)-(\d\d)(?:[T ](\d\d):(\d\d))?/.exec(String(s || ''));
     return m && { y: +m[1], m: +m[2], d: +m[3], min: m[4] ? +m[4] * 60 + +m[5] : null };
@@ -59,11 +52,8 @@
   // "Wed Oct 14".
   function dayLabel(p) { return WEEKDAYS[pyWeekday(p.y, p.m, p.d)] + ' ' + MONTH_ABBR[p.m] + ' ' + p.d; }
 
-  // ── Region-local clock ───────────────────────────────────────────────────────
   var _clockFmt = {};
-  // {y, m, d, min} for the instant `when` (default now) in IANA zone `tz`
-  // (undefined: the browser's zone); min = minutes since local midnight. Also carries,
-  // not enumerated, its instant `at` (epoch ms) and `tz`, for minutesUntil.
+  // {y, m, d, min} at `when` (default now) in zone `tz`, carrying hidden `at` (ms) and `tz`.
   function nowForTimeZone(tz, when) {
     var d = when || new Date(), out = _wallClock(tz, d);
     Object.defineProperty(out, 'at', { value: d.getTime() });
@@ -81,15 +71,13 @@
     return t;
   }
 
-  // Real minutes from `now` until minute `min` of day p: a DST night is 23 or 25 hours
-  // long. Wall-clock minutes for a `now` without its instant (not from nowForTimeZone).
+  // Real minutes from `now` until minute `min` of day p (DST-aware when `now` has its instant).
   function minutesUntil(now, p, min) {
     if (now.at === undefined) return diffDays(now, p) * 1440 + min - now.min;
     return Math.round((_instant(p, min, now.tz) - now.at) / 60000);
   }
 
-  // The last minute read per zone: a region's clock is read many times a minute (every
-  // card, the calendar, each map pass), and Intl.formatToParts is slow.
+  // Memoized per zone and minute: Intl.formatToParts is slow.
   var _clockMemo = {};
   function _wallClock(tz, d) {
     var minute = Math.floor(d.getTime() / 60000), memo = _clockMemo[tz];
@@ -117,18 +105,12 @@
     };
   }
 
-  // ── Weeks ────────────────────────────────────────────────────────────────────
-  // A week starts on Sunday in the US (the regions' zones are America/*), else on Monday
-  // (ISO). The calendar lays its weeks out by these; tz: the region's IANA zone.
+  // Weeks start on Sunday in US zones, else Monday (ISO).
   function sundayFirst(tz) { return /^(America|US)\//.test(tz || '') || tz === 'Pacific/Honolulu'; }
-  // Column (0-6) of day p in its week.
   function weekColumn(p, sunday) { var w = pyWeekday(p.y, p.m, p.d); return sunday ? (w + 1) % 7 : w; }
-  // The first day of the week holding p.
   function weekStart(p, sunday) { return addDays(p, -weekColumn(p, sunday)); }
-  // The weekdays (Mon=0..Sun=6) in column order.
   function weekdayOrder(sunday) { return sunday ? [6, 0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6]; }
 
-  // ── Sweep-code rules ─────────────────────────────────────────────────────────
   // Sorted, valid days of a 'DATES:' code; null for any other code.
   function parseDatesCode(code) {
     if (typeof code !== 'string' || code.trim().toUpperCase().indexOf('DATES:') !== 0) return null;
@@ -143,9 +125,7 @@
   }
 
   var _ruleCache = {};
-  // Weekly code: {ranks: [weekday...] ascending, weekdays: {rank: 1},
-  // ordinals: {n: 1} | null (every week)}. 'DATES:' code: {dates: [day...],
-  // keys: {dayKey: 1}}. null for no-sweep and unreadable codes.
+  // Weekly: {ranks, weekdays: {rank: 1}, ordinals: {n: 1} | null}; DATES: {dates, keys}; else null.
   function codeRule(code) {
     if (typeof code !== 'string') return null;
     if (Object.prototype.hasOwnProperty.call(_ruleCache, code)) return _ruleCache[code];
@@ -173,19 +153,14 @@
     return rule;
   }
 
-  // ── Holidays ─────────────────────────────────────────────────────────────────
-  // A city's holidays as /api/cities serves them ({iso: {name, suspends}}) -> the days
-  // `service` ('sweeping', 'trash') is suspended: {dayKey: holiday name}. The functions
-  // below take this as an optional `skip` (no sweeping on those days).
-  var _skipCache = typeof WeakMap === 'function' ? new WeakMap() : null;
-  // Night cleaning runs 12AM until this minute (holidays.DAYTIME_FROM).
-  var DAYTIME_FROM = 6 * 60;
-  // Whether window w ([start, end], end < start past midnight; null when untimed) has no
-  // night cleaning: off on a daytime-only holiday (holidays.daytime).
+  var _skipCache = new WeakMap();
+  var DAYTIME_FROM = 6 * 60;  // night cleaning runs until this minute (holidays.DAYTIME_FROM)
+  // Whether window w runs in daytime only (off on a daytime-only holiday).
   function daytime(w) { return !!w && w[0] >= DAYTIME_FROM && w[0] < w[1]; }
+  // {iso: {name, suspends}} -> {dayKey: name} of days `service` is off, plus .daytime ones.
   function holidaySkip(cityHolidays, service) {
     if (!cityHolidays) return null;
-    var byService = _skipCache && _skipCache.get(cityHolidays);
+    var byService = _skipCache.get(cityHolidays);
     if (byService && byService[service]) return byService[service];
     var out = {}, day = {};
     Object.keys(cityHolidays).forEach(function (iso) {
@@ -195,13 +170,12 @@
       if (on.indexOf(service) >= 0) out[k] = h.name;
       else if (on.indexOf(service + '_day') >= 0) day[k] = h.name;
     });
-    // Days only daytime sweeps are off ('sweeping_day'), kept out of the day list itself.
     Object.defineProperty(out, 'daytime', { value: day });
-    if (_skipCache) { byService = byService || {}; byService[service] = out; _skipCache.set(cityHolidays, byService); }
+    byService = byService || {};
+    byService[service] = out;
+    _skipCache.set(cityHolidays, byService);
     return out;
   }
-  // The holiday's name when `skip` suspends day p, else ''.
-  function holidayOn(skip, p) { return (skip && skip[dayKey(p.y, p.m, p.d)]) || ''; }
 
   // `time`: the sweep's window text, which decides a daytime-only holiday.
   function sweepsOn(code, y, m, d, skip, time) {
@@ -227,8 +201,7 @@
     return out;
   }
 
-  // Both sides' sweeps in [start, end]:
-  // [{y, m, d, items: [{side: 'even'|'odd', time}]}] date-sorted.
+  // Both sides' sweeps in [start, end]: [{y, m, d, items: [{side, time}]}] by date.
   function sweepDays(even, odd, start, end, skip) {
     var byKey = {};
     [['even', even || []], ['odd', odd || []]].forEach(function (so) {
@@ -246,18 +219,14 @@
       .map(function (k) { return byKey[k]; });
   }
 
-  // ── Time windows ─────────────────────────────────────────────────────────────
-  // Lenient (same pattern as normalize._TIME_RANGE_RE): tolerates the PDF
-  // artifacts in raw tile data — bullet/middot/"o" separators, stray spaces
-  // inside hours/minutes and around colons, "A M"/"P,M".
+  // Lenient, as normalize._TIME_RANGE_RE: tolerates PDF artifacts in the raw data.
   var TIME_RANGE_RE = new RegExp(
     '(\\d\\s*\\d?)\\s*(?::\\s*(\\d\\s*\\d))?\\s*(A[\\s,]*M|P[\\s,]*M)' +
     '[\\s,]*(?:[-–—•·o]|to)\\s*' +
     '(\\d\\s*\\d?)\\s*(?::\\s*(\\d\\s*\\d))?\\s*(A[\\s,]*M|P[\\s,]*M)', 'i');
-  // A bare "AM" / "PM" (Berkeley) is a morning / afternoon route.
   var HALF_DAY = { AM: [0, 720], PM: [720, 1440] };
 
-  // [hour 1–12, minute, 'AM'|'PM'] minus stray spaces, or null when not a clock time.
+  // [hour 1-12, minute, 'AM'|'PM'], or null when not a clock time.
   function _clock(h, mn, ap) {
     var hh = parseInt(h.replace(/\s+/g, ''), 10), mm = mn ? parseInt(mn.replace(/\s+/g, ''), 10) : 0;
     if (hh < 1 || hh > 12 || mm > 59) return null;
@@ -266,7 +235,6 @@
   function _minutes(c) { return (c[0] % 12 + (c[2] === 'PM' ? 12 : 0)) * 60 + c[1]; }
   function _fmtClock(c) { return c[0] + (c[1] ? ':' + pad2(c[1]) : '') + c[2]; }
 
-  // [start, end] clocks of a "8:00AM-10:00AM"-style window, or null.
   function _range(raw) {
     var m = typeof raw === 'string' ? TIME_RANGE_RE.exec(raw) : null;
     if (!m) return null;
@@ -274,8 +242,7 @@
     return a && b ? [a, b] : null;
   }
 
-  // [start, end] minutes since midnight, or null when unreadable. A window
-  // ending at 12AM ends at 1440; end < start runs past midnight.
+  // [start, end] minutes since midnight (end 1440 at 12AM; end < start past midnight), or null.
   function timeWindow(raw) {
     var r = _range(raw);
     if (r) return [_minutes(r[0]), _minutes(r[1]) || 1440];
@@ -283,7 +250,7 @@
     return half ? half.slice() : null;
   }
 
-  // Compact window "8AM–9:30AM"; 'N/A' when missing; anything unreadable as is.
+  // Compact window "8AM-9:30AM"; 'N/A' when missing; anything unreadable as is.
   function timeDisplay(raw) {
     if (typeof raw !== 'string') return 'N/A';
     var s = raw.trim();
@@ -293,20 +260,15 @@
     return HALF_DAY[s.toUpperCase()] ? s.toUpperCase() : s;
   }
 
-  // Why the data can't say when a code sweeps: 'sign' (the day is on the posted sign
-  // only), 'expired' (a list of dates that ran out: past its last date for a year-round list,
-  // else past the day the next season would have begun), else ''. Between a season's end and
-  // the next one's start it is the off-season (seasonOver), not unknown.
+  // Why the data can't say when a code sweeps: 'sign', 'expired' (its dates ran out), else ''.
   function unknownReason(code, now) {
     if (typeof code !== 'string') return '';
     var c = code.trim().toUpperCase();
     if (UNDATED[c] === 1) return 'sign';
     var r = codeRule(code);
-    // A code the grammar can't read is unknown, never clear.
     if (!r) return c && !NO_SWEEP[c] && c !== COURTESY ? 'sign' : '';
     if (!r.dates || !r.dates.length) return '';
-    // The off-season is the longest gap across a new year (wrap-around included): seasons run
-    // within a calendar year (Apr-Nov) or across one (Nov-Mar); the season starts after it.
+    // The off-season is the longest gap across a new year (wrap-around included).
     var last = r.dates[r.dates.length - 1], first = r.dates[0], gap = diffDays(last, _nextOn(last, first));
     for (var i = 1; i < r.dates.length; i++) {
       var g = diffDays(r.dates[i - 1], r.dates[i]);
@@ -333,8 +295,7 @@
     return last;
   }
 
-  // A list of dates whose last date is past (Chicago after its season): {y} of that
-  // season, else null (also for a year-round list: unknownReason says 'expired').
+  // {y} of a seasonal date list's season when its last date is past, else null.
   function seasonOver(entries, now) {
     var last = null, k = dayKey(now.y, now.m, now.d);
     for (var i = 0; i < entries.length; i++) {
@@ -348,26 +309,22 @@
     return last && { y: last.y };
   }
 
-  // ── Urgency verdict ──────────────────────────────────────────────────────────
-  // A sweep starting this soon is today's problem even when it falls after
-  // midnight: a 12AM window means moving the car tonight, not tomorrow.
-  var LEAD_MIN = 6 * 60;
+  var LEAD_MIN = 6 * 60;  // a sweep starting this soon (even after midnight) is today's
 
-  // entries: [{code, time}, ...]; now: {y, m, d, min} (min = minutes since
-  // region-local midnight; from nowForTimeZone, the lead counts real time across a DST
-  // change). 'today' while a window today is still to come or
-  // running (all day when untimed), while yesterday's runs past midnight, or
-  // when tomorrow's starts within LEAD_MIN (untimed: at midnight); 'tomorrow'
-  // when one is tomorrow; 'check' when a code's day is unknown (unknownReason);
-  // else 'safe'.
+  // Whether entry e has a window today still to come or on, or yesterday's running past midnight.
+  function _sweptToday(e, now, skip) {
+    var t = e.time || '', w = timeWindow(t), overnight = w && w[1] < w[0], yst = addDays(now, -1);
+    return (sweepsOn(e.code, now.y, now.m, now.d, skip, t) && (!w || overnight || now.min <= w[1]))
+      || (overnight && now.min <= w[1] && sweepsOn(e.code, yst.y, yst.m, yst.d, skip, t));
+  }
+
+  // entries [{code, time}] at region clock `now`: 'today', 'tomorrow', 'check' or 'safe'.
   function checkDaySweeping(entries, now, skip) {
-    var yst = addDays(now, -1), tmr = addDays(now, 1), tomorrow = false, unknown = false;
+    var tmr = addDays(now, 1), tomorrow = false, unknown = false;
     for (var i = 0; i < entries.length; i++) {
       var code = entries[i].code, t = entries[i].time || '', w = timeWindow(t);
       if (unknownReason(code, now)) unknown = true;
-      var overnight = w && w[1] < w[0];
-      if (sweepsOn(code, now.y, now.m, now.d, skip, t) && (!w || overnight || now.min <= w[1])) return 'today';
-      if (overnight && now.min <= w[1] && sweepsOn(code, yst.y, yst.m, yst.d, skip, t)) return 'today';
+      if (_sweptToday(entries[i], now, skip)) return 'today';
       if (sweepsOn(code, tmr.y, tmr.m, tmr.d, skip, t)) {
         if (minutesUntil(now, tmr, w ? w[0] : 0) <= LEAD_MIN) return 'today';
         tomorrow = true;
@@ -376,17 +333,9 @@
     return tomorrow ? 'tomorrow' : unknown ? 'check' : 'safe';
   }
 
-  // Whether a window today is still to come or on (all day when untimed), or yesterday's
-  // runs past midnight into now: the first two reasons checkDaySweeping says 'today'.
-  // False when only tomorrow's early start (LEAD_MIN) makes it today: the sweep is tonight.
+  // 'today' for a sweep today, not only for tomorrow's early start (tonight).
   function sweptLaterToday(entries, now, skip) {
-    var yst = addDays(now, -1);
-    for (var i = 0; i < entries.length; i++) {
-      var code = entries[i].code, t = entries[i].time || '', w = timeWindow(t), overnight = w && w[1] < w[0];
-      if (sweepsOn(code, now.y, now.m, now.d, skip, t) && (!w || overnight || now.min <= w[1])) return true;
-      if (overnight && now.min <= w[1] && sweepsOn(code, yst.y, yst.m, yst.d, skip, t)) return true;
-    }
-    return false;
+    return entries.some(function (e) { return _sweptToday(e, now, skip); });
   }
 
   // "9AM", "9:30AM", "12PM"; 0 or 1440 is "midnight".
@@ -397,10 +346,7 @@
     return (h % 12 || 12) + (mm ? ':' + pad2(mm) : '') + (h < 12 ? 'AM' : 'PM');
   }
 
-  // When the car must be gone, by the same rules as checkDaySweeping: the most pressing
-  // of {state: 'running', at: end} (a window is on now), {state: 'by', at: start} (one
-  // starts later today, or within LEAD_MIN tomorrow), {state: 'today'} (untimed today),
-  // {state: 'tomorrow', at: start | null}; null when nothing is due. `at` is a clockText.
+  // The most pressing {state: running|by|today|tomorrow, at: clockText|null}; null when none due.
   function sweepDeadline(entries, now, skip) {
     var yst = addDays(now, -1), tmr = addDays(now, 1), best = null;
     var rank = { running: 0, by: 1, today: 2, tomorrow: 3 };
@@ -427,7 +373,6 @@
     return best && { state: best.state, at: best.at === null ? null : clockText(best.at) };
   }
 
-  // ── Schedule display (card, hover and center banner) ────────────────────────
   // "Apr 17, 18; May 15" (dates sorted).
   function formatDatesByMonth(dates) {
     var grouped = {}, order = [];
@@ -453,7 +398,7 @@
     return out;
   }
 
-  // Bare week-of-month ordinals "13" -> "1st & 3rd"; three or more in a row "1st–4th".
+  // Week-of-month ordinals "13" -> "1st & 3rd"; three or more in a row "1st-4th".
   function _ord(d) { return d + (d === '1' ? 'st' : d === '2' ? 'nd' : d === '3' ? 'rd' : 'th'); }
   function _prettyOrdinals(run) {
     var ds = run.split('');
@@ -467,7 +412,7 @@
     return ords[1] && ords[2] && ords[3] && ords[4] && ords[5];
   }
 
-  // Sorted weekday ranks -> "Mon, Wed, Fri"; runs of 3+ become "Mon–Fri".
+  // Sorted weekday ranks -> "Mon, Wed, Fri"; runs of 3+ become "Mon-Fri".
   function dayList(ranks) {
     var parts = [];
     for (var i = 0; i < ranks.length; ) {
@@ -480,19 +425,19 @@
     return parts.join(', ');
   }
 
-  // Between what days and when: "Tue, Thu · 3AM–5AM" (t is a timeDisplay).
+  // "Tue, Thu · 3AM-5AM" (t is a timeDisplay).
   var SEP = ' · ';
   function withTime(label, t) {
     return (t && t !== 'N/A' && label.indexOf(t) === -1) ? (label + SEP + t) : label;
   }
 
-  // A schedule entry, [code, desc, time] (the API's) or {code, desc, time}, as the object.
+  // An entry, [code, desc, time] or {code, desc, time}, as the object.
   function _ent(e) {
     if (Array.isArray(e)) return { code: e[0], desc: e[1] || '', time: e[2] || '' };
     return { code: e.code, desc: e.desc || '', time: e.time || '' };
   }
 
-  // entries: array of {code,desc,time} or [code,desc,time]. Returns display lines.
+  // One side's entries as display lines.
   function formatScheduleSide(entries, now) {
     var perDay = {}, perDayOrder = [], loose = [], dated = [], i;
     for (i = 0; i < (entries || []).length; i++) {
@@ -502,7 +447,6 @@
         if (typeof e.code === 'string' && !isNoSweepCode(e.code)) loose.push(e);
         continue;
       }
-      // Per (weekday, time): which weeks of the month (every: all of them).
       var t = timeDisplay(e.time);
       for (var j = 0; j < r.ranks.length; j++) {
         var dk = r.ranks[j] + '|' + t;
@@ -531,7 +475,6 @@
     ranked.sort(function (a, b) { return (a[0] - b[0]) || (a[1] - b[1]); });
 
     var lines = ranked.map(function (x) { return x[2]; });
-    // Unreadable codes: the source description, as published.
     for (i = 0; i < loose.length; i++) {
       var d = loose[i].desc.trim();
       if (d && d.toUpperCase() !== 'N/A') lines.push(withTime(d, timeDisplay(loose[i].time)));
@@ -549,8 +492,7 @@
     return lines.filter(function (ln, k) { return lines.indexOf(ln) === k; });
   }
 
-  // Both sides' lines, unlabeled when identical,
-  // else "<label>: <line>" with the car's side first. labels = [even, odd].
+  // Both sides' lines, unlabeled when identical, else "<label>: <line>" with the car's side first.
   function formatBothSides(even, odd, now, carSide, labels) {
     labels = labels || ['Even', 'Odd'];
     var ev = formatScheduleSide(even, now), od = formatScheduleSide(odd, now);
@@ -564,9 +506,7 @@
     return out;
   }
 
-  // One calendar day's sweeps (sweepDays items) as text: "9AM–12PM" when both
-  // sides share the times, "Even side 9AM–12PM" for one side, else per side; a sweep
-  // without hours (Chicago) adds no time.
+  // One day's sweepDays items as text: "9AM-12PM", "Even side 9AM-12PM", or per side.
   function dayText(items, labels, oneSide) {
     labels = labels || ['Even', 'Odd'];
     var per = { even: [], odd: [] };
@@ -580,7 +520,7 @@
       return a.filter(Boolean).sort(function (x, y) { return start(x) - start(y); }).join(', ');
     }
     function side(label, ts) { return (label + ' ' + j(ts)).trim(); }
-    if (oneSide) return j(per.even.concat(per.odd));  // the side is known (a car's)
+    if (oneSide) return j(per.even.concat(per.odd));
     if (!per.odd.length) return side(labels[0] + ' side', per.even);
     if (!per.even.length) return side(labels[1] + ' side', per.odd);
     if (per.even.join() === per.odd.join()) return j(per.even);
@@ -609,10 +549,8 @@
     clockText: clockText,
     sweepsOn: sweepsOn,
     holidaySkip: holidaySkip,
-    holidayOn: holidayOn,
     datesInRange: datesInRange,
     nowForTimeZone: nowForTimeZone,
-    isNoSweepCode: isNoSweepCode,
     unknownReason: unknownReason,
     seasonOver: seasonOver,
     lastDate: lastDate,

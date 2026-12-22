@@ -35,15 +35,13 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
-  // Other origins (the basemap), API calls and our street tiles skip the worker: the tiles
-  // are range requests, which Safari has mishandled through a worker, and never offline.
+  // Other origins, API calls and street tiles (range requests Safari mishandles) skip the worker.
   if (url.origin !== location.origin || url.pathname.startsWith('/tiles/')
       || API_PATHS.some(p => url.pathname.startsWith(p))) return;
   const nav = event.request.mode === 'navigate', get = event.request.method === 'GET';
   const cached = () => caches.match(event.request, { ignoreSearch: true })
     .then(hit => hit || (nav ? caches.match('/') : undefined));
-  // A file named by its content hash (?v=, api/web.py) never changes: cache first, kept
-  // once fetched; offline without it, any cached copy.
+  // A content-hashed file (?v=) never changes: cache first.
   if (get && url.searchParams.has('v')) {
     event.respondWith(caches.match(event.request).then(hit => hit || fetch(event.request).then(res => {
       if (res.status === 200) {
@@ -54,10 +52,7 @@ self.addEventListener('fetch', event => {
     }, cached)));
     return;
   }
-  // The page and other files: network first so a deploy is never masked by a stale cached
-  // shell; the cache is the fallback offline and while the server answers 5xx (a restart).
-  // A page falls back to "/", and to it also when the network takes over PAGE_WAIT_MS
-  // (a weak signal), so a cached app opens in seconds rather than waiting out the request.
+  // Else network first; the cache offline, on a 5xx, or for a page slower than PAGE_WAIT_MS.
   const net = fetch(event.request)
     .then(res => (get && res.status >= 500 ? cached().then(hit => hit || res) : res))
     .catch(cached);

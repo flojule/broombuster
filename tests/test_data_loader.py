@@ -1,9 +1,4 @@
-"""
-Tests for data_loader normalizers and load_city_data / load_region_data.
-
-Integration tests use the bundled / already-downloaded data files.
-Unit tests use synthetic GeoDataFrames so they never hit the network.
-"""
+"""The source normalizers (schemas.py) on synthetic rows, and the committed city data."""
 
 import datetime
 import functools
@@ -18,6 +13,7 @@ import pytest
 import shapely.geometry
 
 from broombuster import analysis, data_loader, schemas
+from broombuster.cities import CITIES, REGIONS
 
 
 def _dates(code: str) -> list[datetime.date]:
@@ -25,9 +21,7 @@ def _dates(code: str) -> list[datetime.date]:
     return [datetime.date.fromisoformat(d) for d in code[6:].split(",")]
 
 
-# ---------------------------------------------------------------------------
 # Helpers
-# ---------------------------------------------------------------------------
 
 _REQUIRED_COLUMNS = {
     "STREET_NAME",
@@ -53,9 +47,7 @@ def _assert_schema(gdf: geopandas.GeoDataFrame, label: str) -> None:
     assert len(gdf) > 0, f"{label}: GeoDataFrame is empty"
 
 
-# ---------------------------------------------------------------------------
-# Integration – load real data files (no network calls required)
-# ---------------------------------------------------------------------------
+# Integration - load real data files (no network calls required)
 
 
 # The sweep-code grammar (data/README.md) that frontend/js/urgency.js evaluates.
@@ -71,6 +63,7 @@ def _assert_codes_parse(gdf, city):
         for c in codes
         if not analysis.is_no_sweep_code(c)
         and c not in analysis.UNDATED_CODES
+        and c != "NT"  # urgency.js COURTESY: swept, nobody ticketed
         and not _CODE_RE.fullmatch(c.strip().upper())
     )
     assert not bad, f"{city}: unparseable day codes {bad[:10]}"
@@ -80,101 +73,42 @@ def _assert_codes_parse(gdf, city):
 _city = functools.cache(data_loader.load_city_data)
 
 
-class TestLoadCityDataIntegration:
-    """Load real bundled / cached data files and validate the schema contract."""
-
-    def test_oakland_schema(self):
-        gdf = _city("oakland")
-        _assert_schema(gdf, "oakland")
-
-    def test_oakland_street_names_not_empty(self):
-        gdf = _city("oakland")
-        non_empty = gdf["STREET_NAME"].str.strip().str.len() > 0
-        assert non_empty.any(), "Oakland: expected at least some non-empty STREET_NAME values"
-
-    def test_oakland_day_codes_parseable(self):
-        _assert_codes_parse(_city("oakland"), "oakland")
-
-    def test_san_francisco_schema(self):
-        gdf = _city("san_francisco")
-        _assert_schema(gdf, "san_francisco")
-
-    def test_san_francisco_side_split(self):
-        gdf = _city("san_francisco")
-        # EVEN rows should have DAY_EVEN set; ODD rows should have DAY_ODD set
-        even_rows = gdf[gdf["DAY_EVEN"].notna() & gdf["DAY_ODD"].isna()]
-        odd_rows = gdf[gdf["DAY_ODD"].notna() & gdf["DAY_EVEN"].isna()]
-        both_rows = gdf[gdf["DAY_EVEN"].notna() & gdf["DAY_ODD"].notna()]
-        assert len(even_rows) + len(odd_rows) + len(both_rows) > 0
-
-    def test_san_francisco_day_codes_parseable(self):
-        _assert_codes_parse(_city("san_francisco"), "san_francisco")
-
-    def test_berkeley_schema(self):
-        gdf = _city("berkeley")
-        _assert_schema(gdf, "berkeley")
-
-    def test_alameda_schema(self):
-        gdf = _city("alameda")
-        _assert_schema(gdf, "alameda")
-
-    def test_chicago_schema(self):
-        gdf = _city("chicago_all")
-        _assert_schema(gdf, "chicago_all")
-
-    def test_chicago_street_name_format(self):
-        gdf = _city("chicago_all").head(20)
-        assert all(s.startswith("WARD ") for s in gdf["STREET_NAME"])
-        assert all(s.startswith("Ward ") for s in gdf["STREET_DISPLAY"])
-
-    def test_chicago_day_codes_parseable(self):
-        gdf = _city("chicago_all")
-        codes = gdf["DAY_EVEN"].dropna().unique()
-        for code in codes[:10]:
-            result = _dates(str(code))
-            assert result, f"Chicago: code {code!r} parsed to empty list"
-
-    @pytest.mark.freshness
-    def test_chicago_dates_cover_this_season(self):
-        """From April 1 the data must have this year's dates (the city republishes each
-        spring: see data/manifests/chicago_all.yaml)."""
-        today = datetime.datetime.now(ZoneInfo("America/Chicago")).date()
-        if today < datetime.date(today.year, 4, 1):
-            pytest.skip("the season starts in April")
-        codes = _city("chicago_all")["DAY_EVEN"].dropna().unique()
-        years = {d.year for code in codes for d in _dates(str(code))}
-        assert today.year in years, f"Chicago sweep dates end in {max(years)}: rebuild the data"
-
-    def test_chicago_even_odd_identical(self):
-        """Chicago zones apply the same schedule to every address, so DAY_EVEN == DAY_ODD."""
-        gdf = _city("chicago_all")
-        rows_with_data = gdf[gdf["DAY_EVEN"].notna()]
-        assert (rows_with_data["DAY_EVEN"] == rows_with_data["DAY_ODD"]).all()
+@pytest.mark.parametrize("city", sorted(CITIES))
+def test_committed_city_keeps_the_schema_and_grammar(city):
+    gdf = _city(city)
+    _assert_schema(gdf, city)
+    _assert_codes_parse(gdf, city)
 
 
-class TestLoadRegionData:
-    def test_bay_area_schema(self, bay_area_gdf):
-        _assert_schema(bay_area_gdf, "bay_area region")
-
-    def test_bay_area_city_column(self, bay_area_gdf):
-        assert "_city" in bay_area_gdf.columns
-        assert set(bay_area_gdf["_city"].unique()) >= {"oakland"}
-
-    def test_bay_area_crs(self, bay_area_gdf):
-        assert bay_area_gdf.crs is not None
-        assert bay_area_gdf.crs.to_epsg() == 4326
-
-    def test_chicago_region_schema(self, chicago_gdf):
-        _assert_schema(chicago_gdf, "chicago region")
-
-    def test_chicago_region_city_column(self, chicago_gdf):
-        assert "_city" in chicago_gdf.columns
-        assert "chicago_all" in chicago_gdf["_city"].unique()
+def test_chicago_zones_are_named_and_swept_alike_on_both_sides():
+    gdf = _city("chicago_all")
+    assert gdf["STREET_NAME"].str.startswith("WARD ").all()
+    assert gdf["STREET_DISPLAY"].str.startswith("Ward ").all()
+    swept = gdf[gdf["DAY_EVEN"].notna()]
+    assert (swept["DAY_EVEN"] == swept["DAY_ODD"]).all()
+    assert all(_dates(str(c)) for c in swept["DAY_EVEN"].unique())
 
 
-# ---------------------------------------------------------------------------
-# Unit – SF normalizer with a synthetic GeoDataFrame
-# ---------------------------------------------------------------------------
+@pytest.mark.freshness
+def test_chicago_dates_cover_this_season():
+    """From April 1 the data must have this year's dates (the city republishes each
+    spring: see data/manifests/chicago_all.yaml)."""
+    today = datetime.datetime.now(ZoneInfo("America/Chicago")).date()
+    if today < datetime.date(today.year, 4, 1):
+        pytest.skip("the season starts in April")
+    codes = _city("chicago_all")["DAY_EVEN"].dropna().unique()
+    years = {d.year for code in codes for d in _dates(str(code))}
+    assert today.year in years, f"Chicago sweep dates end in {max(years)}: rebuild the data"
+
+
+def test_region_frames_tag_each_city(bay_area_gdf, chicago_gdf):
+    for gdf, region in ((bay_area_gdf, "bay_area"), (chicago_gdf, "chicago")):
+        _assert_schema(gdf, region)
+        assert gdf.crs.to_epsg() == 4326
+        assert set(gdf["_city"]) == set(REGIONS[region]["cities"])
+
+
+# Unit - SF normalizer with a synthetic GeoDataFrame
 
 
 def _make_sf_gdf(rows: list[dict]) -> geopandas.GeoDataFrame:
@@ -407,9 +341,7 @@ class TestNormalizeSF:
         _assert_schema(out, "_normalize_sf")
 
 
-# ---------------------------------------------------------------------------
-# Unit – Chicago normalizer with a synthetic GeoDataFrame
-# ---------------------------------------------------------------------------
+# Unit - Chicago normalizer with a synthetic GeoDataFrame
 
 
 def _make_chicago_gdf(rows: list[dict]) -> geopandas.GeoDataFrame:
@@ -501,7 +433,7 @@ def _weekday_pairs_for(year: int) -> list:
 class TestInferChicagoYear:
     def test_picks_year_with_weekday_alignment(self):
         # Days that are all weekdays in 2025 (Wed-start) should resolve to 2025
-        # even when the reference year is 2026 (2025 is in the ±1 window).
+        # even when the reference year is 2026 (2025 is in the +-1 window).
         pairs = _weekday_pairs_for(2025)
         assert schemas._infer_chicago_year(pairs, 2026) == 2025
 
@@ -524,9 +456,7 @@ class TestInferChicagoYear:
             schemas._infer_chicago_year(pairs, 2026)
 
 
-# ---------------------------------------------------------------------------
-# Unit – Oakland normalizer with a synthetic GeoDataFrame
-# ---------------------------------------------------------------------------
+# Unit - Oakland normalizer with a synthetic GeoDataFrame
 
 
 class TestNormalizeOakland:
@@ -572,9 +502,7 @@ class TestNormalizeOakland:
         _assert_schema(out, "_normalize_oakland")
 
 
-# ---------------------------------------------------------------------------
-# Unit – prebuilt normalizer (Berkeley / Alameda)
-# ---------------------------------------------------------------------------
+# Unit - prebuilt normalizer (Berkeley / Alameda)
 
 
 class TestNormalizePrebuilt:
@@ -633,9 +561,7 @@ class TestNormalizePrebuilt:
         _assert_schema(schemas._normalize_prebuilt(gdf), "_normalize_prebuilt")
 
 
-# ---------------------------------------------------------------------------
 # build_city_fgb replaces the FGB only after a successful rebuild
-# ---------------------------------------------------------------------------
 
 
 class TestBuildCityFgb:
@@ -643,7 +569,7 @@ class TestBuildCityFgb:
         city = {
             "name": "Testville",
             "fgb_path": "out/test.fgb",
-            "schema": "berkeley",
+            "schema": "prebuilt",
             "source": {"local_path": "raw/src.geojson"},
         }
         monkeypatch.setitem(data_loader.CITIES, "testville", city)

@@ -3,10 +3,8 @@
 Build data/benicia/StreetSweeping.geojson from the city's sweeping areas and Solano
 County's centerlines (both fetched by scripts/rebuild_city_data.py benicia).
 
-Usage (from repo root):  python scripts/build_benicia_geojson.py
 Input:  data/benicia/zones.geojson        areas and route buffers with ScheduledD
         data/benicia/centerlines.geojson  blocks with address ranges
-Output: data/benicia/StreetSweeping.geojson
 
 Blocks take, in order: downtown, high-priority routes, the 100 blocks off First Street
 (third Monday), then their neighborhood. Republic Services' 2025 brochure overrides the
@@ -68,10 +66,7 @@ def rows(lines: geopandas.GeoDataFrame, zones: geopandas.GeoDataFrame) -> geopan
     entries = [entry(s) for s in out["ScheduledD"]]
     out = out[["STREET_NAME", "L_F_ADD", "L_T_ADD", "R_F_ADD", "R_T_ADD", "geometry"]].copy()
     out["STREET_NAME"] = out["STREET_NAME"].map(pdf_city.street_label)
-    for side in ("EVEN", "ODD"):
-        for i, col in enumerate(("DAY", "DESC", "TIME")):
-            out[f"{col}_{side}"] = [e[i] for e in entries]
-    return out
+    return citykit.set_sides(out, entries)
 
 
 def main():

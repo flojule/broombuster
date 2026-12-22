@@ -41,18 +41,18 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 
 | ID | Requirement | Verify |
 |---|---|---|
-| F1 | The map shall show each street in view as Today, Tomorrow, Clear, Check sign or No sweeping. | T |
+| F1 | The map shall show each street in view, each side on its own from neighborhood zoom, as Today, Tomorrow, Clear, Check sign or No sweeping. | T |
 | F2 | The user shall pick a street by moving the map, without tapping it. | D |
-| F3 | For the street at the target, the app shall show each side's posted schedule (days, times) and its Today or Tomorrow status. | T |
+| F3 | For the street at the target, the app shall show, per side, the time of a Today or Tomorrow sweep or Clear until (day, time); one tap adds the posted schedule and the next 7 days. | T |
 | F4 | The app shall show the parking rules at the target (permit area, time limit) where the data exists. (Should) | D |
 | F5 | The user shall find an address and move the map there. | D |
-| F6 | Sweeping is always shown; the user shall show or hide each other layer: closures, permit areas, meters, EV (electric vehicle) charging, fire hazard zones, farmers markets. | D |
-| F7 | The user shall save a car or a home at their GPS (Global Positioning System) position or at the target. | D |
+| F6 | Sweeping is always shown; the user shall show or hide each other layer: closures, permit areas, meters, EV (electric vehicle) charging, farmers markets. | D |
+| F7 | The user shall save a car or a home at their GPS (Global Positioning System) position or at the target; with a car saved, parking again moves it, with Undo. | D |
 | F8 | When the user saves a location, they may move it first; it is saved only on their confirmation. | T |
-| F9 | A car's side is set only by the user, never inferred; it is cleared when the car's position changes. | D |
+| F9 | A car's side is set only by the user, as they save its position or later, never inferred; a new position clears the old side. | D |
 | F10 | The user shall rename, move and delete a saved car or home. | D |
 | F11 | For a saved car, the app shall show Sweeping now, Move by (time), Tonight, Tomorrow, Clear until (day, time) or Check sign. | T |
-| F12 | The app shall show a calendar of sweep days for saved cars and homes, at least 12 months ahead. | T |
+| F12 | The app shall show a calendar of sweep days for saved cars and homes, at least 12 months ahead, and those of the street at the target, per side. | T |
 | F13 | The user shall subscribe to sweep and trash days, 12 months ahead, in an external calendar app. | D |
 | F14 | Where the user signs in, saved cars and homes shall sync across their devices. (Should) | D |
 | F16 | Without a network, the app shall work with the last loaded data and show when it was loaded. | T |
@@ -60,17 +60,19 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 | F18 | The user shall choose a light, dark or system theme. | D |
 | F19 | The app shall show data sources and map attribution. | I |
 | F20 | For a saved home, the app shall show its trash pickup days where the city publishes them. | D |
-| F21 | The user shall add a car's next sweep to their phone's calendar. | D |
 | F22 | A signed-in user shall share their saved cars and homes with people they invite. (Should) | D |
 | F23 | A signed-in user shall get a notification on their phone before each sweep of the account's cars and each trash pickup at its homes (iPhone: iOS 16.4+, home-screen app). (Should) | T |
 | F24 | Each signed-in user shall pick when notifications come: for cars, the evening before (6–10 PM or off) and before the sweep (30 min, 1 h, 2 h or off; all-day sweeps: 6 AM); for homes, the evening before (6–10 PM or off). Defaults: 8 PM, 1 h, 7 PM. (Should) | T |
 | F25 | A signed-in user's linked car shall update its position each time it parks, with no user input. (Should) | D |
+| F26 | The map shall show buildings in 3D, tilted, with house numbers zoomed in; the user shall switch to a flat 2D map, and the app keeps the choice. | D |
+| F27 | The user shall turn the map and turn it back to north. | D |
+| F28 | Zoomed in, each side shall show its sign's days and times as plain text beside its curb. | D |
 
 ## 4. UI/UX rules
 
 | ID | Requirement | Verify |
 |---|---|---|
-| U1 | Visible labels shall be 3 words or fewer, with no sentences; exceptions: confirmation of a destructive action, an error message of one sentence, data attribution. | I |
+| U1 | Visible labels shall be 3 words or fewer, with no sentences; exceptions: the answer per side (F3), confirmation of a destructive action, an error message of one sentence, data attribution. | I |
 | U2 | Screen-reader-only labels may be longer than U1. | I |
 | U3 | No tips, onboarding text or always-visible legend; the legend opens on demand. | I |
 | U4 | Reading the street at the map center: 0 taps. | D |
@@ -84,6 +86,8 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 | U12 | Times shown in the region clock, US formats ("9AM", "Mon"); weeks start Sunday. | T |
 | U13 | One term per concept, as in the glossary. | I |
 | U14 | Every visible UI element traces to a row in section 3 or 4. | I |
+| U15 | The target is always visible on the map. | D |
+| U16 | The user shall switch panels from glass to solid. | D |
 
 ## 5. Data
 
@@ -126,8 +130,9 @@ profile (150 ms round trip, 1.6 Mbit/s, 4x CPU slowdown). Not yet measured.
 |---|---|---|
 | L1 | Web app (PWA, Progressive Web App), not native. | One codebase, no app store (S2, S3). |
 | L2 | A fixed target at the map center picks the street. | One-handed, no precise tap (F2). |
-| L3 | Bottom sheet with tabs: Calendar, Saved, Settings. | Map stays visible (U8). |
+| L3 | Phone: street card top left, up to one column of map controls top right (search first; its field covers the card); one bottom bar (car, Park here, menu), the menu opening a sheet with Calendar, Saved and Settings. Desktop: left panel. | Every action within thumb reach (S1); map stays visible (U8). |
 | L4 | Legend lives in the Layers menu. | U3. |
 | L5 | Sign-in by passkey only. | O1. |
 | L6 | Calendar subscription by ICS (iCalendar) feed. | Works with every calendar app (F13). |
 | L7 | Server on a Raspberry Pi behind a Cloudflare tunnel. | O5 at no hosting cost. |
+| L8 | Basemap: OpenFreeMap vector tiles drawn by MapLibre; 3D from their building heights. | Free, open source, no added third party (O1, O3). |

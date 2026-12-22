@@ -1,8 +1,5 @@
-"""PMTiles feature model: one record per physical feature with raw schedule codes.
-
-Tiles carry no urgency or dates; the client colors them against its clock, so
-they only need rebuilding when the data changes.
-"""
+"""PMTiles features: one record per physical street or zone with its raw schedule codes
+(the client colors them against its clock, so tiles change only with the data)."""
 
 import re
 
@@ -10,8 +7,7 @@ import numpy as np
 import shapely
 import shapely.geometry
 
-from broombuster import analysis as _analysis
-from broombuster import normalize, resolve
+from broombuster import analysis, normalize, resolve
 
 
 def _safe(val) -> str:
@@ -23,7 +19,6 @@ def _safe(val) -> str:
 _WARD_RE = re.compile(r"ward\s*0*(\d+)", re.IGNORECASE)
 
 
-_POLY_TYPES = (shapely.geometry.Polygon, shapely.geometry.MultiPolygon)
 _ROW_COLS = (
     "STREET_NAME",
     "STREET_DISPLAY",
@@ -52,9 +47,9 @@ def _records(gdf, rows) -> list[dict]:
 def _groups(parts, keys, cities) -> np.ndarray:
     """Group label (its first part's index) of each line part: parts that draw one street
     (analysis.coincide), transitively."""
-    i, j = _analysis.near_pairs(parts, parts)
+    i, j = analysis.near_pairs(parts, parts)
     i, j = i[i < j], j[i < j]
-    ok = _analysis.coincide(parts, keys, cities, i, j)
+    ok = analysis.coincide(parts, keys, cities, i, j)
     root = list(range(len(parts)))
 
     def find(x):
@@ -80,14 +75,14 @@ def _merge_lines(gdf):
     "is the even side left of `coords`' direction?".
     """
     g3857 = gdf.to_crs("EPSG:3857")
-    parts, prow = _analysis.line_parts(g3857.geometry.values)
-    parts4326, _ = _analysis.line_parts(gdf.to_crs("EPSG:4326").geometry.values)
-    group = _groups(parts, _analysis.street_keys(gdf)[prow], _analysis._cities(gdf)[prow])
-    a0, a1 = _analysis._ends(parts)
+    parts, prow = analysis.line_parts(g3857.geometry.values)
+    parts4326, _ = analysis.line_parts(gdf.to_crs("EPSG:4326").geometry.values)
+    group = _groups(parts, analysis.street_keys(gdf)[prow], analysis._cities(gdf)[prow])
+    a0, a1 = analysis._ends(parts)
     info = {}  # row -> (row dict, even entry, odd entry, labels, even_on_left)
     for n, row in zip(np.unique(prow).tolist(), _records(gdf, np.unique(prow)), strict=True):
-        sched = _analysis.get_schedule(row, 0), _analysis.get_schedule(row, 1)
-        info[n] = (row, *sched, _analysis.side_labels(row), resolve.even_on_left(row))
+        sched = analysis.get_schedule(row, 0), analysis.get_schedule(row, 1)
+        info[n] = (row, *sched, analysis.side_labels(row), resolve.even_on_left(row))
 
     segs: dict = {}
     for p, (g, n) in enumerate(zip(group.tolist(), prow.tolist(), strict=True)):
@@ -107,7 +102,7 @@ def _merge_lines(gdf):
             # A part drawn the other way round has its sides swapped.
             same = np.hypot(*(a0[p] - a0[g])) <= np.hypot(*(a0[p] - a1[g]))
             sd["even_left"].add(left == bool(same))
-        if labels != _analysis.DEFAULT_SIDE_LABELS:
+        if labels != analysis.DEFAULT_SIDE_LABELS:
             sd["labels"] = labels
         if even and even not in sd["even"]:
             sd["even"].append(even)
@@ -128,19 +123,15 @@ def _tile_sched(even, odd):
 
 
 def merge_segment_rows(gdf):
-    """One tile record per physical feature with raw schedule codes.
-
-    Each record: {geometry (shapely, EPSG:4326), render_type, street, city,
-    schedule: [{code,time,desc,side}, ...], labels: (even, odd)}. Lines
-    drawing one street are merged (_merge_lines); polygons pass through 1:1.
-    """
+    """[{geometry (EPSG:4326), render_type, street, city, schedule: [{code, time, desc,
+    side}], labels: (even, odd)}]: lines drawing one street merged (_merge_lines), zones 1:1."""
     gdf_4326 = gdf.to_crs("EPSG:4326")
     geoms = gdf_4326.geometry.values
     tid = shapely.get_type_id(np.asarray(geoms, dtype=object))
     polys = np.flatnonzero(((tid == 3) | (tid == 6)) & ~shapely.is_empty(geoms))
     records = []
     for p, row in zip(polys.tolist(), _records(gdf_4326, polys), strict=True):
-        even, odd = _analysis.schedules_for_segment(row)
+        even, odd = analysis.schedules_for_segment(row)
         records.append(
             {
                 "geometry": geoms[p],
@@ -148,7 +139,7 @@ def merge_segment_rows(gdf):
                 "street": _safe(row.get("STREET_DISPLAY") or row.get("STREET_NAME")),
                 "city": _safe(row.get("_city")),
                 "schedule": _tile_sched(even, odd),
-                "labels": _analysis.side_labels(row),
+                "labels": analysis.side_labels(row),
             }
         )
     for sd in _merge_lines(gdf):
@@ -176,17 +167,8 @@ def _even_left(sd):
 
 
 def ward_boundary_features(records):
-    """Yield one line feature tracing the boundaries BETWEEN different wards.
-
-    Sections are dissolved per ward (parsed from "Ward 05, Section 03"); only
-    edges shared by two different wards are kept and merged, so each divider is
-    drawn exactly once. Same-ward gaps (disjoint section groups) and the outer
-    perimeter are excluded — the per-section outlines already cover those — so
-    there are no orphan or doubled lines. Empty for line-only regions.
-    """
-    from shapely.ops import unary_union
-    from shapely.strtree import STRtree
-
+    """[one line feature of the edges shared by two different wards] (zones dissolved per
+    ward, "Ward 05, Section 03"), each divider once; [] for line-only regions."""
     by_ward: dict = {}
     for rec in records:
         if rec.get("render_type") != "polygon":
@@ -199,14 +181,9 @@ def ward_boundary_features(records):
     if len(by_ward) < 2:
         return []
 
-    polys = []
-    for _ward, geoms in sorted(by_ward.items()):
-        try:
-            polys.append(unary_union(geoms).buffer(0))
-        except Exception:  # noqa: S112 (skip a ward whose geometry will not merge)
-            continue
+    polys = [shapely.union_all(geoms).buffer(0) for _, geoms in sorted(by_ward.items())]
 
-    tree = STRtree(polys)
+    tree = shapely.STRtree(polys)
     shared = []
     for i, p in enumerate(polys):
         pb = p.boundary
@@ -223,8 +200,8 @@ def ward_boundary_features(records):
 
     if not shared:
         return []
-    merged = unary_union(shared)
-    if merged is None or merged.is_empty:
+    merged = shapely.union_all(shared)
+    if merged.is_empty:
         return []
     return [
         {

@@ -68,7 +68,7 @@ _INVITE_PREFIX = "bbi_"
 _CAL_PREFIX = "bbk_"  # calendar feed: one account
 
 
-# ── Config ────────────────────────────────────────────────────────────────────
+# -- Config
 def _base() -> str | None:
     """The public site URL, or None when sign-in is off."""
     return config.base_url() or None
@@ -91,7 +91,7 @@ def check_config() -> bool:
     return True
 
 
-# ── Storage ───────────────────────────────────────────────────────────────────
+# -- Storage
 _SCHEMA = (
     """CREATE TABLE IF NOT EXISTS accounts (
         id TEXT PRIMARY KEY, prefs TEXT, created_at INTEGER NOT NULL,
@@ -197,7 +197,7 @@ def _stored_prefs(db: sqlite3.Connection, account_id: str) -> dict:
     return json.loads(row["prefs"]) if row and row["prefs"] else {"cars": [], "homes": []}
 
 
-# ── Sessions ──────────────────────────────────────────────────────────────────
+# -- Sessions
 def _secure(base: str) -> bool:
     return base.startswith("https://")
 
@@ -276,7 +276,7 @@ def signed_in_mutation(request: Request) -> sqlite3.Row:
     return user
 
 
-# ── Accounts and invites ──────────────────────────────────────────────────────
+# -- Accounts and invites
 class _BadInvite(Exception):
     pass
 
@@ -344,7 +344,7 @@ def _valid_invite(token: str | None) -> str | None:
     return token if token and token.startswith(_INVITE_PREFIX) and len(token) < 100 else None
 
 
-# ── Sign-out ──────────────────────────────────────────────────────────────────
+# -- Sign-out
 @router.post("/auth/logout")
 def logout(request: Request):
     _same_origin(request)
@@ -367,7 +367,7 @@ def logout_everywhere(user: sqlite3.Row = Depends(signed_in_mutation)):
     return resp
 
 
-# ── Passkeys (WebAuthn) ───────────────────────────────────────────────────────
+# -- Passkeys (WebAuthn)
 # Two ceremonies: create an account (or join one with an invite), and sign in. Each
 # options call parks its challenge here under a random key sent in a cookie; the verify
 # call takes it out, so a challenge answers once and only within _PASSKEY_TTL_S.
@@ -562,7 +562,7 @@ def passkey_login_verify(request: Request, credential: dict = Body(...)):
     return resp
 
 
-# ── Invites ───────────────────────────────────────────────────────────────────
+# -- Invites
 @router.post("/api/me/invite")
 def create_invite(user: sqlite3.Row = Depends(signed_in_mutation)):
     """A single-use link that adds a new person to this account (shown once)."""
@@ -581,7 +581,7 @@ def create_invite(user: sqlite3.Row = Depends(signed_in_mutation)):
     return {"url": f"{base}/?join={token}", "days": _INVITE_TTL_S // 86400}
 
 
-# ── Account data ──────────────────────────────────────────────────────────────
+# -- Account data
 _ID = r"^[\w-]+$"  # ids reach URLs, selectors and the calendar feed
 
 
@@ -739,7 +739,7 @@ def delete_me(user: sqlite3.Row = Depends(signed_in_mutation)):
     return resp
 
 
-# ── Calendar subscription ─────────────────────────────────────────────────────
+# -- Calendar subscription
 # A secret URL a calendar app polls (/api/calendar/<token>.ics): the account's cars'
 # sweeping and homes' pickups. The token can only read that feed; one per account.
 @router.post("/api/me/calendar")
@@ -784,7 +784,7 @@ def prefs_for_calendar_token(token: str) -> dict | None:
         return _stored_prefs(db, row["account_id"])
 
 
-# ── Notification subscriptions (api/push.py) ──────────────────────────────────
+# -- Notification subscriptions (api/push.py)
 def save_push_sub(member_id: str, endpoint: str, p256dh: str, auth_secret: str) -> None:
     """Keep a device's subscription for this member (replacing one at that endpoint)."""
     with _db() as db, db:

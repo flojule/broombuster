@@ -3,11 +3,9 @@
 Build data/fairfield/StreetSweeping.geojson from the city's sweeping areas and routes and
 Solano County's centerlines (all fetched by scripts/rebuild_city_data.py fairfield).
 
-Usage (from repo root):  python scripts/build_fairfield_geojson.py
 Input:  data/fairfield/zones.geojson        residential areas: regular and fall schedules
         data/fairfield/commercial.geojson   commercial routes (lines) and their schedule
         data/fairfield/centerlines.geojson  blocks with address ranges
-Output: data/fairfield/StreetSweeping.geojson
 
 A block along a commercial route takes the route's schedule; other blocks take their
 residential area's. Residential areas are swept once a month Feb-Oct and twice a month
@@ -69,11 +67,7 @@ def rows(lines, zones, routes, years, off) -> geopandas.GeoDataFrame:
     out = geopandas.GeoDataFrame(pd.concat([com, res], ignore_index=True), crs="EPSG:4326")
     out = out[["STREET_NAME", "L_F_ADD", "L_T_ADD", "R_F_ADD", "R_T_ADD", "geometry"]]
     out["STREET_NAME"] = out["STREET_NAME"].map(pdf_city.street_label)
-    for side in ("EVEN", "ODD"):
-        out[f"DAY_{side}"] = [e[0] for e in entries]
-        out[f"DESC_{side}"] = [e[1] for e in entries]
-        out[f"TIME_{side}"] = None
-    return out
+    return citykit.set_sides(out, entries)
 
 
 def main():

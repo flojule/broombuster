@@ -164,9 +164,7 @@ def test_address_range_presence_and_sample_lookup(city_key):
             )
 
 
-# ---------------------------------------------------------------------------
 # street_display helpers
-# ---------------------------------------------------------------------------
 
 
 def test_display_ordinals_preserved():
@@ -182,7 +180,7 @@ def test_display_ordinals_preserved():
 
 
 def test_suffix_only_display_fallback():
-    # "STREET" alone has no name tokens — street_display abbreviates the
+    # "STREET" alone has no name tokens - street_display abbreviates the
     # suffix, so the result is "St" (abbreviated form), not "Street".
     out = normalize.street_display("STREET")
     assert out in ("St", "Street"), f"Unexpected display for lone suffix: {out!r}"

@@ -3,11 +3,9 @@
 Build data/cupertino/StreetSweeping.geojson from the city's sweeping layers and the county's
 street centerlines (all fetched by scripts/rebuild_city_data.py cupertino).
 
-Usage (from repo root):  python scripts/build_cupertino_geojson.py
 Input:  data/cupertino/signed.geojson       signed segments: SCHEDULE ("1ST & 3RD MONDAY"), Time
         data/cupertino/zones.geojson        eight sweeping zones, one schedule each
         data/cupertino/centerlines.geojson  county centerlines in the city
-Output: data/cupertino/StreetSweeping.geojson
 
 A county block along a signed segment takes its schedule and posted hours (ticketed, both
 sides); every other block takes its zone's schedule as NT (unsigned: no tickets).
@@ -37,8 +35,7 @@ def build(signed, zones, lines) -> geopandas.GeoDataFrame:
         in_zone.assign(_entry=[citykit.side_entry(s, enforced=False) for s in in_zone["Schedule"]]),
     ]  # fmt: skip
     out = pd.concat(parts, ignore_index=True)
-    for side in ("EVEN", "ODD"):
-        out[[f"DAY_{side}", f"DESC_{side}", f"TIME_{side}"]] = out["_entry"].tolist()
+    citykit.set_sides(out, out["_entry"])
     out["STREET_NAME"] = out["STREET_NAME"].map(pdf_city.street_label)
     cols = ["STREET_NAME", "L_F_ADD", "L_T_ADD", "R_F_ADD", "R_T_ADD", "geometry"]
     keep = cols + [f"{p}_{s}" for p in ("DAY", "DESC", "TIME") for s in ("EVEN", "ODD")]

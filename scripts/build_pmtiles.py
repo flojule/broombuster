@@ -24,8 +24,6 @@ are built as PMTiles too (frontend/tiles/<region>/<theme>.<GeoJSON hash>.pmtiles
 map loads only the tiles in view; the catalog (layers.catalog) lists an archive only while
 it matches its GeoJSON.
 
-Usage (from repo root):
-
     python scripts/build_pmtiles.py                 # all regions
     python scripts/build_pmtiles.py --region chicago
 

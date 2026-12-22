@@ -1,17 +1,6 @@
-"""
-Single source of truth for "which street is the car on?".
-
-resolve_car_segment(gdf_3857, lat, lon) returns one authoritative
-ResolvedCar describing:
-  - the nearest street segment (or containing polygon)
-  - the side of the street (even / odd / None) derived purely from geometry
-    and the segment's address-range parity — never from a Nominatim
-    house-number
-  - the distance from the car to the centerline
-  - the point on the centerline nearest the car (projected, EPSG:3857)
-
-The schedule, side and address label all come from this one result.
-"""
+"""Which street, and which side of it, a point is on: the nearest segment (or the zone
+holding it), the side from geometry and the segment's address-range parity (never from a
+geocoded house number)."""
 
 from __future__ import annotations
 
@@ -70,65 +59,25 @@ class ResolvedCar:
         return self.street_display or self.street_name
 
 
-def resolve_car_segment(
-    gdf_3857,
-    lat: float,
-    lon: float,
-    *,
-    max_distance_m: float = 40.0,
-) -> ResolvedCar:
-    """Authoritative nearest-segment resolver.
-
-    Args:
-        gdf_3857: GeoDataFrame in EPSG:3857 with a spatial index (`sindex`).
-        lat, lon: Car coordinates in EPSG:4326.
-        max_distance_m: If the nearest line segment is farther than this,
-            raise NoSegmentNearby. Defaults to 40 m — wide enough for urban
-            blocks, narrow enough to reject off-map coordinates.
-
-    Returns:
-        A ResolvedCar. `side` is None only when the segment is a polygon
-        (e.g. Chicago ward zones) or when the address ranges on both sides
-        are ambiguous.
-
-    Raises:
-        NoSegmentNearby: No line segment within max_distance_m and no
-            containing polygon found.
-    """
+def resolve_car_segment(gdf_3857, lat: float, lon: float, *, max_distance_m: float = 40.0):
+    """The zone holding the point, else the nearest line within max_distance_m (raises
+    NoSegmentNearby past it). side is None for a zone or when both ranges are ambiguous."""
     car_x, car_y = to_3857(lon, lat)
     car_pt = Point(car_x, car_y)
     k = mercator_scale(lat)
-
-    # Search radius: wider than max_distance_m so polygons that enclose the
-    # car but whose bbox center is distant are still found.
-    search_buffer = max(max_distance_m * 3.0, 100.0) * k
-    cand = np.asarray(gdf_3857.sindex.query(car_pt.buffer(search_buffer)))
-
-    # Vectorised over the candidates (in sindex order, so ties resolve as a
-    # row-by-row scan would); only the winning row is materialised.
+    # Wider than max_distance_m: a zone holding the point may have a far bbox center.
+    cand = np.asarray(gdf_3857.sindex.query(car_pt.buffer(max(max_distance_m * 3.0, 100.0) * k)))
+    # Vectorized over the candidates in sindex order, so ties resolve as a row scan would.
     geoms = np.asarray(gdf_3857.geometry.values[cand], dtype=object)
     valid = ~(shapely.is_missing(geoms) | shapely.is_empty(geoms))
     type_ids = shapely.get_type_id(geoms)
     is_poly = valid & ((type_ids == 3) | (type_ids == 6))  # Polygon | MultiPolygon
 
-    # Polygon / MultiPolygon: if the car is inside, that's the answer.
     inside = np.flatnonzero(is_poly)
     inside = inside[shapely.contains(geoms[inside], car_pt)]
     if len(inside):
-        row = gdf_3857.iloc[int(cand[inside[0]])]
-        return ResolvedCar(
-            segment=row,
-            street_name=normalize.clean_text(row.get("STREET_NAME")),
-            street_display=normalize.clean_text(
-                row.get("STREET_DISPLAY") or row.get("STREET_NAME")
-            ),
-            side=None,
-            distance_m=0.0,
-            projected_point=(car_x, car_y),
-            is_polygon=True,
-        )
+        return _resolved(gdf_3857.iloc[int(cand[inside[0]])], None, 0.0, (car_x, car_y), True)
 
-    # Line / MultiLineString: track the nearest.
     lines = np.flatnonzero(valid & ~is_poly)
     dists = shapely.distance(car_pt, geoms[lines])
     j = int(np.argmin(dists)) if len(lines) else None
@@ -137,26 +86,21 @@ def resolve_car_segment(
             f"No street segment within {max_distance_m:.0f} m of ({lat:.5f}, {lon:.5f})"
         )
     j = _swept_border_twin(gdf_3857, cand[lines], dists, j, car_pt, max_distance_m * k, k)
-    best_line_idx, best_line_dist = int(cand[lines[j]]), float(dists[j])
+    row = gdf_3857.iloc[int(cand[lines[j]])]
+    proj = row.geometry.interpolate(row.geometry.project(car_pt))
+    side = _one_side_line(row) or _determine_side(row, car_pt, proj)
+    return _resolved(row, side, float(dists[j]) / k, (float(proj.x), float(proj.y)), False)
 
-    row = gdf_3857.iloc[best_line_idx]
-    geom = row.geometry
 
-    # Project car onto the centerline.
-    proj_dist = geom.project(car_pt)
-    proj_pt = geom.interpolate(proj_dist)
-    px, py = float(proj_pt.x), float(proj_pt.y)
-
-    side = _one_side_line(row) or _determine_side(geom, car_pt, proj_pt, row)
-
+def _resolved(row, side, distance_m, point, is_polygon) -> ResolvedCar:
     return ResolvedCar(
         segment=row,
         street_name=normalize.clean_text(row.get("STREET_NAME")),
         street_display=normalize.clean_text(row.get("STREET_DISPLAY") or row.get("STREET_NAME")),
         side=side,
-        distance_m=float(best_line_dist) / k,
-        projected_point=(px, py),
-        is_polygon=False,
+        distance_m=distance_m,
+        projected_point=point,
+        is_polygon=is_polygon,
     )
 
 
@@ -187,11 +131,6 @@ def locate(gdf_3857, lat: float, lon: float, region_key: str):
     resolved = nearest_segment(gdf_3857, lat, lon) if inside else None
     city = resolved.segment.get("_city") if resolved is not None else None
     return resolved, (city if city in CITIES else city_for_point(lat, lon, region_key))
-
-
-# ---------------------------------------------------------------------------
-# Internals
-# ---------------------------------------------------------------------------
 
 
 def _unswept(row) -> bool:
@@ -230,50 +169,25 @@ def _one_side_line(row) -> str | None:
     return None
 
 
-def _determine_side(geom, car_pt, proj_pt, row) -> str | None:
-    """Return 'even' | 'odd' | None.
-
-    Combines geometry (which side of the centerline the car is on, via a
-    cross product at the nearest line segment) with the row's L_F_ADD /
-    L_T_ADD / R_F_ADD / R_T_ADD parity to map left/right → even/odd.
-    """
-    ax, ay, bx, by = _nearest_vertex_pair(geom, proj_pt)
-    if ax is None:
+def _determine_side(row, car_pt, proj_pt) -> str | None:
+    """'even' | 'odd' | None: the side of the centerline the car is on (cross product at the
+    nearest line segment; on the line counts as right) mapped by the address parity."""
+    ab = _nearest_vertex_pair(row.geometry, proj_pt)
+    if ab is None:
         return None
+    ax, ay, bx, by = ab
+    left = (bx - ax) * (car_pt.y - ay) - (by - ay) * (car_pt.x - ax) > 0
+    return _side_parity(row, left)
 
-    # Signed cross product of (B - A) × (car - A):
-    # > 0 → car is to the left of A→B  (driver-left when traveling A→B)
-    # < 0 → car is to the right
-    # = 0 → car is exactly on the line
-    cross = (bx - ax) * (car_pt.y - ay) - (by - ay) * (car_pt.x - ax)
-    if cross == 0:
-        # Exactly on the centerline — tiebreak: treat as right side (odd by
-        # common US convention). Callers that care should log a warning.
-        left_side = False
-    else:
-        left_side = cross > 0
 
-    left_parity = _parity(row.get("L_F_ADD"), row.get("L_T_ADD"))
-    right_parity = _parity(row.get("R_F_ADD"), row.get("R_T_ADD"))
+_OTHER = {"even": "odd", "odd": "even"}
 
-    if left_side:
-        # Prefer left-side parity; fall back to the complement of right-side.
-        if left_parity is not None:
-            return left_parity
-        if right_parity == "even":
-            return "odd"
-        if right_parity == "odd":
-            return "even"
-        return None  # Both sides ambiguous — unknown.
 
-    # Right side
-    if right_parity is not None:
-        return right_parity
-    if left_parity == "even":
-        return "odd"
-    if left_parity == "odd":
-        return "even"
-    return None
+def _side_parity(row, left: bool) -> str | None:
+    """A side's parity: its own range's, else the complement of the other side's."""
+    own, other = ("L", "R") if left else ("R", "L")
+    p = _parity(row.get(f"{own}_F_ADD"), row.get(f"{own}_T_ADD"))
+    return p or _OTHER.get(_parity(row.get(f"{other}_F_ADD"), row.get(f"{other}_T_ADD")))
 
 
 _COMPASS = ("East", "Southeast", "South", "Southwest", "West", "Northwest", "North", "Northeast")
@@ -287,9 +201,10 @@ def side_labels(resolved: ResolvedCar | None) -> tuple[str, str]:
         return labels
     left = even_on_left(resolved.segment)
     at = Point(*resolved.projected_point)
-    ax, ay, bx, by = _nearest_vertex_pair(resolved.segment.geometry, at)
-    if left is None or ax is None or (ax, ay) == (bx, by):
+    ab = _nearest_vertex_pair(resolved.segment.geometry, at)
+    if left is None or ab is None:
         return labels
+    ax, ay, bx, by = ab
     ex, ey = (ay - by, bx - ax) if left else (by - ay, ax - bx)  # the even side's normal (y north)
     i = round(math.atan2(-ey, ex) / (math.pi / 4)) % 8  # screen angle, y down (as the card)
     return _COMPASS[i], _COMPASS[(i + 4) % 8]
@@ -305,77 +220,38 @@ def nearby_street(gdf_3857, lat: float, lon: float) -> tuple[str, float] | None:
 
 
 def even_on_left(row) -> bool | None:
-    """Whether the row's even side lies left of its digitized direction; None if unknown.
-
-    Same parity rule as _determine_side: the left range's parity, else the
-    complement of the right range's.
-    """
-    left = _parity(row.get("L_F_ADD"), row.get("L_T_ADD"))
-    if left is None:
-        left = {"even": "odd", "odd": "even"}.get(_parity(row.get("R_F_ADD"), row.get("R_T_ADD")))
-    return None if left is None else left == "even"
+    """Whether the row's even side lies left of its digitized direction; None if unknown."""
+    p = _side_parity(row, True)
+    return None if p is None else p == "even"
 
 
-def _nearest_vertex_pair(geom, proj_pt):
-    """Return (ax, ay, bx, by) of the line segment in `geom` that holds the projected point
-    (the segment nearest it). Handles LineString and MultiLineString. Returns
-    (None, None, None, None) on empty/degenerate.
-    """
-    coords = _coords_for(geom, proj_pt)
-    if not coords or len(coords) < 2:
-        return None, None, None, None
-
-    px, py = proj_pt.x, proj_pt.y
-    best = None
-    best_d = float("inf")
-    for i in range(len(coords) - 1):
-        ax, ay = coords[i][0], coords[i][1]
-        bx, by = coords[i + 1][0], coords[i + 1][1]
-        dx, dy = bx - ax, by - ay
-        len2 = dx * dx + dy * dy
-        if len2 == 0:
-            continue
-        t = min(1.0, max(0.0, ((px - ax) * dx + (py - ay) * dy) / len2))
-        d = (ax + t * dx - px) ** 2 + (ay + t * dy - py) ** 2
-        if d < best_d:
-            best_d = d
-            best = (ax, ay, bx, by)
-    return best if best else (None, None, None, None)
-
-
-def _coords_for(geom, proj_pt) -> list[tuple[float, float]]:
-    """Return the coordinate list of a LineString, or of the part of a
-    MultiLineString closest to `proj_pt`."""
-    if geom.geom_type == "LineString":
-        return [(x, y) for x, y, *_ in geom.coords]
-    if geom.geom_type == "MultiLineString":
-        best_part = None
-        best_d = float("inf")
-        for part in geom.geoms:
-            d = proj_pt.distance(part)
-            if d < best_d:
-                best_d = d
-                best_part = part
-        if best_part is None:
-            return []
-        return [(x, y) for x, y, *_ in best_part.coords]
-    return []
+def _nearest_vertex_pair(geom, pt):
+    """(ax, ay, bx, by) of the line segment of geom nearest pt (a MultiLineString: of its
+    nearest part); None for other or degenerate geometries."""
+    if geom.geom_type not in ("LineString", "MultiLineString"):
+        return None
+    part = min(getattr(geom, "geoms", [geom]), key=pt.distance)
+    c = np.asarray(part.coords, dtype=float)[:, :2]
+    a, d = c[:-1], c[1:] - c[:-1]
+    len2 = (d * d).sum(axis=1)
+    if not (len2 > 0).any():
+        return None
+    t = np.clip(
+        ((pt.x - a[:, 0]) * d[:, 0] + (pt.y - a[:, 1]) * d[:, 1]) / np.where(len2 > 0, len2, 1),
+        0,
+        1,
+    )
+    dist = np.where(len2 > 0, ((a + t[:, None] * d - (pt.x, pt.y)) ** 2).sum(axis=1), np.inf)
+    i = int(np.argmin(dist))
+    return (*a[i], *c[i + 1])
 
 
 def _parity(addr_from, addr_to) -> str | None:
-    """Return 'even' | 'odd' | None for one side's address range.
-
-    A side is 'even' only when both endpoints are even, 'odd' only when
-    both are odd. Mixed or missing → None.
-    """
+    """'even' or 'odd' when both ends of a range share it, else None."""
     a, b = _safe_int(addr_from), _safe_int(addr_to)
-    if a is None or b is None:
+    if a is None or b is None or a % 2 != b % 2:
         return None
-    if a % 2 == 0 and b % 2 == 0:
-        return "even"
-    if a % 2 == 1 and b % 2 == 1:
-        return "odd"
-    return None  # mixed
+    return "odd" if a % 2 else "even"
 
 
 def _safe_int(v) -> int | None:

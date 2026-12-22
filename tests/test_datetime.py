@@ -49,7 +49,7 @@ def now(d: datetime.date, hh: int = 12, mm: int = 0) -> dict:
 
 WED = datetime.date(2026, 10, 14)
 
-# ── Independent oracles ──────────────────────────────────────────────────────
+# -- Independent oracles
 
 _TOKENS = {"M": 0, "T": 1, "W": 2, "TH": 3, "F": 4, "S": 5, "SU": 6}
 
@@ -91,7 +91,7 @@ def parse_label(line: str):
     return days, (ords or None)
 
 
-# ── Data under test ──────────────────────────────────────────────────────────
+# -- Data under test
 
 
 @pytest.fixture(scope="module")
@@ -139,7 +139,7 @@ SYNTHETIC_CODES = [
 ]
 
 
-# ── Sweep days: JS vs oracle ─────────────────────────────────────────────────
+# -- Sweep days: JS vs oracle
 
 
 @needs_node
@@ -155,7 +155,7 @@ def test_dates_in_range_match_oracle_for_every_code(data_codes):
         assert dates == want, code
 
 
-# ── Region-local clock ───────────────────────────────────────────────────────
+# -- Region-local clock
 
 
 @needs_node
@@ -179,7 +179,7 @@ def test_now_for_time_zone_matches_zoneinfo(region):
         }, t
 
 
-# ── Time windows ─────────────────────────────────────────────────────────────
+# -- Time windows
 
 TIME_CASES = [
     # raw, display, [start, end] minutes (end < start: runs past midnight)
@@ -248,7 +248,7 @@ def test_every_data_time_window_parses_and_matches_python(data_times):
             assert re.fullmatch(r"\d{1,2}(:\d\d)?[AP]M–\d{1,2}(:\d\d)?[AP]M", disp), t
 
 
-# ── Urgency verdict around window edges and calendar edges ───────────────────
+# -- Urgency verdict around window edges and calendar edges
 
 THU = WED + datetime.timedelta(1)
 URGENCY_CASES = [
@@ -317,6 +317,48 @@ def test_sweep_deadline(entries, at, want):
     assert (want is not None) == (js(("checkDaySweeping", [es, at]))[0] != "safe")
 
 
+# The street card's answer (js/signs.js sideVerdict): never "Clear until" for an unknown day.
+VERDICT_CASES = [
+    ([("WE", "9AM-11AM")], now(WED, 7, 0), "today", "Sweeps at 9AM"),
+    ([("WE", "9AM-11AM")], now(WED, 10, 0), "today", "Sweeping now"),
+    ([("WE", "9AM-11AM")], now(WED, 12, 0), "safe", "Clear until Wed Oct 21 9AM"),
+    ([("THE", "9AM-11AM")], now(WED, 7, 0), "tomorrow", "Clear until Thu 9AM"),
+    ([("THE", "12AM-3AM")], now(WED, 20, 0), "today", "Sweeps at midnight"),
+    ([("WE", "")], now(WED, 7, 0), "today", "Sweeps today"),
+    ([], now(WED), "none", "No sweeping"),
+    ([("BOGUS", "9AM-11AM")], now(WED), "check", "Check sign"),
+    ([("BOGUS", ""), ("THE", "9AM-11AM")], now(WED, 7, 0), "tomorrow", "Sweeps Thu 9AM"),
+]
+_VERDICT_JS = r"""
+const fs = require('fs'), [dir] = process.argv.slice(1);
+require(dir + '/urgency.js');
+const src = f => fs.readFileSync(`${dir}/${f}`, 'utf8');
+const fn = (f, name) => src(f).match(new RegExp(`^function ${name}\\([\\s\\S]*?^}`, 'm'))[0];
+const monthDay = src('core.js').match(/^const monthDay = .*$/m)[0];
+const verdict = new Function([monthDay, fn('signs.js', 'clearUntilWords'),
+  fn('signs.js', 'sideVerdict'), 'return sideVerdict;'].join('\n'))();
+const cases = JSON.parse(fs.readFileSync(0, 'utf8'));
+process.stdout.write(JSON.stringify(cases.map(([rows, at]) => {
+  const entries = rows.map(([code, , time]) => ({ code, time }));
+  const { u, text } = verdict({ entries, lines: rows, rows: [rows, []] }, at, null);
+  return [u, text];
+})));
+"""
+
+
+@needs_node
+def test_street_card_verdict():
+    cases = [[[[c, "", t] for c, t in rows], at] for rows, at, _, _ in VERDICT_CASES]
+    out = subprocess.run(
+        ["node", "-e", _VERDICT_JS, str(_FRONTEND)],
+        input=json.dumps(cases),
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+    assert json.loads(out) == [[u, text] for *_, u, text in VERDICT_CASES]
+
+
 # The 6 h lead counts real time: a DST night is 23 h (Mar 8 2026) or 25 h (Nov 1 2026).
 # SF Sunday 4AM-6AM: 4AM PDT (11:00Z) is 6 h after 9PM PST; 4AM PST (12:00Z) after 11PM PDT.
 DST_CASES = [
@@ -342,7 +384,7 @@ def test_lead_counts_real_time_across_dst(iso, want):
     assert (start - t <= datetime.timedelta(hours=6)) == (want == "today")  # the Python oracle
 
 
-# ── Schedule display ─────────────────────────────────────────────────────────
+# -- Schedule display
 
 
 @needs_node
@@ -408,7 +450,7 @@ def test_day_label_and_iso_day():
     assert got == [d.strftime("%a %b %-d") for d in days] + [d.isoformat() for d in days]
 
 
-# ── Frontend reads the clock only through the region-local helper ────────────
+# -- Frontend reads the clock only through the region-local helper
 
 
 def test_frontend_uses_region_clock():
@@ -430,7 +472,7 @@ def test_frontend_uses_region_clock():
     assert not bad, "\n".join(bad)
 
 
-# ── Source normalizers ───────────────────────────────────────────────────────
+# -- Source normalizers
 
 
 def _sf(**kw):

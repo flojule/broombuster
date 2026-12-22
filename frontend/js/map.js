@@ -1,47 +1,68 @@
+// ── Street tiles: one vector source; each feature's urgency is feature-state ──
+const TILES_SOURCE     = 'zones-tiles';
+const TILES_SRC_LAYER  = 'zones';
+const ZONE_LAYERS  = ['zones-fill', 'zones-active', 'zones-band', 'zones-ward', 'zones-casing', 'zones-casing-even',
+                      'zones-casing-odd', 'zones-line', 'zones-side-even', 'zones-side-odd', 'zones-check', 'zones-check-even',
+                      'zones-check-odd', 'zones-permit-l', 'zones-permit-r', 'zones-sched', 'zones-edge',
+                      'zones-here-halo', 'zones-here', 'zones-label'];
+const HOVER_LAYERS = ['zones-fill', 'zones-line'];  // what the target reads
+const STREET_LINE_LAYERS = ['zones-line', 'zones-side-even', 'zones-side-odd'];
+
+// A color by feature-state `key` (color(u), default URGENCY[u][prop]); transparent until computed.
+function _urgCase(prop, key = 'urgency', color = u => URGENCY[u][prop]) {
+  return [
+    'match', ['coalesce', ['feature-state', key], ''],
+    ...['today', 'tomorrow', 'safe', 'check', 'none'].flatMap(u => [u, color(u)]),
+    'rgba(0,0,0,0)',
+  ];
+}
+// Line width by zoom, thicker the more urgent (not color alone); `scale` for a curb, `add` for a casing.
+const LINE_W = { 11: 0.8, 14: 1.5, 16: 2.5, 18: 4 };
+const LINE_MULT = { today: 2, tomorrow: 1.5, none: 0.35 };
+function _lineWidth(key = 'urgency', scale = 1, add = 0) {
+  const stops = Object.entries(LINE_W).flatMap(([z, w]) => [Number(z), [
+    'case',
+    ...Object.entries(LINE_MULT).flatMap(([u, k]) => [['==', ['feature-state', key], u], w * scale * k + add]),
+    w * scale + add,
+  ]]);
+  return ['interpolate', ['linear'], ['zoom'], ...stops];
+}
+
 // ── Map init ──────────────────────────────────────────────────────────────────
-function initMap(center) {
-  const c = center || DEFAULT_CENTER;
+function initMap(c) {
+  _view3d = _stored('bb_view', ['2d', '3d'], '3d') === '3d';
   map = new maplibregl.Map({
     container: 'map',
     style: _mapStyle,
     center: [c.lon, c.lat],
     zoom: c.zoom,
     attributionControl: false,
+    pitch: _view3d ? VIEW_PITCH : 0,
+    maxPitch: MAX_PITCH,
     transformStyle: (prev, next) => tuneBasemap(next),
   });
-  // An icon the basemap's sprite lacks ("wood-pattern"): a transparent pixel, no warning.
+  // Our layer icons on demand; any other missing icon a transparent pixel (no warning).
   map.setMissingStyleImageResolver(id => {
-    if (!map.hasImage(id)) map.addImage(id, { width: 1, height: 1, data: new Uint8Array(4) });
+    if (!ensureLayerIcon(id) && !map.hasImage(id)) map.addImage(id, { width: 1, height: 1, data: new Uint8Array(4) });
   });
-  map.dragRotate.disable();
-  map.touchZoomRotate.disableRotation();
-  applyMapInsets(false);  // the sheet's padding: the target at the center of the free area
+  maplibregl.addProtocol('pmtiles', cachedTileLoader(new pmtiles.Protocol().tile));
+  applyMapInsets(false);
   _crosshair.classList.add('visible');
   map.on('load', () => {
     map.resize();
+    syncView();
+    syncCompass();
     attachMapListeners();
   });
   map.on('error', (e) => console.error('[MapLibre]', e.error));
 }
 
-let _mapListenersAttached = false;
-let _tapTimer = null;  // deferred single-tap (canceled by a double-tap zoom)
-
+let _tapTimer = null;  // a single tap, canceled by a double-tap zoom
 
 function attachMapListeners() {
-  // Event listeners live on the map instance and survive style changes, so only
-  // attach once. Calling setStyle() does NOT remove them.
-  if (_mapListenersAttached) return;
-  _mapListenersAttached = true;
-
-  // A tap closes the open card, like Esc. The action is deferred ~280 ms so a
-  // double-tap-to-zoom can cancel it; a tap while placing is ignored.
+  // A tap brings a marker or street under the target and closes the open item; ignored while placing.
   map.on('click', (e) => {
-    // Placement commits via the center target ("Place here") or right-click, not
-    // a stray tap — a tap during place mode is ignored so panning can't misfire.
     if (placing) return;
-    // A tapped marker (a charger, a market) or street comes under the target, so the card
-    // and calendar read it (js/layers.js overlayMarkersAtTarget).
     const marker = markerTapped(e.point);
     if (marker || _streetAt(e.point)) map.easeTo({ center: marker || e.lngLat });
     if (_tapTimer) clearTimeout(_tapTimer);
@@ -49,77 +70,69 @@ function attachMapListeners() {
   });
   map.on('dblclick', () => { if (_tapTimer) { clearTimeout(_tapTimer); _tapTimer = null; } });
 
-  // Signs and calendar: live-read the street under the target while the map pans (the
-  // sign and the glow; zooming, the glow only, as every frame brings other streets under
-  // it), and in full once it stops, and again once tiles finish streaming in (idle) only
-  // if some data or style arrived since: the same view read twice gives the same card.
+  // The target's street: live while panning (zooming: the glow only), in full once the map
+  // stops, and again when idle if data arrived since.
   let targetStale = true;
   map.on('move', () => {
     if (map.isZooming()) setActiveFeature(_centerFeature()?.id ?? null);
     else renderTargetInfo(undefined, true);
   });
   map.on('move', syncCrosshair);
+  map.on('dragstart', () => { _panned = true; });
+  map.on('rotate', syncCompass);
+  btnView.addEventListener('click', () => map.easeTo({ pitch: _view3d ? 0 : VIEW_PITCH }));
+  btnNorth.addEventListener('click', () => map.easeTo({ bearing: 0 }));
+  map.on('pitchend', syncView);
   map.on('moveend', () => { targetStale = false; renderTargetInfo(); });
   map.on('sourcedata', () => { targetStale = true; });
   map.on('styledata', () => { targetStale = true; });
   map.on('idle', () => { if (targetStale) { targetStale = false; renderTargetInfo(); } });
   map.on('render', () => { _frame++; });
-  // While the map moves, costly effects over it pause (styles.css body.map-moving).
   map.on('movestart', () => document.body.classList.add('map-moving'));
   map.on('moveend', () => document.body.classList.remove('map-moving'));
 
-  // Follow the map center to its region (mounts its tiles) and recolor newly
-  // loaded tile features once the map settles.
   map.on('moveend', syncRegion);
-  map.on('zoomend', syncOverlaysForZoom);  // a layer the zoom hid loads once shown (js/layers.js)
+  map.on('zoomend', syncOverlaysForZoom);
   map.on('zoom', () => { if (_here) updateHereMarker(); });  // the accuracy halo is in meters
   map.on('idle', scheduleUrgencyUpdate);
-  // Color tiles as they arrive, not only once the whole map is idle: until then
-  // their streets are transparent (see _urgCase).
+  // Color tiles as they arrive.
   map.on('sourcedata', (e) => { if (e.sourceId === TILES_SOURCE && e.tile) { _tilesDirty = true; scheduleUrgencyUpdate(); } });
-  map.on('moveend', updateMapHint);  // "Not covered" (js/ui.js)
-  map.on('idle', updateMapHint);     // tiles loaded: whether any street is in view
+  map.on('moveend', updateMapHint);
+  map.on('idle', updateMapHint);
   syncRegion();
 }
 
-// Ground meters per px at zoom z and latitude lat (512 px tiles); metersPerPx: at the map's zoom.
+// Ground meters per px at zoom z and latitude lat (512 px tiles).
 const _mPerPx = (z, lat) => 40075016.686 * Math.cos(lat * Math.PI / 180) / (512 * 2 ** z);
 function metersPerPx(lat) { return _mPerPx(map.getZoom(), lat); }
 
-// The features of `layers` (those on the map) drawn within `pad` px of screen point p
-// (a point query with no pad); [] when none or the map can't say.
+// The features of `layers` (those on the map) within `pad` px of screen point p.
 function queryNear(p, pad, layers) {
   const ids = layers.filter(l => map.getLayer(l));
   if (!ids.length) return [];
-  try { return map.queryRenderedFeatures(pad ? [[p.x - pad, p.y - pad], [p.x + pad, p.y + pad]] : p, { layers: ids }); }
-  catch (_) { return []; }
+  return map.queryRenderedFeatures(pad ? [[p.x - pad, p.y - pad], [p.x + pad, p.y + pad]] : p, { layers: ids });
 }
-// The street lines: one per street, and each curb zoomed in (CURB_ZOOM).
-const STREET_LINE_LAYERS = ['zones-line', 'zones-side-even', 'zones-side-odd'];
 
-// Whether a street line is drawn within 8 px of a screen point.
 function _streetAt(p) { return queryNear(p, 8, STREET_LINE_LAYERS).length > 0; }
 
-// What is drawn at the target, queried once per frame and view (the street card, the glow
-// and the map layers' marks each read it; apart they made 4-5 queries a frame while
-// panning): `box`, within TARGET_PAD px, the streets (zoomed in to read one) and the
-// markers (js/layers.js); `point`, under it, the map layers' areas.
+// What is at the target, queried once per frame: `box` (streets, markers) within TARGET_PAD px, or zoomed in
+// as far as a curb (TARGET_REACH_M from the center line), `point` (layer areas).
 const TARGET_PAD = 10;
-let _frame = 0;  // frames drawn (a new frame can hold new data at the same view)
+const TARGET_REACH_M = 8;
+let _frame = 0;  // frames drawn
 let _hitsKey = '', _hits = null;
 function targetHits() {
   const c = map.getCenter(), key = `${_frame}|${c.lng}|${c.lat}|${map.getZoom()}`;
   if (key === _hitsKey) return _hits;
   const p = map.project(c);
   const streets = map.getZoom() >= STREET_READ_ZOOM ? HOVER_LAYERS : [];
-  _hits = { p, box: queryNear(p, TARGET_PAD, [...streets, ..._markerLayerIds()]), point: queryNear(p, 0, _overlayFillIds()) };
+  const pad = Math.max(TARGET_PAD, TARGET_REACH_M / metersPerPx(c.lat));
+  _hits = { p, box: queryNear(p, pad, [...streets, ..._markerLayerIds()]), point: queryNear(p, 0, _overlayFillIds()) };
   _hitsKey = key;
   return _hits;
 }
 
-// Run `cb` once the style can accept sources/layers: now, else at the first styledata
-// or idle event that finds it loaded (isStyleLoaded() is false while tiles stream in,
-// and after an instant jump no styledata may follow, only idle).
+// Runs `cb` once the style accepts sources and layers (styledata or idle).
 function whenStyleReady(cb) {
   if (!map) return;
   if (map.isStyleLoaded()) { cb(); return; }
@@ -132,29 +145,24 @@ function whenStyleReady(cb) {
   map.on('idle', check);
 }
 
-// ── Vector-tile rendering (PMTiles) ───────────────────────────────────────────
-let _tilesRegion      = null;   // region currently mounted as a tile source
-let _pmtilesProtocol  = false;  // pmtiles:// protocol registered once
-let _tilesUrl         = null;   // archive URL mounted (a new tiles_version remounts)
-// The street colors (applyUrgencyStates): per verdict key (city|split|sched), the verdict
-// {urgency, urgency_even?, urgency_odd?} for _verdictStamp, the props it is read from and
-// the ids of the features colored by it; per feature id, the key its feature-state holds.
-let _verdicts         = new Map();  // key -> {u, props, ids: Set}
+// ── Street colors ─────────────────────────────────────────────────────────────
+let _tilesRegion      = null;   // region mounted as the tile source
+let _tilesUrl         = null;   // its archive URL (a new tiles_version remounts)
+let _verdicts         = new Map();  // verdict key (city|split|sched) -> {u, props, ids: Set}
 let _verdictStamp     = '';         // region-local y-m-d-minute the verdicts are for
-let _featKey          = new Map();  // feature id -> verdict key written to its feature-state
-let _tilesDirty       = true;       // tiles loaded since the last pass: their features to color
-let _statePass        = 0;          // bumped when feature-state is written (curb labels follow)
+let _featKey          = new Map();  // feature id -> verdict key in its feature-state
+let _tilesDirty       = true;       // tiles loaded since the last pass
+let _statePass        = 0;          // bumped when feature-state is written
 let _urgencyTimer     = null;
 function _resetUrgency() { _verdicts = new Map(); _verdictStamp = ''; _featKey = new Map(); _tilesDirty = true; }
 
-// The region's street archive; ?v=<content hash> (immutable) when /api/cities gives one.
+// The region's street archive, versioned by content hash.
 function _archiveUrl(region) {
   const v = regions[region]?.tiles_version;
   return 'pmtiles://' + window.location.origin + '/tiles/' + region + '.pmtiles' + (v ? '?v=' + encodeURIComponent(v) : '');
 }
 
-// The pmtiles protocol's tile loader with concurrent requests for one tile shared and the
-// last tiles kept (TILE_CACHE_BYTES), so tiles MapLibre drops and asks again for are not refetched.
+// The pmtiles tile loader: one fetch per tile for concurrent callers, recent tiles kept (LRU).
 const TILE_CACHE_BYTES = 8 * 1024 * 1024;
 function cachedTileLoader(load) {
   const done = new Map(), pending = new Map();
@@ -197,20 +205,14 @@ function removeTileLayers() {
   for (const id of [TILES_SOURCE, LABELS_SOURCE]) if (map.getSource(id)) map.removeSource(id);
 }
 
-// Paint that follows the theme, by the layer's metadata.bbTheme (also js/layers.js; the
-// basemap switch re-applies it, js/ui.js): ward lines; a zone's thin edge (rim); the halo
-// and outline of the zone at the target (focus); edge labels.
-// Street lines: 'line:<key>' (key: the feature-state, 'urgency' or a side's), solid and
-// clear where the verdict is Check sign (drawn dashed by 'check'); 'casing:<key>' under them.
+// Paint that follows the theme, by layer metadata.bbTheme ('line:<key>', 'casing:<key>', ...).
 function themePaint(kind) {
   const dark = document.body.classList.contains('dark');
   const halo = dark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.95)';
   const [k, key] = kind.split(':');
   if (k === 'line') return { 'line-color': _urgCase('line', key, u => u === 'check' ? 'rgba(0,0,0,0)' : lineColor(u)) };
   if (k === 'check') return { 'line-color': lineColor('check') };
-  // Dark under today and tomorrow (red from amber by more than hue), light under Clear
-  // (a light basemap's paths are the same thin green).
-  if (k === 'casing') {
+  if (k === 'casing') {  // dark under today and tomorrow, light under Clear
     return { 'line-color': ['match', ['coalesce', ['feature-state', key], ''],
       'safe', dark ? 'rgba(0,0,0,0)' : 'rgba(255,255,255,0.95)', dark ? 'rgba(0,0,0,0.75)' : 'rgba(15,23,42,0.55)'] };
   }
@@ -220,73 +222,98 @@ function themePaint(kind) {
     halo:  { 'line-color': halo },
     focus: { 'line-color': dark ? '#e2e8f0' : '#0f172a' },
     label: { 'text-color': dark ? '#e2e8f0' : '#334155', 'text-halo-color': dark ? '#111827' : '#ffffff' },
-    // Curb schedules: in the side's card color when swept today or tomorrow.
-    sched: { 'text-color': ['match', ['get', 'u'], 'today', bodyVar('--urg-today'), 'tomorrow', bodyVar('--urg-tomorrow'),
-                            dark ? '#cbd5e1' : '#334155'],
-             'text-halo-color': dark ? '#111827' : '#ffffff' },
+    sched: { 'text-color': dark ? '#aab4c0' : '#4b5563', 'text-halo-color': halo },
   }[kind];
 }
 const themed = (kind, paint = {}) => ({ metadata: { bbTheme: kind }, paint: { ...paint, ...themePaint(kind) } });
 
-// A tile zone's edge (Chicago): a band of the zone's color just inside its edge, under the
-// streets (where two zones meet, both colors show side by side), and a thin rim on the
-// edge itself, over the streets. A positive offset is inside (tippecanoe orders the rings).
+// A zone's (Chicago's) edge: a band in its color just inside (positive offset), a thin rim on it.
 const BAND_W = { 11: 3, 14: 6, 16: 10, 18: 14 };
-const bandWidth = () => ['interpolate', ['linear'], ['zoom'], ...Object.entries(BAND_W).flatMap(([z, w]) => [Number(z), w])];
-const bandOffset = () => ['interpolate', ['linear'], ['zoom'], ...Object.entries(BAND_W).flatMap(([z, w]) => [Number(z), w / 2])];
+const _byZoom = f => ['interpolate', ['linear'], ['zoom'], ...Object.entries(BAND_W).flatMap(([z, w]) => [Number(z), f(w)])];
 const RIM_W = ['interpolate', ['linear'], ['zoom'], 11, 0.6, 16, 1.2];
-// A map layer's area (js/layers.js): a thin edge, bolder for the area at the target.
-const EDGE_W = ['interpolate', ['linear'], ['zoom'], 11, 1, 16, 1.5];
-const HERE_W = ['interpolate', ['linear'], ['zoom'], 11, 2, 16, 3];
-// The zone at the target: a bold outline on a halo, shown by feature-state `key`.
+const EDGE_W = ['interpolate', ['linear'], ['zoom'], 11, 1, 16, 1.5];  // a layer area's edge
+const HERE_W = ['interpolate', ['linear'], ['zoom'], 11, 2, 16, 3];    // the layer area at the target
 const focusOn = key => ['case', ['boolean', ['feature-state', key], false], 1, 0];
 const FOCUS_W = ['interpolate', ['linear'], ['zoom'], 11, 2, 16, 4, 18, 5.5];
 const HALO_W  = ['interpolate', ['linear'], ['zoom'], 11, 4, 16, 8, 18, 11];
 
-// Zoomed in this far, every street is drawn as its two curbs, each in its side's urgency
-// color, CURB_M from the center line (the single line hides); the tiles end each block
-// short of the crossing streets (scripts/build_pmtiles.py trim_at_crossings).
+// From PAIR_ZOOM each side has its own line, a few px apart; from CURB_ZOOM they sit on the curbs, CURB_M from the center line.
+const PAIR_ZOOM = 14, PAIR_PX = 1.4;
 const CURB_ZOOM = 16;
 const CURB_M = 4.5;
-const STREET_ZOOM = 12;  // tile lines are single streets from here (scripts/build_pmtiles.py _LOW_MAXZOOM + 1)
-// Line offset (px) of `m` meters (plus `px`) to the `left` (an expression) of the drawing
-// direction, else to its right, at the latitude of the region's tiles.
+const STREET_ZOOM = 12;  // tile lines are single streets from here (scripts/build_pmtiles.py)
+// Line offset (px) of `m` meters (plus `px`) to the left of the drawing direction when `left`, else right.
 function curbOffset(left, m = CURB_M, px = 0) {
   const lat = map.getCenter().lat;
-  return ['interpolate', ['linear'], ['zoom'], ...[CURB_ZOOM - 1, 16, 17, 18, 19, 20, 22].flatMap(z => {
-    const o = m / _mPerPx(z, lat) + px;
+  return ['interpolate', ['linear'], ['zoom'], ...[PAIR_ZOOM, 15, 16, 17, 18, 19, 20, 22].flatMap(z => {
+    const o = z < 15 ? PAIR_PX : m / _mPerPx(z, lat) + px;
     return [z, ['case', left, -o, o]];
   })];
 }
-// A side's curb is left of the drawing direction: the even side when even_left (a line whose
-// sides share a schedule has none: either way).
+// A side's curb is left of the drawing direction: the even side when even_left.
 const _evenLeft = ['!=', ['get', 'even_left'], false];
 const curbLeft = side => side === 'even' ? _evenLeft : ['!', _evenLeft];
 
-// Where the basemap's labels start: the layer after its last road, area or building (some
-// styles put a water label among those). Street colors go there: over the roads, under
-// the names, so the names stay readable. Our own layers are skipped (point markers sit on top).
+// Where the basemap's labels start (after its last non-symbol layer, ours skipped).
 function firstLabelLayer(layers = map.getStyle().layers) {
   const base = layers.filter(l => !ZONE_LAYERS.includes(l.id) && !l.id.startsWith(LAYER_PREFIX));
   return base[base.findLastIndex(l => l.type !== 'symbol') + 1]?.id;
 }
 
-// The basemap style as loaded (initMap; the theme switch, js/ui.js): place names end at
-// street zoom (they would sit on the target); the dark style's street and place names,
-// dim grey on black, are brighter with a dark halo; filters are made quiet.
+// The basemap tuned: place names end at street zoom, brighter dark labels, quiet filters, 3D buildings.
 const PLACE_MAXZOOM = 14;
 const DARK_LABEL = { 'text-color': '#b8c0cc', 'text-halo-color': 'rgba(0,0,0,0.9)', 'text-halo-width': 1.5 };
 function _darkLabel(l) { return l.type === 'symbol' && /^(highway_name|place_)/.test(l.id); }
 function tuneBasemap(style) {
   const dark = document.body.classList.contains('dark');
-  return { ...style, layers: style.layers.map(l => {
+  const layers = style.layers.flatMap(l => {
     if (l.filter) l = { ...l, filter: _quietFilter(l.filter) };
     if (l.type === 'symbol' && /^(place|label)_/.test(l.id)) l = { ...l, maxzoom: Math.min(l.maxzoom ?? 24, PLACE_MAXZOOM) };
-    return dark && _darkLabel(l) ? { ...l, paint: { ...l.paint, ...DARK_LABEL } } : l;
-  }) };
+    if (dark && _darkLabel(l)) l = { ...l, paint: { ...l.paint, ...DARK_LABEL } };
+    return l['source-layer'] === 'building' && l.type === 'fill' ? [l, _buildingsLayer(l.source, dark)] : [l];
+  });
+  const src = layers.find(l => l.id === BUILDINGS_LAYER)?.source;
+  if (src) layers.push(_houseNumbersLayer(src, dark));
+  return { ...style, light: { anchor: 'viewport', position: [1.15, 210, 30], intensity: dark ? 0.3 : 0.25 }, layers };
 }
-// A number comparison on a property some features lack (["<=", ["get", "ref_length"], 6]):
-// those compare false, as before, without MapLibre's warning about the null.
+
+// ── 3D view: tilted, buildings raised, house numbers close in; 2D: flat ──────
+const VIEW_PITCH = 50, MAX_PITCH = 60;
+const BUILDINGS_LAYER = 'bb-buildings', HOUSE_NUMBERS_LAYER = 'bb-housenumbers';
+let _view3d = true;  // read from storage in initMap
+function _buildingsLayer(source, dark) {
+  return {
+    id: BUILDINGS_LAYER, type: 'fill-extrusion', source, 'source-layer': 'building', minzoom: 15,
+    layout: { visibility: _view3d ? 'visible' : 'none' },
+    paint: { 'fill-extrusion-color': dark ? '#2a2e35' : '#f4f2ee',
+             'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 4],
+             'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+             'fill-extrusion-opacity': ['interpolate', ['linear'], ['zoom'], 15, 0, 16, 0.9] },
+  };
+}
+function _houseNumbersLayer(source, dark) {
+  return {
+    id: HOUSE_NUMBERS_LAYER, type: 'symbol', source, 'source-layer': 'housenumber', minzoom: 17,
+    layout: { 'text-field': ['get', 'housenumber'], 'text-font': ['Noto Sans Regular'], 'text-size': 10, 'text-padding': 2 },
+    paint: dark ? { 'text-color': '#9aa3ad', 'text-halo-color': 'rgba(0,0,0,0.8)', 'text-halo-width': 1 }
+                : { 'text-color': '#5f6670', 'text-halo-color': 'rgba(255,255,255,0.85)', 'text-halo-width': 1 },
+  };
+}
+// Tilted is 3D, flat is 2D; remembered.
+function syncView() {
+  const on = map.getPitch() > 1;
+  if (on !== _view3d) { _view3d = on; _store('bb_view', on ? '3d' : '2d'); }
+  if (map.getLayer(BUILDINGS_LAYER)) map.setLayoutProperty(BUILDINGS_LAYER, 'visibility', on ? 'visible' : 'none');
+  btnView.setAttribute('aria-pressed', String(on));
+}
+// The compass shows only while the map is turned; its needle points north.
+function syncCompass() {
+  const b = map.getBearing();
+  btnNorth.hidden = Math.abs(b) < 0.5;
+  btnNorth.firstElementChild.style.transform = `rotate(${-b}deg)`;
+}
+
+// A number comparison on a property some features lack: false, without MapLibre's null warning.
 const _MISSING = { '<': 1e9, '<=': 1e9, '>': -1e9, '>=': -1e9 };
 function _quietFilter(f) {
   if (!Array.isArray(f)) return f;
@@ -300,53 +327,42 @@ function addTilePaintLayers() {
   const below = firstLabelLayer();
   const addLayer = def => map.addLayer({ source: TILES_SOURCE, 'source-layer': TILES_SRC_LAYER, ...def }, below);
   const zone = ['==', ['get', 'render_type'], 'polygon'];
-  // Zoomed out, the fills fade (a city's zones would flood the map).
   addLayer({ id: 'zones-fill', type: 'fill', filter: zone,
              paint: { 'fill-color': _urgCase('fill'), 'fill-opacity': ['interpolate', ['linear'], ['zoom'], AREA_ZOOM, 0.35, 13, 1] } });
-  // The street at the target: a soft blue glow under its color. Every street has the
-  // layer; feature-state `active` shows one (setActiveFeature). Zoomed out past
-  // STREET_ZOOM a tile line is every street of one schedule (scripts/build_pmtiles.py): none.
+  // The street at the target: a blue glow (feature-state `active`).
   addLayer({
     id: 'zones-active', type: 'line', filter: ['!', zone], minzoom: STREET_ZOOM,
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: { 'line-color': 'rgba(59,130,246,0.35)', 'line-blur': 2, 'line-opacity': focusOn('active'),
              'line-width': ['interpolate', ['linear'], ['zoom'], 11, 6, 16, 14, 18, 20] },
   });
-  // A zone's edge (bandWidth): its band in its urgency color, fainter with no sweeping.
   addLayer({
     id: 'zones-band', type: 'line', filter: zone, layout: { 'line-join': 'round' },
-    paint: { 'line-color': _urgCase('band'), 'line-width': bandWidth(), 'line-offset': bandOffset(),
+    paint: { 'line-color': _urgCase('band'), 'line-width': _byZoom(w => w), 'line-offset': _byZoom(w => w / 2),
              'line-opacity': ['match', ['coalesce', ['feature-state', 'urgency'], ''], 'none', 0.3, 0.6] },
   });
-  // Dissolved ward outlines: a heavy neutral line, over the zones' bands.
   addLayer({
     id: 'zones-ward', type: 'line', filter: ['==', ['get', 'render_type'], 'ward_boundary'],
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     ...themed('ward', { 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.0, 13, 2.0, 16, 3.2, 18, 4.5] }),
   });
-  // Under a street swept today or tomorrow, a dark casing; under Clear, a light one (themePaint).
   const cased = key => ['match', ['coalesce', ['feature-state', key], ''], 'today', 1, 'tomorrow', 1, 'safe', 1, 0];
-  // Zoomed out, the lines fade in (a city of colored streets would flood the map); from
-  // CURB_ZOOM every street is drawn as its two curbs instead: the single line's casing and
-  // dashes end there (maxzoom; an opacity per feature, even 0, is still drawn). The line
-  // itself stays for the target's query (queryRenderedFeatures): its opacity, by zoom only,
-  // is 0 there, which MapLibre skips drawing.
-  // `on`: 1, or an expression that hides some (a zoom curve must be the outermost expression).
+  // Faint zoomed out; 0 from PAIR_ZOOM (still queried, not drawn). `on`: 1 or a per-feature expression.
   const lineOpacity = (on = 1) => ['interpolate', ['linear'], ['zoom'],
-    AREA_ZOOM, ['*', 0.45, on], 13, on, CURB_ZOOM - 0.01, on, CURB_ZOOM, 0];
+    AREA_ZOOM, ['*', 0.45, on], 13, on, PAIR_ZOOM - 0.01, on, PAIR_ZOOM, 0];
   const isLine = ['==', ['get', 'render_type'], 'line'];
-  const CURB_SCALE = 0.8;  // a curb's width, of a single line's
+  const CURB_SCALE = 0.8;  // a curb's width, of a line's
   addLayer({
-    id: 'zones-casing', type: 'line', filter: isLine, maxzoom: CURB_ZOOM,
+    id: 'zones-casing', type: 'line', filter: isLine, maxzoom: PAIR_ZOOM,
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     ...themed('casing:urgency', { 'line-width': _lineWidth('urgency', 1, 2),
       'line-opacity': lineOpacity(cased('urgency')) }),
   });
   for (const side of ['even', 'odd']) {
     addLayer({
-      id: `zones-casing-${side}`, type: 'line', minzoom: CURB_ZOOM, filter: isLine,
+      id: `zones-casing-${side}`, type: 'line', minzoom: PAIR_ZOOM, filter: isLine,
       layout: { 'line-cap': 'butt', 'line-join': 'round' },
-      ...themed(`casing:urgency_${side}`, { 'line-width': _lineWidth(`urgency_${side}`, CURB_SCALE, 2), 'line-offset': curbOffset(curbLeft(side)),
+      ...themed(`casing:urgency_${side}`, { 'line-width': _lineWidth(`urgency_${side}`, CURB_SCALE, 1.4), 'line-offset': curbOffset(curbLeft(side)),
                                             'line-opacity': cased(`urgency_${side}`) }),
     });
   }
@@ -357,27 +373,26 @@ function addTilePaintLayers() {
   });
   for (const side of ['even', 'odd']) {
     addLayer({
-      id: `zones-side-${side}`, type: 'line', minzoom: CURB_ZOOM, filter: isLine,
+      id: `zones-side-${side}`, type: 'line', minzoom: PAIR_ZOOM, filter: isLine,
       layout: { 'line-cap': 'butt', 'line-join': 'round' },
       ...themed(`line:urgency_${side}`, { 'line-width': _lineWidth(`urgency_${side}`, CURB_SCALE), 'line-offset': curbOffset(curbLeft(side)) }),
     });
   }
-  // Check sign: dashed, so it never reads as the solid grey of No sweeping.
+  // Check sign: dashed.
   const isCheck = key => ['case', ['==', ['feature-state', key], 'check'], 1, 0];
   addLayer({
-    id: 'zones-check', type: 'line', filter: isLine, maxzoom: CURB_ZOOM,
+    id: 'zones-check', type: 'line', filter: isLine, maxzoom: PAIR_ZOOM,
     ...themed('check', { 'line-width': _lineWidth(), 'line-dasharray': [2, 1.5],
       'line-opacity': lineOpacity(isCheck('urgency')) }),
   });
   for (const side of ['even', 'odd']) {
     addLayer({
-      id: `zones-check-${side}`, type: 'line', minzoom: CURB_ZOOM, filter: isLine,
+      id: `zones-check-${side}`, type: 'line', minzoom: PAIR_ZOOM, filter: isLine,
       ...themed('check', { 'line-width': _lineWidth(`urgency_${side}`, CURB_SCALE), 'line-offset': curbOffset(curbLeft(side)),
                            'line-dasharray': [2, 1.5], 'line-opacity': isCheck(`urgency_${side}`) }),
     });
   }
-  // Each curb's permit area (tile properties pl / pr: left / right of the drawing direction):
-  // a dotted line in the area's color just outside the curb's color, while Permit areas is on.
+  // Each curb's permit area (pl / pr: left / right): a dotted line outside it, while Permit areas is on.
   for (const [side, left] of [['l', true], ['r', false]]) {
     addLayer({
       id: `zones-permit-${side}`, type: 'line', minzoom: CURB_ZOOM, filter: ['all', isLine, ['has', 'p' + side]],
@@ -386,18 +401,16 @@ function addTilePaintLayers() {
                'line-offset': curbOffset(left, CURB_M, 5) },
     });
   }
-  // Each curb's schedule as text beside it, close in (curbLabels: a GeoJSON source).
+  // Each curb's sign (days and time) as plain text along it, past its permit edge (updateCurbLabels).
   if (!map.getSource(LABELS_SOURCE)) map.addSource(LABELS_SOURCE, { type: 'geojson', data: _noFeatures });
   map.addLayer({
     id: 'zones-sched', type: 'symbol', source: LABELS_SOURCE, minzoom: LABEL_ZOOM,
-    layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 't'], 'text-size': 11,
-              'text-font': ['Noto Sans Bold'], 'text-max-angle': 30, 'text-padding': 4 },
-    ...themed('sched', { 'text-halo-width': 1.6 }),
+    layout: { 'symbol-placement': 'line-center', 'text-field': ['get', 't'], 'text-size': 11, 'text-font': ['Noto Sans Regular'],
+              'text-padding': 6, 'text-max-angle': 30, 'text-pitch-alignment': 'viewport' },
+    ...themed('sched', { 'text-halo-width': 1.4 }),
   }, below);
   _labelsKey = '';
-  // Over the streets: each zone's rim, then the zone at the target outlined (feature-state
-  // `active`), and the zones' names along the inside of their edges (Chicago's sections
-  // have no other name on the map).
+  // Over the streets: zone rims, the zone at the target outlined, zone names along their edges.
   addLayer({ id: 'zones-edge', type: 'line', filter: zone, ...themed('rim', { 'line-width': RIM_W }) });
   addLayer({ id: 'zones-here-halo', type: 'line', filter: zone, layout: { 'line-join': 'round' },
              ...themed('halo', { 'line-width': HALO_W, 'line-opacity': focusOn('active') }) });
@@ -412,12 +425,9 @@ function addTilePaintLayers() {
   _activeId = null;
 }
 
-// Mark the feature at the target (id from the tiles; null: none): a street glows, a zone is
-// outlined, and so is a permit area there (markOverlayAtTarget, js/layers.js). Feature-state,
-// not a filter: a filter change re-parses the source's tiles in a worker, which lagged
-// the glow several frames behind a pan across many streets.
+// The feature at the target is marked by feature-state (a filter change lags a pan).
 let _activeId = null;
-// Move the true feature-state `key` from feature `from` to `to` (null: none); at(id): the feature.
+// Moves the true feature-state `key` from feature `from` to `to` (null: none).
 function swapState(at, key, from, to) {
   if (from != null) map.setFeatureState(at(from), { [key]: false });
   if (to != null) map.setFeatureState(at(to), { [key]: true });
@@ -429,40 +439,28 @@ function setActiveFeature(id) {
   swapState(_tileAt, 'active', _activeId, id);
   _activeId = id;
 }
-// The basemap switched (js/ui.js): feature-state may be gone or kept; mark the target and
-// check the street colors afresh.
+// After a basemap switch: mark the target and write the street colors afresh.
 function remarkTarget() {
   if (map.getSource(TILES_SOURCE)) swapState(_tileAt, 'active', _activeId, null);
   _activeId = null;
-  _featKey = new Map(); _tilesDirty = true;  // the colors are written afresh
+  _featKey = new Map(); _tilesDirty = true;
   resetOverlayMarks();
   renderTargetInfo();
 }
 
-// ── Areas ─────────────────────────────────────────────────────────────────────
-// The region follows the map center (no picker). Zoomed out past AREA_ZOOM the
-// map shows one label per available area; a click flies to it.
+// ── Regions: the one under the map center; zoomed out, a label per region ────
 const _areaMarkers = new Map();  // region key -> maplibregl.Marker
 
-function _ensureAreaLabels() {
+function syncRegion() {
+  if (!map) return;
   for (const [key, r] of Object.entries(regions)) {
     if (_areaMarkers.has(key)) continue;
     const el = document.createElement('button');
     el.className = 'area-label';
     el.textContent = r.name;
-    el.addEventListener('click', e => { e.stopPropagation(); flyToRegion(key); });
+    el.addEventListener('click', e => { e.stopPropagation(); map.flyTo({ center: [r.center.lon, r.center.lat], zoom: r.zoom || 11 }); });
     _areaMarkers.set(key, new maplibregl.Marker({ element: el }).setLngLat([r.center.lon, r.center.lat]).addTo(map));
   }
-}
-
-function flyToRegion(key) {
-  const r = regions[key];
-  map.flyTo({ center: [r.center.lon, r.center.lat], zoom: r.zoom || 11 });
-}
-
-function syncRegion() {
-  if (!map) return;
-  _ensureAreaLabels();
   const zoomedOut = map.getZoom() < AREA_ZOOM;
   for (const m of _areaMarkers.values()) m.getElement().hidden = !zoomedOut;
   const c = map.getCenter();
@@ -471,16 +469,11 @@ function syncRegion() {
   ensureTiles();
 }
 
-// Waits for /api/cities to answer or fail (_citiesSettled, js/data.js): the archive URL
-// carries its tiles_version.
+// Mounts the region's streets once /api/cities settled (the URL carries its tiles_version).
 function ensureTiles() {
   if (!map || !_region || !_citiesSettled) return;
   whenStyleReady(() => {
-    const region = _region;  // now, not when queued: an older callback must not switch back
-    if (!_pmtilesProtocol) {
-      try { maplibregl.addProtocol('pmtiles', cachedTileLoader(new pmtiles.Protocol().tile)); } catch (_) {}
-      _pmtilesProtocol = true;
-    }
+    const region = _region;  // now, not when queued
     if (_tilesUrl !== _archiveUrl(region)) {
       removeTileLayers();
       _resetUrgency();
@@ -489,13 +482,12 @@ function ensureTiles() {
       addTilePaintLayers();
       _tilesRegion = region;
     }
-    syncOverlays();  // the region's map layers that are on (js/layers.js)
+    syncOverlays();
     scheduleUrgencyUpdate();
   });
 }
 
-// Throttled, not debounced: a stream of tile loads must not keep postponing the
-// pass (applyUrgencyStates skips features it already colored).
+// Throttled, not debounced: a stream of tile loads must not postpone the pass.
 function scheduleUrgencyUpdate() {
   if (_urgencyTimer) return;
   _urgencyTimer = setTimeout(() => { _urgencyTimer = null; applyUrgencyStates(); }, 50);
@@ -504,9 +496,7 @@ function scheduleUrgencyUpdate() {
 const _verdictKey = props => props.city + '|' + ('even_left' in props) + '|' + (props.sched || '');
 const _sameVerdict = (a, b) => a.urgency === b.urgency && a.urgency_even === b.urgency_even && a.urgency_odd === b.urgency_odd;
 
-// A schedule's colors at `now` ({urgency, urgency_even?, urgency_odd?}); v: its _verdicts
-// entry, which keeps whether it has anything to display (the calendar's "No sweeping"
-// test, read once a day: the costly part).
+// A schedule's colors at `now` ({urgency, urgency_even?, urgency_odd?}); v.none is cached per day.
 function _verdictFor(v, now) {
   const props = v.props, split = 'even_left' in props;
   const entries = tileEntries(props);
@@ -514,11 +504,10 @@ function _verdictFor(v, now) {
   if (v.noneDay !== day) { v.none = !tileSchedLines(props).length; v.noneDay = day; }
   const none = v.none;
   const skip = sweepSkip(_tilesRegion, props.city);
-  // No line to show is no sweeping, unless the data can't tell (Chicago's dates ran out).
+  // No line to show is no sweeping, unless the data can't tell.
   const verdict = es => !es.length || (none && !es.some(e => BroomUrgency.unknownReason(e.code, now))) ? 'none'
     : BroomUrgency.checkDaySweeping(es, now, skip);
   const u = { urgency: verdict(entries) };
-  // A curb's color (CURB_ZOOM): its side's, or the line's when the sides share a schedule.
   if (split) {
     u.urgency_even = verdict(tileSideEntries(props, 'even'));
     u.urgency_odd = verdict(tileSideEntries(props, 'odd'));
@@ -528,11 +517,8 @@ function _verdictFor(v, now) {
   return u;
 }
 
-// Push the street colors to feature-state, which drives the paint expressions. Each
-// feature is written once, when its tile first loads (feature-state outlives the tile);
-// each new minute, every schedule's verdict is read afresh and only the features of those
-// that changed (a window opens or closes, a new day) are written again. Tiles not loaded
-// since the last pass are not queried.
+// Writes the street colors to feature-state: each feature once as its tile loads, and each
+// minute only the features whose schedule's verdict changed.
 function applyUrgencyStates() {
   if (!map || !_tilesRegion || !map.getSource(TILES_SOURCE)) return;
   const now = regionNow(_tilesRegion);
@@ -550,12 +536,9 @@ function applyUrgencyStates() {
   }
   if (_tilesDirty) {
     _tilesDirty = false;
-    let feats;
-    try { feats = map.querySourceFeatures(TILES_SOURCE, { sourceLayer: TILES_SRC_LAYER }); }
-    catch (_) { feats = []; }
-    for (const f of feats) {
+    for (const f of map.querySourceFeatures(TILES_SOURCE, { sourceLayer: TILES_SRC_LAYER })) {
       const id = f.id;
-      if (id === undefined || id === null) continue;
+      if (id == null) continue;
       const key = _verdictKey(f.properties), had = _featKey.get(id);
       if (had === key) continue;
       let v = _verdicts.get(key);
@@ -573,17 +556,13 @@ function applyUrgencyStates() {
   if (wrote) _statePass++;
   updateCurbLabels();
 }
-// The colors written to a feature (undefined: none yet).
 const _featVerdict = id => _verdicts.get(_featKey.get(id))?.u;
 
-// ── Curb schedules (zoomed in to LABEL_ZOOM) ──────────────────────────────────
-// Each curb's schedule ("Tu Th 6–8AM", as the card words it with days shortened) along a
-// copy of its block moved beside the curb's line: a GeoJSON source rebuilt from the tiles
-// in view once the map settles (the words come from urgency.js, as the card's).
-const LABEL_ZOOM = 17.5;
+// ── Curb signs ("Tu Th 9-11AM") beside each curb, zoomed in: a GeoJSON source ──
+const LABEL_ZOOM = 17;
 const LABELS_SOURCE = 'zones-sched-src';
 const _noFeatures = { type: 'FeatureCollection', features: [] };
-let _labelsKey = '';  // view, minute and loaded features the labels are for
+let _labelsKey = '';  // view, minute and state pass the labels are for
 const _M_PER_DEG = 111320;
 const _shortDays = s => s.replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/g, d => d.slice(0, 2)).replace(/, /g, ' ');
 
@@ -604,18 +583,15 @@ function updateCurbLabels() {
   const key = [b.toArray().flat().map(v => v.toFixed(4)), map.getZoom().toFixed(1), _verdictStamp, _statePass].join('|');
   if (key === _labelsKey) return;
   _labelsKey = key;
-  // Beside the curb's line, past its permit edge (5 px out): half the text and a gap further.
-  const off = CURB_M + 14 * _mPerPx(map.getZoom(), map.getCenter().lat);
+  // Beside the curb's line, past its permit edge.
+  const off = CURB_M + 12 * _mPerPx(map.getZoom(), map.getCenter().lat);
   const inView = c => {  // the line's box overlaps the view
     const xs = c.map(q => q[0]), ys = c.map(q => q[1]);
     return Math.max(...xs) >= b.getWest() && Math.min(...xs) <= b.getEast()
         && Math.max(...ys) >= b.getSouth() && Math.min(...ys) <= b.getNorth();
   };
   const feats = [], seen = new Set(), texts = new Map();
-  let all;
-  try { all = map.querySourceFeatures(TILES_SOURCE, { sourceLayer: TILES_SRC_LAYER, filter: ['==', ['get', 'render_type'], 'line'] }); }
-  catch (_) { return; }
-  for (const f of all) {
+  for (const f of map.querySourceFeatures(TILES_SOURCE, { sourceLayer: TILES_SRC_LAYER, filter: ['==', ['get', 'render_type'], 'line'] })) {
     const st = _featVerdict(f.id);
     if (!st) continue;
     const parts = f.geometry.type === 'LineString' ? [f.geometry.coordinates] : f.geometry.coordinates;
@@ -628,33 +604,27 @@ function updateCurbLabels() {
         const tk = f.properties.sched + '|' + side;
         if (!texts.has(tk)) {
           const es = tileSideEntries(f.properties, side);
-          texts.set(tk, sourceLines(es, now).map(l => `${_shortDays(l.days)} ${l.time}`.trim()).join(' / '));
+          const ls = sourceLines(es, now);
+          texts.set(tk, ls.map(l => `${_shortDays(l.days)} ${l.time}`.trim()).join(' / '));
         }
         const t = texts.get(tk);
         if (!t) continue;
         const left = (f.properties.even_left !== false) === (side === 'even');
         feats.push({ type: 'Feature', geometry: { type: 'LineString', coordinates: _shiftLine(c, left ? off : -off) },
-                     properties: { t, u: st[`urgency_${side}`] || st.urgency } });
+                     properties: { t } });
       }
     }
   }
   src.setData({ type: 'FeatureCollection', features: feats });
 }
 
-// Permit areas' curb edges show while that layer is on (js/layers.js syncOverlays).
-function permitEdgesOn() { return typeof _isOn === 'function' && _isOn('parking'); }
-
-// A tile feature's raw schedule entries [{code, time, desc, side}] ([] if unreadable), and
-// one side's: parsed once per schedule string (the card, the calendar and the map colors read
-// them every frame while panning). Shared: callers must not change them.
+// A tile feature's schedule entries [{code, time, desc, side}], all and per side; parsed once, shared read-only.
 const _entriesMemo = new Map();  // sched string -> {all, even, odd}
 function _tileSched(props) {
   const s = props.sched || '[]';
   let m = _entriesMemo.get(s);
   if (!m) {
-    let all;
-    try { all = JSON.parse(s) || []; } catch (_) { all = []; }
-    if (!Array.isArray(all)) all = [];
+    const all = JSON.parse(s);
     m = { all, even: all.filter(e => e.side === 'even'), odd: all.filter(e => e.side === 'odd') };
     if (_entriesMemo.size >= 5000) _entriesMemo.clear();
     _entriesMemo.set(s, m);
@@ -664,9 +634,7 @@ function _tileSched(props) {
 function tileEntries(props) { return _tileSched(props).all; }
 function tileSideEntries(props, side) { return _tileSched(props)[side]; }
 
-// Canonical schedule lines for a tile feature (days merged per time: "Tue, Thu · 3AM–5AM",
-// Mon->Sun order, merged next-cluster dates), as on the car card. Used by the
-// calendar and the map colors.
+// A tile feature's schedule lines (formatBothSides), for the calendar and the map colors.
 function tileSchedLines(props) {
   const now = regionNow(_tilesRegion);
   const labels = [props.side_even || 'Even', props.side_odd || 'Odd'];

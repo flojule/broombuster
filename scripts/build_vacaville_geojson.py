@@ -3,9 +3,7 @@
 Build data/vacaville/StreetSweeping.geojson from Recology's 2026 sweeping layer
 (fetched by scripts/rebuild_city_data.py vacaville).
 
-Usage (from repo root):  python scripts/build_vacaville_geojson.py
 Input:  data/vacaville/schedule.geojson  Solano County centerlines with SweepDay, SweepFreq
-Output: data/vacaville/StreetSweeping.geojson
 
 "Weeks 1 & 3" / "Weeks 2 & 4" are Recology's green / yellow areas, swept every other
 week (recology.com calendar), so they become DATES codes; "Weekly" streets keep a weekday
@@ -17,7 +15,6 @@ from pathlib import Path
 
 import citykit
 import geopandas
-import pandas as pd
 import pdf_city
 
 from broombuster.config import REPO_ROOT
@@ -49,18 +46,7 @@ def rows(src: geopandas.GeoDataFrame, years) -> geopandas.GeoDataFrame:
     """Standard-schema rows, one per swept segment (freeways and ramps left out)."""
     src = src[~src["roadclass"].isin(("PRIMARY", "RAMP"))]
     entries = [entry(d, f, years) for d, f in zip(src["SweepDay"], src["SweepFreq"], strict=True)]
-    out = geopandas.GeoDataFrame(
-        {"STREET_NAME": src["fulladdr_l"].fillna("").str.split().str.join(" ").str.upper()},
-        geometry=src.geometry,
-        crs="EPSG:4326",
-    )
-    for col, raw in zip(("L_F_ADD", "L_T_ADD", "R_F_ADD", "R_T_ADD"), _RANGES, strict=True):
-        n = pd.to_numeric(src[raw], errors="coerce")
-        out[col] = n.where(n > 0)
-    for side in ("EVEN", "ODD"):
-        out[f"DAY_{side}"] = [e[0] for e in entries]
-        out[f"DESC_{side}"] = [e[1] for e in entries]
-        out[f"TIME_{side}"] = None
+    out = citykit.set_sides(citykit.standard_lines(src, src["fulladdr_l"], _RANGES), entries)
     return out[out["STREET_NAME"] != ""].reset_index(drop=True)
 
 

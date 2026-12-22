@@ -3,9 +3,7 @@
 Build data/dublin/StreetSweeping.geojson from the city's swept-street lines (fetched by
 scripts/rebuild_city_data.py dublin).
 
-Usage (from repo root):  python scripts/build_dublin_geojson.py
 Input:  data/dublin/segments.geojson   street, "First and Third Friday" per swept street
-Output: data/dublin/StreetSweeping.geojson
 
 Both sides of a street share its schedule; the source gives no time window.
 """
