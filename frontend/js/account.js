@@ -136,7 +136,7 @@ function _rebase(local, base, server) {
 function _takeAccountLists(me) {
   const server = me.prefs || { cars: [], homes: [] };
   const base = _base || (me.prefs ? JSON.parse(JSON.stringify({ cars, homes })) : { cars: [], homes: [] });
-  const spot = x => `${x.lat},${x.lon}`;
+  const spot = x => `${x.lat},${x.lon},${x.collection_day}`;
   const carAt = new Map(cars.map(c => [c.id, spot(c)]));
   const homeAt = new Map(homes.map(h => [h.id, spot(h)]));
   cars = _rebase(cars, base.cars, server.cars);
@@ -146,12 +146,15 @@ function _takeAccountLists(me) {
   _store(PREFS_KEY, JSON.stringify({ cars, homes }));
   for (const id in carSchedules) if (!cars.some(c => c.id === id)) delete carSchedules[id];
   for (const id in homeSchedules) if (!homes.some(h => h.id === id)) delete homeSchedules[id];
+  const movedCars = cars.filter(c => carAt.get(c.id) !== spot(c)), movedHomes = homes.filter(h => homeAt.get(h.id) !== spot(h));
+  for (const c of movedCars) delete carSchedules[c.id];
+  for (const h of movedHomes) delete homeSchedules[h.id];
   if (!map) return;  // startup draws and checks them
   updateCarMarkers();  // also re-renders the cards
   updateHomeMarkers();
   renderHomePanel();
-  for (const c of cars) if (carAt.get(c.id) !== spot(c)) { delete carSchedules[c.id]; checkCar(c); }
-  for (const h of homes) if (homeAt.get(h.id) !== spot(h)) { delete homeSchedules[h.id]; checkHome(h.id); }
+  for (const c of movedCars) checkCar(c);
+  for (const h of movedHomes) checkHome(h.id);
 }
 
 // Reads and takes the account's lists; false if that failed.
@@ -205,6 +208,7 @@ async function _leaveAccount(request) {
   account = null;
   _store('bb_signed_in', null);
   _store(PREFS_KEY, null);  // the account's cars and homes leave this device
+  _store(SCHED_KEY, null);
   _setBase(null);
   location.reload();
 }
@@ -334,14 +338,17 @@ function _calendarItems() {
 
 // ── Notifications (Web Push): reminders on this device at the times picked ────
 const _pushOk = 'PushManager' in window && 'serviceWorker' in navigator && 'Notification' in window;
+// Safari on an iPhone: no notifications until the app is on the home screen.
+const _needsInstall = () => !_pushOk && !_standalone && /iPhone/.test(navigator.userAgent);
 let _pushOn = false;  // this device is subscribed
 // On a car's page while this device has no reminders: to the setting, signing in first.
-const remindHTML = () => accountEnabled && _pushOk && !_pushOn && Notification.permission !== 'denied' && (account || _passkeysOk)
+const remindHTML = () => accountEnabled && (_needsInstall()
+  || _pushOk && !_pushOn && Notification.permission !== 'denied' && (account || _passkeysOk))
   ? '<button class="btn btn-tinted btn-wide ce-remind">Remind me</button>' : '';
 function openReminders() {
-  if (account) { _pushTurnOn(); return; }
+  if (account && _pushOk) { _pushTurnOn(); return; }
   showTab('settings');
-  document.getElementById('set-account').firstElementChild?.scrollIntoView({ block: 'start' });
+  document.getElementById(_needsInstall() ? 'set-notify' : 'set-account').firstElementChild?.scrollIntoView({ block: 'start' });
 }
 const _pushSub = async () => (await navigator.serviceWorker.ready).pushManager.getSubscription();
 async function _checkPush() {
@@ -394,6 +401,11 @@ function _pick(label, key, options) {
   return row;
 }
 function _notifyItems() {
+  if (_needsInstall()) {
+    const row = Object.assign(document.createElement('div'), { className: 'menu-item install' });
+    row.innerHTML = `${icon('share')} Add to Home Screen`;
+    return [row];
+  }
   if (Notification.permission === 'denied') return [_note('Blocked in Settings')];
   if (!_pushOn) return [_menuItem('Turn on notifications', _pushTurnOn)];
   const picks = _notify ? [_pick('Car, evening before', 'car_evening', _EVENINGS),
@@ -434,7 +446,7 @@ function renderAccountSection() {
   const fill = (id, nodes) => document.getElementById(id).replaceChildren(...(accountEnabled ? nodes : []));
   fill('set-account', account ? _signedInSection() : _signedOutSection());
   fill('set-calendar', account ? _section('Calendar', _calendarItems()) : []);
-  fill('set-notify', account && _pushOk ? _section('Notifications', _notifyItems()) : []);
+  fill('set-notify', _needsInstall() || account && _pushOk ? _section('Notifications', _notifyItems()) : []);
   document.getElementById('set-danger').replaceChildren(...(account ? (accountEnabled ? _section('', [_deleteAccountItem()]) : [])
     : (cars.length || homes.length) && !_read('bb_signed_in') ? _section('', [_clearSavedItem()]) : []));
 }

@@ -105,7 +105,7 @@ key for merges made on github.com: `curl -fsSL https://github.com/web-flow.gpg |
 
 | URL | Browser and Cloudflare |
 |---|---|
-| `?v=<content hash>` files and tiles | 1 year, immutable |
+| `?v=<hash of that file>` | 1 year, immutable |
 | Tiles without `?v=` | 1 hour |
 | `/`, `sw.js`, other files | Revalidated each time |
 | `/api/*`, `/auth/*`, `/health` | Never stored |

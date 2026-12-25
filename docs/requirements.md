@@ -60,7 +60,7 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 | F19 | The app shall show data sources and map attribution. | I |
 | F20 | For a saved home, the app shall show its trash pickup days where the city publishes them. | D |
 | F22 | A signed-in user shall share their saved cars and homes with people they invite. (Should) | D |
-| F23 | A signed-in user shall get a notification on their phone before each sweep of the account's cars and each trash pickup at its homes (iPhone: iOS 16.4+, home-screen app). (Should) | T |
+| F23 | A signed-in user shall get a notification on their phone before each sweep of the account's cars and each trash pickup at its homes (iPhone: iOS 16.4+, home-screen app); tapping it opens that car or home. (Should) | T |
 | F24 | Each signed-in user shall pick when notifications come: for cars, the evening before (6–10 PM or off) and before the sweep (30 min, 1 h, 2 h or off; all-day sweeps: 6 AM); for homes, the evening before (6–10 PM or off). Defaults: 8 PM, 1 h, 7 PM. (Should) | T |
 | F26 | The map shall show buildings in 3D, tilted, with house numbers zoomed in; the user shall switch to a flat 2D map, and the app keeps the choice. | D |
 | F27 | The user shall turn the map and turn it back to north. | D |
@@ -72,7 +72,7 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 
 | ID | Requirement | Verify |
 |---|---|---|
-| U1 | Visible labels shall be 3 words or fewer, with no sentences; exceptions: the answer per side (F3), confirmation of a destructive action, an error message of one sentence, data attribution. | I |
+| U1 | Visible labels shall be 3 words or fewer, with no sentences; exceptions: the answer per side (F3), confirmation of a destructive action, an error message of one sentence, data attribution, Apple's "Add to Home Screen". | I |
 | U2 | Screen-reader-only labels may be longer than U1. | I |
 | U3 | No tips, onboarding text or always-visible legend; the legend opens on demand. | I |
 | U4 | Reading the street at the map center: 0 taps. | D |

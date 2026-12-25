@@ -38,6 +38,7 @@ class Sweep(NamedTuple):
     """One sweep of a car's street (both sides at once, or one)."""
 
     uid: str
+    car_id: str
     car_name: str
     day: datetime.date
     start: datetime.datetime  # local; an all-day sweep: its midnight
@@ -225,6 +226,7 @@ def sweeps(
                     end_day = day + datetime.timedelta(days=1) if w[1] <= w[0] else day
                     yield Sweep(
                         uid,
+                        car["id"],
                         name,
                         day,
                         _at(day, w[0], tz),
@@ -236,7 +238,16 @@ def sweeps(
                     )
                 else:
                     yield Sweep(
-                        uid, name, day, _at(day, 0, tz), None, DAY_ALARMS, where, "", spot.address
+                        uid,
+                        car["id"],
+                        name,
+                        day,
+                        _at(day, 0, tz),
+                        None,
+                        DAY_ALARMS,
+                        where,
+                        "",
+                        spot.address,
                     )
 
 
@@ -244,6 +255,7 @@ class Pickup(NamedTuple):
     """One trash pickup day at a home."""
 
     uid: str
+    home_id: str
     label: str  # "Home", "Home 2"
     day: datetime.date
     start: datetime.datetime  # its local midnight
@@ -275,6 +287,7 @@ def pickups(prefs: dict, now: datetime.datetime, *, lookups: int = TRASH_LOOKUPS
             day = datetime.date.fromisoformat(iso)
             yield Pickup(
                 f"trash-{home['id']}-{day:%Y%m%d}@broombuster",
+                home["id"],
                 "Home" if len(homes) == 1 else f"Home {i + 1}",
                 day,
                 _at(day, 0, tz),

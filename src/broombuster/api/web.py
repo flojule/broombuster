@@ -210,19 +210,23 @@ def cache_control(path: str, version: str | None) -> str:
     return "no-cache"
 
 
-_LAYER = re.compile(r"/layers/[\w-]+/[\w-]+\.geojson")
+_ASSET_PATH = re.compile(r"/(?:[\w-]{1,50}/){0,3}\w[\w.-]{0,99}")  # no ".." segment
 
 
 def _current_version(path: str) -> str | None:
-    """The ?v= a file is requested with while it is current: a map layer's own content hash
-    (layers.catalog), every other file's the assets' (index_response)."""
-    return _layer_version(path) if _LAYER.fullmatch(path) else asset_version()
-
-
-@functools.cache
-def _layer_version(path: str) -> str | None:
+    """The ?v= a file is requested with while it is current: its content's hash (None: no file).
+    Read from the file as it is now, so one a deploy replaced is never kept under its old hash."""
+    if path == _MODULE:
+        return hashlib.sha256(_module_js()).hexdigest()[:12]
+    if not _ASSET_PATH.fullmatch(path):
+        return None
     f = _FRONTEND / path.lstrip("/")
-    return hashlib.sha256(f.read_bytes()).hexdigest()[:12] if f.is_file() else None
+    return _file_hash(f, _stat_key(f.stat())) if f.is_file() else None
+
+
+@functools.lru_cache(maxsize=256)
+def _file_hash(path: Path, stat_key: tuple) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
 
 
 @functools.cache
@@ -381,6 +385,7 @@ class ApiGZip:
 
 # -- Versioned index page
 _FRONTEND = Path(config.REPO_ROOT) / "frontend"
+_MODULE = "/js/maplibre-global.js"  # served with its imports versioned (_module_js)
 _ASSET = re.compile(r"""(["'])/?((?:js|vendor)/[\w.\-]+\.(?:js|mjs|css)|styles\.css)\1""")
 
 
@@ -394,17 +399,6 @@ def _files_hash(files: list[Path]) -> str:
 
 def _assets() -> list[Path]:
     return [*_FRONTEND.glob("js/*.js"), *_FRONTEND.glob("vendor/*"), _FRONTEND / "styles.css"]
-
-
-def _asset_version() -> str:
-    """Hash of every script and stylesheet: changes exactly when one does."""
-    return _files_hash(_assets())
-
-
-@functools.cache
-def asset_version() -> str:
-    """_asset_version of this process (a deploy restarts it): the page's ?v=."""
-    return _asset_version()
 
 
 # The app shell's files that are cached offline under their plain URL.
@@ -427,9 +421,13 @@ def _shell_version() -> str:
 
 
 def _versioned(path: str) -> str:
-    """A frontend file with its asset URLs versioned (?v=)."""
+    """A frontend file with its asset URLs versioned (?v=), each by its own content."""
     text = (_FRONTEND / path).read_text()
-    return _ASSET.sub(lambda m: f"{m[1]}/{m[2]}?v={asset_version()}{m[1]}", text)
+    return _ASSET.sub(lambda m: f"{m[1]}{_asset_url(m[2])}{m[1]}", text)
+
+
+def _asset_url(name: str) -> str:
+    return f"/{name}?v={_current_version('/' + name)}"
 
 
 @functools.cache
@@ -455,18 +453,17 @@ def module_response(request: Request) -> Response:
 
 @functools.cache
 def _sw_js() -> bytes:
-    v = asset_version()
     files = [
+        _FRONTEND / "styles.css",
         *_FRONTEND.glob("js/*.js"),
         *_FRONTEND.glob("vendor/*.*js"),
         *_FRONTEND.glob("vendor/*.css"),
     ]
     shell = [
         "/",
-        f"/styles.css?v={v}",
         *(f"/{f}" for f in _SHELL_FILES),
         # as the page asks for them (index_response), so each downloads once
-        *(f"/{f.relative_to(_FRONTEND)}?v={v}" for f in sorted(files)),
+        *(_asset_url(str(f.relative_to(_FRONTEND))) for f in sorted(files)),
     ]
     js = (_FRONTEND / "sw.js").read_text().replace("__VERSION__", _shell_version())
     js = js.replace("__API_PATHS__", json.dumps(API_PATHS))

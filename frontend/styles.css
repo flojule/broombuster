@@ -240,6 +240,7 @@
     :is(button, a).menu-item:hover { background: var(--fill); }
     :is(button, a).menu-item { color: var(--tint-fg); }  /* an action; a plain row keeps the text color */
     /* A row with a picker: label left, value right (16 px: iOS zooms smaller fields). */
+    .menu-item.install { gap: 10px; }
     .menu-item.pick { justify-content: space-between; gap: 12px; }
     .pick select { appearance: none; -webkit-appearance: none; border: 0; background: none; padding: 0; text-align: right;
                    color: var(--muted); font: inherit; font-size: 16px; cursor: pointer; }

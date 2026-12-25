@@ -194,13 +194,13 @@ def due(
     offset from its start."""
     out = []
 
-    def add(uid, start, at, title, what, where, end):
+    def add(uid, item, start, at, title, what, where, end):
         if since < at <= now:
             day = "Today" if at.date() == start.date() else "Tomorrow"
             body = f"{day} {what}".rstrip() + f" · {where}"
             ttl = int((end - now).total_seconds())
             key = f"{uid}{(at - start).total_seconds():+.0f}"
-            out.append((key, {"title": title, "body": body, "tag": uid}, ttl))
+            out.append((key, {"title": title, "body": body, "tag": uid, "item": item}, ttl))
 
     def evening(start, hour):  # `hour` o'clock the day before `start`
         return start.replace(hour=hour) - datetime.timedelta(days=1)
@@ -215,14 +215,14 @@ def due(
             times.add(sw.start - lead if sw.end else sw.start.replace(hour=6))
         end = sw.end or midnight + datetime.timedelta(days=1)
         for at in sorted(times):
-            add(sw.uid, sw.start, at, f"Move {sw.car_name}", sw.when, sw.where, end)
+            add(sw.uid, sw.car_id, sw.start, at, f"Move {sw.car_name}", sw.when, sw.where, end)
     if notify.trash_evening is not None:
         for pk in calfeed.pickups(prefs, now):
             if pk.day - now.astimezone(pk.start.tzinfo).date() <= datetime.timedelta(days=1):
                 where = f"{', '.join(pk.streams)} · {pk.address or pk.label}"
                 at = evening(pk.start, notify.trash_evening)
                 end = pk.start + datetime.timedelta(hours=12)
-                add(pk.uid, pk.start, at, "Take out the trash", "", where, end)
+                add(pk.uid, pk.home_id, pk.start, at, "Take out the trash", "", where, end)
     return out
 
 

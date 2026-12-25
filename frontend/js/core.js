@@ -143,8 +143,9 @@ async function loadSchedule(id, store, request, onError) {
   if (err) { loadFailed.add(id); onError?.(err); return null; }
   loadFailed.delete(id);
   noteDataFresh();
-  store[id] = data;
-  return data;
+  store[id] = { ...data, _at: Date.now() };
+  _saveSchedCache();
+  return store[id];
 }
 
 // el.startEdit() edits el in place while canEdit(); Enter commits, Escape or no change restores.

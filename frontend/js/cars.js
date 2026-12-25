@@ -5,7 +5,7 @@ async function checkCar(car, loud = false) {
   const data = await loadSchedule(car.id, carSchedules, () => postCheck(car.lat, car.lon),
                                   loud ? msg => navigator.onLine && showToast(msg, true, { retry: () => checkCar(car, true) }) : null);
   clearTimeout(warmupTimer);
-  if (data) { data._at = Date.now(); _saveSchedCache(); upgradeAddress(car, data); _confirmSide(car, data); }
+  if (data) { upgradeAddress(car, data); _confirmSide(car, data); }
   updateCarMarkers();  // re-renders the cards (data, or the Retry state)
   if (await loadRules(car)) renderCarsPanel();
 }
@@ -75,22 +75,24 @@ function urgentCars() {
   return out;
 }
 
-// Each car's last /check answer with its time and position, kept for offline use.
+// Each car's and home's last answer with its time, position and pickup day, kept for offline use.
 const SCHED_KEY = 'bb_sched';
 function _saveSchedCache() {
   const out = {};
-  for (const c of cars) {
-    const s = carSchedules[c.id];
-    if (s?._at) out[c.id] = { lat: c.lat, lon: c.lon, s };
+  for (const it of [...cars, ...homes]) {
+    const s = carSchedules[it.id] || homeSchedules[it.id];
+    if (s) out[it.id] = { lat: it.lat, lon: it.lon, day: it.collection_day, s };
   }
   _store(SCHED_KEY, JSON.stringify(out));
 }
 function loadSchedCache() {
   const saved = _readJSON(SCHED_KEY) || {};
-  for (const c of cars) {
-    const e = saved[c.id];
-    if (e && e.lat === c.lat && e.lon === c.lon && !carSchedules[c.id]) carSchedules[c.id] = e.s;
-  }
+  const fill = (items, store) => items.forEach(it => {
+    const e = saved[it.id];
+    if (e && e.lat === it.lat && e.lon === it.lon && e.day === it.collection_day && !store[it.id]) store[it.id] = e.s;
+  });
+  fill(cars, carSchedules);
+  fill(homes, homeSchedules);
 }
 
 // The user moved a car: save, show, and re-check it (the old spot's side and rules go; `side`: the new one).
@@ -212,7 +214,7 @@ itemMenu.addEventListener('click', async e => {
 function removeItem(item) {
   const isCar = cars.includes(item), list = () => isCar ? cars : homes;
   const scheds = isCar ? carSchedules : homeSchedules, i = list().indexOf(item), sched = scheds[item.id];
-  const show = () => { savePrefs(); if (isCar) updateCarMarkers(); else { updateHomeMarkers(); renderHomePanel(); } };
+  const show = () => { savePrefs(); _saveSchedCache(); if (isCar) updateCarMarkers(); else { updateHomeMarkers(); renderHomePanel(); } };
   list().splice(i, 1);
   delete scheds[item.id];
   show();

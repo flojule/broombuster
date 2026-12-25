@@ -131,6 +131,7 @@ def test_reminders_the_evening_before_and_an_hour_before():
         "title": "Move Civic",
         "body": "Tomorrow 8AM–10AM · 1 Oak St, Alameda, North side",
         "tag": "sweep-c1-20261202-even-480@broombuster",
+        "item": "c1",
     }
     assert key == msg["tag"] + "-43200"
     assert ttl == (_at(2, 10) - _at(1, 20, 5)).total_seconds()
@@ -159,6 +160,7 @@ def test_trash_reminder_the_evening_before(monkeypatch):
     start = datetime.datetime(2026, 12, 2, tzinfo=LA)
     pk = calfeed.Pickup(
         "trash-h1-20261202@broombuster",
+        "h1",
         "Home",
         start.date(),
         start,
@@ -171,6 +173,7 @@ def test_trash_reminder_the_evening_before(monkeypatch):
         "title": "Take out the trash",
         "body": "Tomorrow · Garbage, Recycling · 1 Oak St, Alameda",
         "tag": pk.uid,
+        "item": "h1",
     }
     assert key == pk.uid + "-18000" and ttl == 17 * 3600
     assert _due(_at(1, 18, 59), _at(1, 19), trash_evening=None) == []

@@ -5,23 +5,31 @@ const API_PATHS = __API_PATHS__;
 const SHELL = __SHELL__;
 const PAGE_WAIT_MS = 2500;
 
-// A sweep reminder (api/push.py): {title, body, tag}; a later one of the same sweep replaces it.
+// A sweep reminder (api/push.py): {title, body, tag, item}; a later one of the same sweep replaces it.
 self.addEventListener('push', event => {
   let m = {};
   try { m = event.data.json(); } catch (_) {}
   event.waitUntil(self.registration.showNotification(m.title || 'BroomBuster',
-    { body: m.body || '', tag: m.tag, icon: '/icon-192.png' }));
+    { body: m.body || '', tag: m.tag, icon: '/icon-192.png', data: m.item }));
 });
-// Tapped: the app, in its open window if there is one.
+// Tapped: the car's or home's page (js/app.js), in the app's open window if there is one.
 self.addEventListener('notificationclick', event => {
   event.notification.close();
-  event.waitUntil(clients.matchAll({ type: 'window' })
-    .then(list => (list[0] ? list[0].focus() : clients.openWindow('/'))));
+  const item = event.notification.data;
+  event.waitUntil(clients.matchAll({ type: 'window' }).then(([win]) => {
+    if (!win) return clients.openWindow(item ? `/#item=${item}` : '/');
+    if (item) win.postMessage({ item });
+    return win.focus();
+  }));
 });
 
 self.addEventListener('install', event => {
   event.waitUntil(
-    caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting())
+    // A file unchanged since the last release (same ?v=) is copied, not downloaded.
+    caches.open(CACHE).then(cache => Promise.all(SHELL.map(async url => {
+      const hit = url.includes('?v=') && await caches.match(url);
+      return hit?.headers.get('Cache-Control')?.includes('immutable') ? cache.put(url, hit) : cache.add(url);
+    }))).then(() => self.skipWaiting())
   );
 });
 
