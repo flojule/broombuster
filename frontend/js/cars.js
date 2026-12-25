@@ -295,11 +295,11 @@ function _checkWords(car) {
   const sched = carSchedules[car.id], now = schedNow(sched);
   if (sched.covered === false) {
     const n = sched.nearby_street;
-    return { short: 'No data', long: n ? `No sweeping data here (nearest street: ${n.name}, ${n.m} m). Check the signs.`
-                                     : 'No sweeping data here. Check the signs.' };
+    return { short: 'No data', long: n ? `No data here · nearest: ${n.name}, ${n.m} m`
+                                     : 'No data here' };
   }
   const expired = _sweepEntries(car).some(e => BroomUrgency.unknownReason(e.code, now) === 'expired');
-  return { short: 'Check sign', long: expired ? `${noDatesText(_sweepEntries(car), now)}. Check the signs.` : 'Sweeping day: check the sign' };
+  return { short: 'Check sign', long: expired ? `Check sign · ${noDatesText(_sweepEntries(car), now)}` : 'Check sign' };
 }
 
 // When to move, in words: {short (a row), long (after "Move")}; null when nothing is due.

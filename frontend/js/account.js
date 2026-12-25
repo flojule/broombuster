@@ -304,7 +304,7 @@ function _copyItems(label, link) {
 }
 function _inviteItems() {
   if (!_inviteLink) return [_menuItem('Invite someone', _makeInvite)];
-  return [..._copyItems('Copy invite link', _inviteLink), _note(`Works once, for ${_inviteLink.days} days.`)];
+  return [..._copyItems('Copy invite link', _inviteLink), _note(`One use · ${_inviteLink.days} days`)];
 }
 
 // ── Calendar subscription: a secret link a calendar app polls ─────────────────
@@ -332,7 +332,7 @@ function _calendarItems() {
   } else {
     items.push(_menuItem(calendarOn ? 'New calendar link' : 'Add to calendar', _makeCalendarLink));
   }
-  if (calendarOn) items.push(_menuItem('Turn off calendar link', _stopCalendar, true));
+  if (calendarOn) items.push(_menuItem('Turn off link', _stopCalendar, true));
   return items;
 }
 
@@ -461,6 +461,6 @@ function _clearSavedItem() {
     savePrefs();
     updateCarMarkers(); updateHomeMarkers(); renderHomePanel();
     renderAccountSection();
-    showToast('Saved cars and homes removed');
+    showToast('Everything removed');
   }, true);
 }

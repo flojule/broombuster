@@ -198,9 +198,9 @@ function _renderLayersMenu() {
         + ` aria-checked="${_isOn(l.id)}">` + (LAYER_STYLE[l.id]?.icon
           ? `<img class="lyr-key" alt="" src="${esc(_iconCanvas(l.id).toDataURL())}">`
           : `<i class="lyr-key" style="--k:${esc(LAYER_STYLE[l.id]?.key || LAYER_STYLE[l.id]?.color || LAYER_GRAY)}"></i>`)
-        + `<span class="lyr-label">${esc(l.name)}${_hiddenHere(l.id) ? '<small>Zoom in to see</small>' : ''}</span>`
+        + `<span class="lyr-label">${esc(l.name)}${_hiddenHere(l.id) ? '<small>Zoom in</small>' : ''}</span>`
         + `<svg class="ic lyr-check" aria-hidden="true"><use href="#i-check"/></svg></button>`).join('')
-    : '<p class="lyr-note">No extra layers here.</p><button class="ctx-item" data-layer="">Close</button>')
+    : '<p class="lyr-note">No layers here</p><button class="ctx-item" data-layer="">Close</button>')
     + _legendHTML();
 }
 

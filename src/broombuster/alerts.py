@@ -31,7 +31,7 @@ def _nws(lat: float, lon: float):
 
 
 def at(lat: float, lon: float) -> list[dict]:
-    """Active alerts at a point (rounded to ~5 km for the cache)."""
+    """Active alerts at a point (rounded to ~1 km for the cache)."""
     key = (round(lat, 2), round(lon, 2))
     try:
         return list(feeds.cache.get(("nws", key), 10 * 60, lambda: _nws(*key)) or [])

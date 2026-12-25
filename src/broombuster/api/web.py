@@ -240,10 +240,10 @@ def tiles_version(region_key: str) -> str | None:
 
 
 # -- Compression
-# Static text files are compressed once, at their best (brotli 11, gzip 9), in a background
-# thread at startup; until a file's turn, it is gzipped on first request. Bodies the app
-# builds once (the page, sw.js, /api/cities, the closures) keep their compressed forms by
-# ETag. The rest of /api and /auth goes through GZipMiddleware (ApiGZip).
+# Scripts and styles are compressed once, at their best (brotli 11, gzip 9), in a background
+# thread at startup; until its turn, and for other text files, gzip is made on first request.
+# Bodies the app builds once (the page, sw.js, /api/cities, the closures) keep their compressed
+# forms by ETag. The rest of /api and /auth goes through GZipMiddleware (ApiGZip).
 _COMPRESS_SUFFIXES = (".js", ".mjs", ".css", ".html", ".json", ".geojson", ".svg", ".txt")
 _COMPRESS_MIN_BYTES = 1024
 # file path -> ((size, mtime_ns), {encoding: bytes})
@@ -278,20 +278,15 @@ def _compress_file(path: Path) -> None:
 
 
 def precompress_static() -> threading.Thread:
-    """Compress every static text file of frontend/ in a background thread (it takes a few
-    seconds; requests meanwhile get gzip made on demand)."""
+    """Compress the page's scripts and styles in a background thread; requests meanwhile, and
+    the optional map layers, get gzip made on demand."""
 
     def run() -> None:
-        for path in sorted(_FRONTEND.rglob("*")):
-            if (
-                path.suffix in _COMPRESS_SUFFIXES
-                and path.is_file()
-                and path.stat().st_size >= _COMPRESS_MIN_BYTES
-            ):
-                try:
-                    _compress_file(path)
-                except OSError:
-                    log.exception("could not precompress %s", path)
+        for path in _assets():
+            try:
+                _compress_file(path)
+            except OSError:
+                log.exception("could not precompress %s", path)
 
     t = threading.Thread(target=run, name="precompress", daemon=True)
     t.start()

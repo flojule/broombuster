@@ -29,11 +29,9 @@ function homeScheduleHTML(h, sched) {
   const asOf = sched?._at ? _asOf(sched) : null;
   const lines = sched && _nextPickups(sched).map(([stream, iso]) => `${stream}: ${fmt(iso)}`);
   if (sched?.trash_kind === 'weekly') {  // one row: the day picker, then the next pickups
-    const note = h.collection_day != null && sched.city === 'berkeley' ? 'On sweeping days, carts go on the parking strip.' : '';
-    return schedBlockHTML(id, '', lines?.length ? lines : [], _collectionDayHTML(h), asOf)
-      + (note ? `<p class="note">${esc(note)}</p>` : '');
+    return schedBlockHTML(id, '', lines?.length ? lines : [], _collectionDayHTML(h), asOf);
   }
-  if (sched && !lines.length) return schedBlockHTML(id, 'Trash day', ['No collection info for this address.'], '', asOf);
+  if (sched && !lines.length) return schedBlockHTML(id, 'Trash day', ['No collection info'], '', asOf);
   return schedBlockHTML(id, 'Trash day', lines, '', asOf);
 }
 

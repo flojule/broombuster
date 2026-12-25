@@ -315,14 +315,9 @@ def start_refresh() -> threading.Event:
     return stop
 
 
-def closures(region_key: str) -> list[dict]:
-    """The last refresh's closures in a region (GeoJSON Features with a geometry) that were
-    on or started within CLOSURE_DAYS; empty before the first refresh. Never fetches."""
-    return _snapshots.get(region_key, _EMPTY).features
-
-
 def closures_json(region_key: str) -> bytes:
-    """closures() as a GeoJSON FeatureCollection, serialized once per refresh."""
+    """The last refresh's closures in a region (on, or starting within CLOSURE_DAYS) as a GeoJSON
+    FeatureCollection; empty before the first refresh. Never fetches."""
     return _snapshots.get(region_key, _EMPTY).body
 
 

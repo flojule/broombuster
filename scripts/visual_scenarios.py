@@ -1,31 +1,20 @@
 #!/usr/bin/env python3
-"""Screenshot the app in every scenario and check its layout, so nobody re-writes this.
-
-Scenarios = platform x theme x view. Each one is screenshotted and checked:
+"""Screenshot the app (platform x theme x view) and check each screen:
 
   * the app fills the visible height (or the whole screen in a home-screen app);
-  * the center target is not covered by the sheet, street signs or map buttons;
-  * those three never overlap one another;
-  * the street layer is drawn and every street has a color (no blue flash);
+  * the target is visible and nothing covers it;
+  * the sheet, street card and map buttons never overlap one another;
+  * the street layer is drawn and every street has a color;
   * no serious or critical WCAG 2.2 AA violation (axe-core);
   * no uncaught page errors.
 
-Run (needs Playwright with WebKit and Chromium; it starts the server itself):
+    uv run --extra visual python scripts/visual_scenarios.py [--only PLATFORM ...] [--view VIEW ...]
 
-    uv run --extra visual python scripts/visual_scenarios.py
-    uv run --extra visual python scripts/visual_scenarios.py --only iphone-safari --view month
-    uv run --extra visual python scripts/visual_scenarios.py --url http://localhost:8000  # existing server
-    uv run --extra visual python scripts/visual_scenarios.py --no-axe  # skip the accessibility check
-
-Output goes to build/visual/ (PNGs, index.html contact sheet, report.txt). Exit code 1 on any FAIL.
-Safari's own toolbars and the iOS status bar cannot be rendered by headless WebKit: Safari scenarios use
-the visible height, and the home-screen app simulates the notch and home-indicator insets.
-
-Add a platform, view or check below; nothing else needs touching.
+--chromium runs the WebKit platforms in Chromium. Output: build/visual/ (PNGs, report.txt);
+exit code 1 on any FAIL. Headless WebKit has no Safari toolbars: iphone-safari uses the visible height.
 """
 
 import argparse
-import html
 import json
 import os
 import socket
@@ -52,17 +41,14 @@ PREFS = {
 APP_INSETS = ":root { --inset-t: 62px; --inset-b: 34px; }"
 STANDALONE = "Object.defineProperty(navigator, 'standalone', { get: () => true });"
 
-# axe-core (accessibility rules), downloaded once into the output directory. Only serious and
-# critical WCAG 2.2 A/AA violations fail a scenario. The markup is the same everywhere, so it runs on
-# one desktop and one phone platform (it takes ~20 s a page). A map pin that the pan has slid under
-# the sheet or off the screen edge is not a target-size fault (as in Apple Maps): those are skipped.
-AXE_PLATFORMS = ("desktop-webkit", "iphone-safari")
+# Only serious and critical violations fail. A pin or map button partly under the sheet or an open
+# menu is not a target-size fault: skipped.
 AXE_URL = "https://cdn.jsdelivr.net/npm/axe-core@4.10.2/axe.min.js"
 AXE_RUN = """() => axe.run(document, {
   runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] },
   resultTypes: ['violations'],
 }).then(r => r.violations.filter(v => v.impact === 'serious' || v.impact === 'critical')
-                         .map(v => ({ ...v, nodes: v.nodes.filter(n => !(v.id === 'target-size' && n.html.startsWith('<button class="pin'))) }))
+                         .map(v => ({ ...v, nodes: v.nodes.filter(n => !(v.id === 'target-size' && /^<button[^>]*class="(pin|map-btn)/.test(n.html))) }))
                          .filter(v => v.nodes.length)
                          .map(v => `${v.id}: ${v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(', ')}`))"""
 
@@ -80,66 +66,37 @@ PLATFORMS = {
 }
 THEMES = ("light", "dark")
 
-# View = how the page is driven before the screenshot (UI clicks and the page's own functions).
+# View = how the page is driven before the screenshot.
+_OPEN = "id => { openItem(id); }"
 VIEWS = {
-    # Calendar tab, small sheet: one week.
-    "strip": lambda pg: None,
-    # Mid-drag between small and medium: the weeks below unfold (a phone's sheet; the panel has no drag).
-    "unfold": lambda pg: pg.evaluate(
-        "isDesktop() || (sheet.classList.add('dragging'),"
-        " sheet.style.height = (detentHeights().small + 120) + 'px')"
-    ),
-    # The month view: the calendar at medium.
-    "month": lambda pg: pg.evaluate("setDetent('medium')"),
-    "saved": lambda pg: (pg.click("#tb-saved"), pg.evaluate("setDetent('medium')")),
-    # A car's page, opened from the Saved list.
-    "item": lambda pg: (
-        pg.click("#tb-saved"),
-        pg.evaluate("setDetent('medium')"),
-        pg.click('.car-entry[data-id="c1"] .ce-header'),
-    ),
-    # Its "..." menu, and removing it (the confirmation).
-    "more": lambda pg: (
-        pg.evaluate("openItem('c1')"),
-        pg.wait_for_timeout(600),
-        pg.click("#btn-item-more"),
-    ),
+    "map": lambda pg: None,
+    "card": lambda pg: pg.click("#signs button"),
+    "search": lambda pg: pg.click("#btn-search"),
+    "layers": lambda pg: pg.click("#btn-layers"),
+    "park": lambda pg: pg.click('#bar [data-act="park"]'),
+    "calendar": lambda pg: pg.evaluate("setDetent('open')"),
+    "saved": lambda pg: pg.evaluate("setDetent('open'); showTab('saved')"),
+    "car": lambda pg: pg.evaluate(_OPEN, "c1"),
+    "home": lambda pg: pg.evaluate(_OPEN, "h1"),
+    "settings": lambda pg: pg.evaluate("setDetent('open'); showTab('settings')"),
     "remove": lambda pg: (
-        pg.evaluate("openItem('c1')"),
+        pg.evaluate(_OPEN, "c1"),
         pg.wait_for_timeout(600),
         pg.click("#btn-item-more"),
         pg.click('#item-menu [data-act="remove"]'),
     ),
-    # A home's page, opened from its pin.
-    "home": lambda pg: pg.evaluate("openItem('h1')"),
-    "add": lambda pg: (pg.click("#tb-saved"), pg.click("#btn-add")),
-    "settings": lambda pg: (pg.click("#tb-settings"), pg.evaluate("setDetent('medium')")),
-    # Nothing saved: the Saved tab's empty state ("I parked here", Add car, Add home).
+    # Nothing saved.
     "empty": lambda pg: pg.evaluate(
-        "cars = []; homes = []; renderHomePanel(); renderCarsPanel(); showTab('saved');"
-        " setDetent('medium')"
+        "cars = []; homes = []; updateCarMarkers(); updateHomeMarkers(); renderHomePanel();"
+        " setDetent('open'); showTab('saved')"
     ),
-    "place": lambda pg: pg.evaluate("startPlacing()"),
-    # You-are-here dot with a 40 m accuracy halo, near the first car.
-    "here": lambda pg: pg.evaluate("_setHere(37.7752, -122.4189, 40)"),
-    # The "Add here" menu (right-click / long press), up and left of the center (clear of the car there).
-    "menu": lambda pg: pg.evaluate(
-        "(() => { const r = mapDiv.getBoundingClientRect(), x = r.width / 2 - 150, y = r.height / 2 - 110;"
-        " openCtxMenu(map.unproject([x, y]), r.left + x, r.top + y); })()"
-    ),
-    # The Layers menu with permit areas and meters turned on (drawn under the streets).
-    "layers": lambda pg: (
-        pg.click("#btn-layers"),
-        pg.click('[data-layer="parking"]'),
-        pg.click('[data-layer="meters"]'),
-        pg.keyboard.press("Escape"),
-        pg.wait_for_timeout(1500),
-    ),
-    # A car whose schedule failed to load: its page offers Retry.
+    # A car whose schedule failed to load.
     "failed": lambda pg: pg.evaluate(
         "delete carSchedules.c1; loadFailed.add('c1'); openItem('c1'); renderCarsPanel()"
     ),
 }
+# Views whose field or menu covers the street card by design (L3).
+COVERS = ("search", "layers", "remove")
 
 
 MEASURE = """() => {
@@ -155,11 +112,7 @@ MEASURE = """() => {
   for (const f of feats) {
     if (!map.getFeatureState({ source: TILES_SOURCE, sourceLayer: TILES_SRC_LAYER, id: f.id }).urgency) unset++;
   }
-  // A pin on the target hides it (js/markers.js syncCrosshair): measure where it would be.
-  const chEl = document.getElementById('center-crosshair'), underPin = chEl.classList.contains('under-pin');
-  chEl.classList.remove('under-pin');
-  const ch = rect(chEl);
-  if (underPin) chEl.classList.add('under-pin');
+  const ch = rect(document.getElementById('center-crosshair'));
   const c = map.project(map.getCenter()), mc = document.getElementById('map').getBoundingClientRect();
   return { app: rect(document.getElementById('app-screen')), inner: [innerWidth, innerHeight],
            center: ch && [(ch[0] + ch[2]) / 2, (ch[1] + ch[3]) / 2], mapCenter: [mc.left + c.x, mc.top + c.y],
@@ -171,7 +124,7 @@ READY = "map && map.getLayer('zones-line') && map.queryRenderedFeatures({layers:
 SETTLED = "map.loaded() && map.areTilesLoaded() && !_urgencyTimer"
 
 
-def check(m, expect_h):
+def check(m, expect_h, view):
     """Problems found in one scenario's measurements (empty list: pass)."""
     bad = []
     top, bottom = m["app"][1], m["app"][3]
@@ -193,7 +146,7 @@ def check(m, expect_h):
     for k, (x0, y0, x1, y1) in boxes.items():
         if x0 - 12 <= cx <= x1 + 12 and y0 - 12 <= cy <= y1 + 12:
             bad.append(f"{k} covers the center target")
-    names = list(boxes)
+    names = [] if view in COVERS else list(boxes)
     for i, a in enumerate(names):
         for b in names[i + 1 :]:
             (al, at, ar, ab), (bl, bt, br, bb) = boxes[a], boxes[b]
@@ -237,8 +190,9 @@ def axe_source(out):
     return path.read_text()
 
 
-def run_one(pw, browsers, base, out, platform, theme, view, axe):
+def run_one(pw, browsers, base, out, platform, theme, view, axe, chromium):
     engine, device, viewport, standalone, expect_h = PLATFORMS[platform]
+    engine = "chromium" if chromium else engine
     kw = dict(pw.devices[device]) if device else {"device_scale_factor": 1}
     if viewport:
         kw["viewport"] = viewport
@@ -248,7 +202,7 @@ def run_one(pw, browsers, base, out, platform, theme, view, axe):
         kw["device_scale_factor"] = 2
     if engine not in browsers:
         browsers[engine] = getattr(pw, engine).launch()
-    ctx = browsers[engine].new_context(**kw)
+    ctx = browsers[engine].new_context(**kw, bypass_csp=True)  # wait_for_function evaluates strings
     seed = (
         f"if (!sessionStorage.s) {{ sessionStorage.s = 1; localStorage.setItem('bb_prefs', {json.dumps(json.dumps(PREFS))});"
         f" localStorage.setItem('bb_theme', '{theme}'); }}"
@@ -273,9 +227,9 @@ def run_one(pw, browsers, base, out, platform, theme, view, axe):
     name = f"{platform}-{theme}-{view}"
     pg.screenshot(path=str(out / f"{name}.png"))
     m = pg.evaluate(MEASURE)
-    bad = check(m, expect_h)
-    if axe and platform in AXE_PLATFORMS:
-        pg.evaluate(axe)  # devtools evaluation: not subject to the page's CSP
+    bad = check(m, expect_h, view)
+    if axe:
+        pg.evaluate(axe)
         bad += [f"a11y {v}" for v in pg.evaluate(AXE_RUN)]
     ctx.close()
     return name, bad + [f"page error: {e}" for e in errors]
@@ -288,14 +242,13 @@ def main():
     ap.add_argument("--only", nargs="*", choices=PLATFORMS, help="platforms (default: all)")
     ap.add_argument("--theme", nargs="*", choices=THEMES, help="themes (default: both)")
     ap.add_argument("--view", nargs="*", choices=VIEWS, help="views (default: all)")
+    ap.add_argument("--chromium", action="store_true", help="Chromium for every platform")
     ap.add_argument("--url", help="use this running server instead of starting one")
     ap.add_argument("--out", default=str(REPO / "build" / "visual"), help="output directory")
     ap.add_argument("--no-axe", action="store_true", help="skip the axe-core accessibility check")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    for old in out.glob("*.png"):
-        old.unlink()
     axe = None if a.no_axe else axe_source(out)
     proc, base = (None, a.url.rstrip("/")) if a.url else start_server()
     results = []
@@ -306,7 +259,9 @@ def main():
                 for theme in a.theme or THEMES:
                     for view in a.view or VIEWS:
                         try:
-                            name, bad = run_one(pw, browsers, base, out, platform, theme, view, axe)
+                            name, bad = run_one(
+                                pw, browsers, base, out, platform, theme, view, axe, a.chromium
+                            )
                         except (
                             Exception
                         ) as e:  # a scenario that cannot run is a failure, not a crash
@@ -328,19 +283,6 @@ def main():
             proc.terminate()
     lines = [f"{'FAIL' if bad else 'ok  '} {n}  {'; '.join(bad)}" for n, bad in results]
     (out / "report.txt").write_text("\n".join(lines) + "\n")
-    cells = "".join(
-        f'<figure class="{"bad" if bad else "ok"}"><img src="{n}.png" loading="lazy"><figcaption>{html.escape(n)}'
-        f"{'<br>' + html.escape('; '.join(bad)) if bad else ''}</figcaption></figure>"
-        for n, bad in results
-    )
-    (out / "index.html").write_text(
-        "<!doctype html><meta charset=utf-8><title>BroomBuster scenarios</title><style>"
-        "body{font:13px system-ui;margin:16px;background:#f3f4f1}main{display:flex;flex-wrap:wrap;gap:14px}"
-        "figure{margin:0;width:260px}img{width:100%;border:3px solid #15803d;border-radius:6px}"
-        ".bad img{border-color:#b91c1c}.bad figcaption{color:#b91c1c}</style><main>"
-        + cells
-        + "</main>"
-    )
     failed = sum(1 for _, bad in results if bad)
     print(f"\n{len(results) - failed}/{len(results)} scenarios pass; screenshots in {out}")
     sys.exit(1 if failed else 0)

@@ -2,7 +2,7 @@
     :root {
       --blue: #2563eb;
       /* Urgency colors (cards, banner, legend); the map paint lives in core.js URGENCY. */
-      --urg-today: #b91c1c; --urg-tomorrow: #92400e; --urg-safe: #3b7a53;  /* text and swatches: AA (4.5:1) on card tints; clear is quiet */
+      --urg-today: #b91c1c; --urg-tomorrow: #92400e; --urg-safe: #35724c;  /* text and swatches: AA (4.5:1) on card tints; clear is quiet */
       --urg-check: #475569;  /* swept, day unknown: neither alarm nor clear */
       /* Street lines (map, legend, street card; js/core.js lineColor): contrast on land #f3f3f1. */
       --line-today: #c8102e; --line-tomorrow: #f59f00; --line-safe: #8b95a1; --line-check: #64748b; --line-none: #c3c9d1;
@@ -550,8 +550,8 @@
     .cal-row { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 12px; }
     .cal-row + .cal-row { border-top: 1px solid var(--hairline); }
     .cal-rl { flex: 1 1 auto; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .cal-rr { flex: none; white-space: nowrap; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
-    .cal-rr.muted { font-weight: 400; }
+    .cal-rr { flex: 0 0 auto; white-space: nowrap; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .cal-rr.muted { font-weight: 400; flex-shrink: 999; min-width: 0; overflow: hidden; text-overflow: ellipsis; }  /* cut before the label */
     .cal-key { flex: none; width: 10px; height: 10px; border-radius: 2px; }
     .cal-key-hol { width: auto; height: auto; font-size: var(--fs-sm); line-height: 1; color: var(--muted); text-decoration-color: currentColor; }  /* a struck date, as the grid's */
     /* A car's mark is round, a home's pickup square (the dots above, the keys here). */

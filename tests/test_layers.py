@@ -95,10 +95,7 @@ def _inside(city, theme, label_prefix=""):
     return p.y, p.x, row["label"]
 
 
-def test_rules_at_a_berkeley_permit_area(app_client, monkeypatch):
-    from broombuster import feeds
-
-    monkeypatch.setattr(feeds, "closures", lambda region, now=None: [])
+def test_rules_at_a_berkeley_permit_area(app_client):
     lat, lon, label = _inside("berkeley", "parking", "Permit area")
     rules = app_client.get("/api/rules", params={"lat": lat, "lon": lon}).json()["rules"]
     hit = [r for r in rules if r["theme"] == "parking"]
@@ -158,10 +155,7 @@ def test_sf_rule_text():
     assert layer_sources._sf_rule(row).endswith("; permit area G or K holders exempt.")
 
 
-def test_rules_at_a_dual_permit_curb_name_the_curb_not_the_area(app_client, monkeypatch):
-    from broombuster import feeds
-
-    monkeypatch.setattr(feeds, "closures", lambda region, now=None: [])
+def test_rules_at_a_dual_permit_curb_name_the_curb_not_the_area(app_client):
     lat, lon, label = _inside("san_francisco", "parking", "Permit area G or K")
     rules = app_client.get("/api/rules", params={"lat": lat, "lon": lon}).json()["rules"]
     hit = [r for r in rules if r["theme"] == "parking"]
@@ -243,11 +237,8 @@ def test_permit_areas_take_the_city_color_else_one_their_neighbors_lack():
     assert set(colors[1:]) <= set(build.AREA_PALETTE)
 
 
-def test_rules_inside_a_permit_area_away_from_its_curbs(app_client, monkeypatch):
+def test_rules_inside_a_permit_area_away_from_its_curbs(app_client):
     # Away from any permit curb, the area as drawn on the map still applies.
-    from broombuster import feeds
-
-    monkeypatch.setattr(feeds, "closures", lambda region, now=None: [])
     fc = json.loads((_ROOT / "frontend" / "layers" / "bay_area" / "parking.geojson").read_text())
     f = next(f for f in fc["features"] if f["properties"]["city"] == "oakland")
     p = shapely.geometry.shape(f["geometry"]).representative_point()

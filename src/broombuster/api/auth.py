@@ -100,7 +100,7 @@ _SCHEMA = (
         id TEXT PRIMARY KEY,
         account_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
         name TEXT NOT NULL, created_at INTEGER NOT NULL,
-        last_seen INTEGER NOT NULL DEFAULT 0)""",
+        last_seen INTEGER NOT NULL DEFAULT 0, notify TEXT)""",  # notify NULL: Notify()
     """CREATE TABLE IF NOT EXISTS passkeys (
         credential_id TEXT PRIMARY KEY,
         member_id TEXT NOT NULL REFERENCES members(id) ON DELETE CASCADE,
@@ -159,33 +159,13 @@ def _db() -> Iterator[sqlite3.Connection]:
             db.rollback()
 
 
-def _drop_google_schema(db: sqlite3.Connection) -> None:
-    """The first schema keyed everything to a Google account, which can no longer sign in."""
-    for table in ("sessions", "car_tokens", "calendar_tokens", "users"):
-        db.execute(f"DROP TABLE {table}")
-    log.info("dropped the Google-era users, sessions and links")
-
-
 def init_db() -> None:
     with _db() as db:
         db.execute("PRAGMA journal_mode = WAL")  # stored in the file: readers never wait
     with _db() as db, db:
         db.execute("BEGIN IMMEDIATE")
-        if (
-            db.execute("SELECT 1 FROM sqlite_master WHERE name = 'users'").fetchone()
-            and not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'accounts'").fetchone()
-        ):
-            _drop_google_schema(db)
-        db.execute("DROP TABLE IF EXISTS car_tokens")  # unused (phone report tokens)
         for stmt in _SCHEMA:
             db.execute(stmt)
-        if "prefs_rev" not in {r["name"] for r in db.execute("PRAGMA table_info(accounts)")}:
-            db.execute("ALTER TABLE accounts ADD COLUMN prefs_rev INTEGER NOT NULL DEFAULT 0")
-        if "last_seen" not in {r["name"] for r in db.execute("PRAGMA table_info(members)")}:
-            db.execute("ALTER TABLE members ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0")
-            db.execute("UPDATE members SET last_seen = ?", (int(time.time()),))  # seen: now
-        if "notify" not in {r["name"] for r in db.execute("PRAGMA table_info(members)")}:
-            db.execute("ALTER TABLE members ADD COLUMN notify TEXT")  # NULL: Notify()
 
 
 def _hash(token: str) -> str:

@@ -131,7 +131,7 @@ if ('serviceWorker' in navigator) {
   });
   navigator.serviceWorker.addEventListener('controllerchange', async () => {
     if (hadWorker && await newerRelease()) {
-      showToast('A new version is ready', false, { sticky: true, action: { label: 'Reload', run: () => location.reload() } });
+      showToast('New version ready', false, { sticky: true, action: { label: 'Reload', run: () => location.reload() } });
     }
   });
 }

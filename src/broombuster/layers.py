@@ -140,7 +140,7 @@ def catalog(region_key: str) -> list[dict]:
             if (tiles := tiles_path(region_key, theme, v)).exists():
                 entry["tiles"] = f"/tiles/{region_key}/{tiles.name}?v={v}"
             out.append(entry)
-    if region_key in LIVE_CLOSURES:  # fetched live, not built (feeds.closures)
+    if region_key in LIVE_CLOSURES:  # fetched live, not built (feeds.closures_json)
         out.append(
             {
                 "id": "closures",
