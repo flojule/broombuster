@@ -1,4 +1,4 @@
-"""Outbound HTTP for request-time lookups (feeds, trash, IP location, geocoding): one
+"""Outbound HTTP for request-time lookups (feeds, trash, geocoding): one
 pooled session, so repeated calls to a service reuse its TLS connection, and a cap on
 calls in flight per host: past it a caller gets Busy at once instead of holding a
 worker thread in a queue behind a slow service."""

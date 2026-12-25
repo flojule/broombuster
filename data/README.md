@@ -1,7 +1,7 @@
 # Data
 
 Each city: `manifests/<city>.yaml` (`regions.yaml` groups cities, sets timezone and map view) and a committed
-FlatGeobuf at the manifest's `fgb_path`, loaded by the server at startup. Pipeline: [docs/architecture.md](../docs/architecture.md#3-data).
+FlatGeobuf at the manifest's `fgb_path`, loaded by the server at startup. Pipeline: [docs/architecture.md](../docs/architecture.md#data-build).
 
 ## Rebuild
 
@@ -55,8 +55,6 @@ Street View validated ([validation](../docs/validation.md)): Oakland, San Franci
 | San Mateo County (unincorporated) | county Public Works routes (ArcGIS) | same layer | routes with hours (ordinance schedules); others NT |
 | Burlingame | city sweeping sections (ArcGIS, 2018): day, hours, track | county centerlines in the section | weekly and downtown sections; tracks A / B NT |
 | Menlo Park | city sweeping districts (ArcGIS): day, seasonal frequency | county centerlines in the district | none: NT (no hours or signs published) |
-
-San Mateo County centerlines: County of San Mateo ISD GIS, which cannot vouch for their accuracy.
 | Dublin | city swept-street lines (ArcGIS): 1st & 3rd or 2nd & 4th weekday | same lines, both sides | every line (enforcement unpublished) |
 | Livermore | city route polygons (ArcGIS): one weekday a month; "Call 960-8020" routes: check the sign | county centerlines (ArcGIS), both sides | every route (enforcement unpublished) |
 | Emeryville | city route lines (ArcGIS): week, weekday, 8 AM–12 PM or 8 PM–5 AM | county centerlines (ArcGIS); curb lines give sides | every line |
@@ -67,6 +65,8 @@ San Mateo County centerlines: County of San Mateo ISD GIS, which cannot vouch fo
 | Cupertino | city signed segments + 8 zones (ArcGIS) | county centerlines (ArcGIS) | signed segments; zones NT |
 | Milpitas | Milpitas Sanitation routes (ArcGIS), no hours | county centerlines | enforcement not published per street: every block (pilot areas sign a 2-hour window, not published) |
 | Los Gatos | town route polygons (ArcGIS) | county centerlines | none: no parking restrictions (NT) |
+
+San Mateo County centerlines: County of San Mateo ISD GIS, which cannot vouch for their accuracy.
 
 SF `Holiday` rows (824, every one on a curb with weekday rows) are Public Works' holiday runs; the
 holidays file follows SFMTA enforcement. SF sides follow `blockside` where `cnnrightleft` names the
@@ -110,6 +110,7 @@ ORDINALS := week-of-month digits 1..5
 ```
 
 `ME` = every Monday, `M13` = 1st and 3rd Monday, `TTH` = Tuesdays and Thursdays, `E` = every day.
+
 | Code | Meaning | Shown |
 |---|---|---|
 | `POSTED` (`analysis.UNDATED_CODES`) | swept on a day no source gives (Oakland's `S` / `SU`; a side the source leaves blank) | "check the sign", hours if known |

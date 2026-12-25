@@ -79,7 +79,7 @@ function overlayMarkersAtTarget() {
   const hits = targetHits(), f = _nearestMarker(hits.box, hits.p);
   if (!f) return [];
   const theme = f.layer.id.slice(LAYER_PREFIX.length, -'-pt'.length), p = f.properties;
-  return [{ theme, label: p.label || p.title || '', rule: p.rule || '', city: p.city,
+  return [{ theme, label: p.label || p.title || '', rule: p.rule || '',
             color: p.color || LAYER_STYLE[theme]?.color || LAYER_GRAY }];
 }
 
@@ -95,7 +95,7 @@ function _overlayAt(id) {
   return fid => ({ source, sourceLayer, id: fid });
 }
 
-// A GeoJSON layer waits until the zoom shows it (meters: one file per region).
+// A GeoJSON layer waits until the zoom shows it (meters).
 function _waitsForZoom(layer) {
   const min = LAYER_STYLE[layer.id]?.minzoom || 0;
   return !layer.tiles && !map.getSource(LAYER_PREFIX + layer.id) && map.getZoom() < min;
@@ -255,5 +255,5 @@ function resetOverlayMarks() {
 function overlayAreasAtTarget() {
   if (!map || !_overlayFillIds().length) return [];
   return targetHits().point.map(f => ({ theme: f.layer.id.slice(LAYER_PREFIX.length, -'-fill'.length), label: f.properties.label,
-                                        city: f.properties.city, color: f.properties.edge || f.properties.color, rule: '' }));
+                                        color: f.properties.edge || f.properties.color, rule: '' }));
 }

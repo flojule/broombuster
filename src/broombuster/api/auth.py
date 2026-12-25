@@ -262,10 +262,12 @@ def _session_user(request: Request) -> sqlite3.Row | None:
         ).fetchone()
 
 
-def _same_origin(request: Request) -> None:
-    """CSRF guard for state-changing calls: Origin must be this site."""
-    if request.headers.get("origin") != _require_base():
+def _same_origin(request: Request) -> str:
+    """CSRF guard for state-changing calls: Origin must be this site, whose URL it returns."""
+    base = _require_base()
+    if request.headers.get("origin") != base:
         raise HTTPException(403, "Cross-origin request refused.")
+    return base
 
 
 def signed_in_mutation(request: Request) -> sqlite3.Row:
@@ -345,6 +347,12 @@ def _valid_invite(token: str | None) -> str | None:
 
 
 # -- Sign-out
+def _signed_out() -> Response:
+    resp = Response(status_code=204)
+    resp.delete_cookie(_SESSION_COOKIE, path="/")
+    return resp
+
+
 @router.post("/auth/logout")
 def logout(request: Request):
     _same_origin(request)
@@ -352,9 +360,7 @@ def logout(request: Request):
     if token:
         with _db() as db, db:
             db.execute("DELETE FROM sessions WHERE token_hash = ?", (_hash(token),))
-    resp = Response(status_code=204)
-    resp.delete_cookie(_SESSION_COOKIE, path="/")
-    return resp
+    return _signed_out()
 
 
 @router.post("/auth/logout-everywhere")
@@ -362,9 +368,7 @@ def logout_everywhere(user: sqlite3.Row = Depends(signed_in_mutation)):
     """Sign this person out on every device; their passkeys stay."""
     with _db() as db, db:
         db.execute("DELETE FROM sessions WHERE member_id = ?", (user["id"],))
-    resp = Response(status_code=204)
-    resp.delete_cookie(_SESSION_COOKIE, path="/")
-    return resp
+    return _signed_out()
 
 
 # -- Passkeys (WebAuthn)
@@ -389,18 +393,24 @@ def _options_response(request: Request, options, base: str, state: dict) -> Resp
             raise HTTPException(429, "Too many sign-ins in progress. Try again in a minute.")
         _challenges[key] = {**state, "client": client, "expires": now + _PASSKEY_TTL_S}
     resp = Response(options_to_json(options), media_type="application/json")
-    resp.headers["Cache-Control"] = "no-store"
     _set_cookie(resp, _PASSKEY_COOKIE, key, _PASSKEY_TTL_S, base, "/auth/passkey")
     return resp
 
 
-def _take_challenge(request: Request) -> dict:
+def _take_challenge(request: Request, purpose: str) -> dict:
     key = request.cookies.get(_PASSKEY_COOKIE, "")
     with _challenges_lock:
         state = _challenges.pop(key, None)
-    if state is None or state["expires"] < time.time():
+    if state is None or state["expires"] < time.time() or state["purpose"] != purpose:
         raise HTTPException(400, "That sign-in took too long. Please try again.")
     return state
+
+
+def _signed_in(member_id: str, base: str) -> Response:
+    resp = Response(status_code=204)
+    _start_session(resp, member_id, base)
+    resp.delete_cookie(_PASSKEY_COOKIE, path="/auth/passkey")
+    return resp
 
 
 def _rp_id(base: str) -> str:
@@ -422,8 +432,7 @@ class NewPasskey(BaseModel):
 @router.post("/auth/passkey/register/options")
 def passkey_register_options(request: Request, body: NewPasskey):
     """Options for a new account, or with an invite a new member of a shared one."""
-    _same_origin(request)
-    base = _require_base()
+    base = _same_origin(request)
     name = body.name.strip()
     if not name:
         raise HTTPException(422, "Give your name.")
@@ -457,11 +466,8 @@ def passkey_register_options(request: Request, body: NewPasskey):
 
 @router.post("/auth/passkey/register/verify", status_code=204)
 def passkey_register_verify(request: Request, credential: dict = Body(...)):
-    _same_origin(request)
-    base = _require_base()
-    state = _take_challenge(request)
-    if state["purpose"] != "new":
-        raise HTTPException(400, "That sign-in took too long. Please try again.")
+    base = _same_origin(request)
+    state = _take_challenge(request, "new")
     try:
         verified = verify_registration_response(
             credential=credential,
@@ -496,17 +502,12 @@ def passkey_register_verify(request: Request, credential: dict = Body(...)):
         except sqlite3.IntegrityError:
             raise HTTPException(409, "This passkey is already saved.") from None
 
-    resp = Response(status_code=204)
-    resp.headers["Cache-Control"] = "no-store"
-    _start_session(resp, state["member_id"], base)
-    resp.delete_cookie(_PASSKEY_COOKIE, path="/auth/passkey")
-    return resp
+    return _signed_in(state["member_id"], base)
 
 
 @router.post("/auth/passkey/login/options")
 def passkey_login_options(request: Request):
-    _same_origin(request)
-    base = _require_base()
+    base = _same_origin(request)
     # No allow-list: the passkey itself names the account it belongs to.
     options = generate_authentication_options(
         rp_id=_rp_id(base), user_verification=UserVerificationRequirement.REQUIRED
@@ -518,11 +519,8 @@ def passkey_login_options(request: Request):
 
 @router.post("/auth/passkey/login/verify", status_code=204)
 def passkey_login_verify(request: Request, credential: dict = Body(...)):
-    _same_origin(request)
-    base = _require_base()
-    state = _take_challenge(request)
-    if state["purpose"] != "login":
-        raise HTTPException(400, "That sign-in took too long. Please try again.")
+    base = _same_origin(request)
+    state = _take_challenge(request, "login")
     cred_id = credential.get("id")
     with _db() as db, db:
         db.execute("BEGIN IMMEDIATE")
@@ -555,11 +553,7 @@ def passkey_login_verify(request: Request, credential: dict = Body(...)):
             (verified.new_sign_count, row["credential_id"]),
         )
 
-    resp = Response(status_code=204)
-    resp.headers["Cache-Control"] = "no-store"
-    _start_session(resp, row["member_id"], base)
-    resp.delete_cookie(_PASSKEY_COOKIE, path="/auth/passkey")
-    return resp
+    return _signed_in(row["member_id"], base)
 
 
 # -- Invites
@@ -659,7 +653,6 @@ def me(request: Request, response: Response):
     `user` is the signed-in person and `family` the names of everyone in their account.
     `prefs_rev` counts the saves of `prefs`; PUT /api/me/prefs sends it back as `rev`.
     """
-    response.headers["Cache-Control"] = "no-store"
     if _base() is None:
         return {"enabled": False, "user": None, "prefs": None}
     user = _session_user(request)
@@ -734,16 +727,14 @@ def delete_me(user: sqlite3.Row = Depends(signed_in_mutation)):
         db.execute("DELETE FROM members WHERE id = ?", (user["id"],))
         if _member_count(db, account_id) == 0:
             db.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
-    resp = Response(status_code=204)
-    resp.delete_cookie(_SESSION_COOKIE, path="/")
-    return resp
+    return _signed_out()
 
 
 # -- Calendar subscription
 # A secret URL a calendar app polls (/api/calendar/<token>.ics): the account's cars'
 # sweeping and homes' pickups. The token can only read that feed; one per account.
 @router.post("/api/me/calendar")
-def create_calendar_token(request: Request, user: sqlite3.Row = Depends(signed_in_mutation)):
+def create_calendar_token(user: sqlite3.Row = Depends(signed_in_mutation)):
     """A new calendar feed URL (shown once); replaces any earlier one."""
     token = _CAL_PREFIX + secrets.token_urlsafe(32)
     with _db() as db, db:
@@ -826,7 +817,7 @@ def push_targets() -> list[tuple[str, dict, list[sqlite3.Row]]]:
 
 
 def claim_push(account_id: str, key: str) -> bool:
-    """True the first time a reminder `key` is claimed for an account: send it then."""
+    """True the first time `key` (a reminder on one device) is claimed: send it then."""
     now = int(time.time())
     with _db() as db, db:
         db.execute("DELETE FROM push_sent WHERE at < ?", (now - _PUSH_SENT_S,))
@@ -835,3 +826,9 @@ def claim_push(account_id: str, key: str) -> bool:
             (account_id, key, now),
         )
         return cur.rowcount == 1
+
+
+def release_push(account_id: str, key: str) -> None:
+    """Give a claim back after a failed send, so the next check tries again."""
+    with _db() as db, db:
+        db.execute("DELETE FROM push_sent WHERE account_id = ? AND key = ?", (account_id, key))

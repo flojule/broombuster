@@ -121,8 +121,7 @@ function _streetCls(layers, k, today) {
 const CAL_WEEKS = 70;
 const CAL_MORE = 8;
 function _calRange(today) {
-  const back = _ymdAdd(today, -56);
-  const start = _ymdAdd(back, -_col(back));  // the first day of a week row
+  const start = BroomUrgency.weekStart(_ymdAdd(today, -56), _sunday());
   return { start, end: _ymdAdd(start, CAL_WEEKS * 7 - 1) };
 }
 function _dayIdx(range, p) {
@@ -242,10 +241,9 @@ function renderTargetInfo(f, live = false) {
   renderBar();
   setActiveFeature(f ? f.id : null);
   if (live) return;
-  const lines = props ? tileSchedLines(props) : [];
   const today = calNow(), todayK = _ymdKey(today);
   if (_cal.sel == null) _cal.sel = todayK;
-  _ptrSched = lines.length ? pointerSched(f) : null;
+  _ptrSched = props && tileHasSched(props) ? pointerSched(f) : null;
   const ptrEntries = _ptrSched ? _ptrSched.secs.flatMap(s => s.entries) : [];
   _ptrUrg = _ptrSched ? BroomUrgency.checkDaySweeping(ptrEntries, today, schedSkip(_ptrSched)) : null;
   _ptrTonight = _ptrUrg === 'today' && !BroomUrgency.sweptLaterToday(ptrEntries, today, schedSkip(_ptrSched));

@@ -29,7 +29,7 @@ from broombuster.version import app_version
 log = logging.getLogger("broombuster.http")
 
 # -- Logging
-_RECORD_FIELDS = ("rid", "method", "path", "status", "ms", "reason")
+_RECORD_FIELDS = ("rid", "method", "path", "status", "ms")
 
 
 class JsonFormatter(logging.Formatter):
@@ -95,8 +95,8 @@ def client_key(ip: str) -> str:
 
 
 # -- Rate limits
-# (path prefix, requests per minute per client). /address, /geocode and /locate also
-# call third-party services, so they get less.
+# (path prefix, requests per minute per client). /address and /geocode also call
+# third-party services, so they get less.
 LIMITS = (
     ("/api/address", 20),
     ("/api/geocode", 20),
@@ -383,9 +383,6 @@ class ApiGZip:
 # -- Versioned index page
 _FRONTEND = Path(config.REPO_ROOT) / "frontend"
 _ASSET = re.compile(r"""(["'])/?((?:js|vendor)/[\w.\-]+\.(?:js|mjs|css)|styles\.css)\1""")
-_index_html: bytes | None = None
-_sw_js: bytes | None = None
-_module_js: bytes | None = None
 
 
 def _files_hash(files: list[Path]) -> str:
@@ -430,61 +427,57 @@ def _shell_version() -> str:
     )
 
 
+def _versioned(path: str) -> str:
+    """A frontend file with its asset URLs versioned (?v=)."""
+    text = (_FRONTEND / path).read_text()
+    return _ASSET.sub(lambda m: f"{m[1]}/{m[2]}?v={asset_version()}{m[1]}", text)
+
+
+@functools.cache
+def _index_html() -> bytes:
+    html = _versioned("index.html").replace("__BASE_URL__", config.base_url())
+    return html.replace("__APP_VERSION__", app_version()).encode()
+
+
 def index_response(request: Request) -> Response:
-    global _index_html
-    if _index_html is None:
-        v = asset_version()
-        html = (_FRONTEND / "index.html").read_text()
-        html = _ASSET.sub(lambda m: f"{m[1]}/{m[2]}?v={v}{m[1]}", html)
-        _index_html = (
-            html.replace("__BASE_URL__", config.base_url())
-            .replace("__APP_VERSION__", app_version())
-            .encode()
-        )
-    return body_response(request, _index_html, "text/html; charset=utf-8")
+    return body_response(request, _index_html(), "text/html; charset=utf-8")
+
+
+@functools.cache
+def _module_js() -> bytes:
+    return _versioned("js/maplibre-global.js").encode()
 
 
 def module_response(request: Request) -> Response:
     """js/maplibre-global.js with its imports versioned like the page's assets, so the
     map library is cached for good instead of revalidated at every launch."""
-    global _module_js
-    if _module_js is None:
-        v = asset_version()
-        src = (_FRONTEND / "js" / "maplibre-global.js").read_text()
-        _module_js = _ASSET.sub(lambda m: f"{m[1]}/{m[2]}?v={v}{m[1]}", src).encode()
-    return body_response(request, _module_js, "text/javascript; charset=utf-8")
+    return body_response(request, _module_js(), "text/javascript; charset=utf-8")
+
+
+@functools.cache
+def _sw_js() -> bytes:
+    v = asset_version()
+    files = [
+        *_FRONTEND.glob("js/*.js"),
+        *_FRONTEND.glob("vendor/*.*js"),
+        *_FRONTEND.glob("vendor/*.css"),
+    ]
+    shell = [
+        "/",
+        f"/styles.css?v={v}",
+        *(f"/{f}" for f in _SHELL_FILES),
+        # as the page asks for them (index_response), so each downloads once
+        *(f"/{f.relative_to(_FRONTEND)}?v={v}" for f in sorted(files)),
+    ]
+    js = (_FRONTEND / "sw.js").read_text().replace("__VERSION__", _shell_version())
+    js = js.replace("__API_PATHS__", json.dumps(API_PATHS))
+    return js.replace("__SHELL__", json.dumps(shell)).encode()
 
 
 def service_worker_response(request: Request) -> Response:
     """sw.js with the shell hash as its cache name (so every change to a cached file
     installs a new worker) and the server's API path list."""
-    global _sw_js
-    if _sw_js is None:
-        v = asset_version()
-        shell = [
-            "/",
-            f"/styles.css?v={v}",
-            *(f"/{f}" for f in _SHELL_FILES),
-            *(  # as the page asks for them (index_response), so each downloads once
-                f"/{f.relative_to(_FRONTEND)}?v={v}"
-                for f in sorted(
-                    [
-                        *_FRONTEND.glob("js/*.js"),
-                        *_FRONTEND.glob("vendor/*.*js"),
-                        *_FRONTEND.glob("vendor/*.css"),
-                    ]
-                )
-            ),
-        ]
-        _sw_js = (
-            (_FRONTEND / "sw.js")
-            .read_text()
-            .replace("__VERSION__", _shell_version())
-            .replace("__API_PATHS__", json.dumps(API_PATHS))
-            .replace("__SHELL__", json.dumps(shell))
-            .encode()
-        )
-    return body_response(request, _sw_js, "text/javascript; charset=utf-8")
+    return body_response(request, _sw_js(), "text/javascript; charset=utf-8")
 
 
 # -- Middleware

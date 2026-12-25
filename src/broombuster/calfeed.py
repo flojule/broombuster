@@ -176,16 +176,9 @@ def build(
         for day, h in sorted(holidays.for_city(city).items()):
             kind = next((k for k in _NO_SWEEP if k in h["suspends"]), None)
             if kind and today <= day <= last:
-                lines += [
-                    "BEGIN:VEVENT",
-                    f"UID:holiday-{city}-{day:%Y%m%d}@broombuster",
-                    f"DTSTAMP:{stamp}",
-                    f"DTSTART;VALUE=DATE:{day:%Y%m%d}",
-                    f"DTEND;VALUE=DATE:{day + datetime.timedelta(days=1):%Y%m%d}",
-                    f"SUMMARY:{_esc(_NO_SWEEP[kind] + h['name'])}",
-                    "TRANSP:TRANSPARENT",
-                    "END:VEVENT",
-                ]
+                uid = f"holiday-{city}-{day:%Y%m%d}@broombuster"
+                next_day = day + datetime.timedelta(days=1)
+                lines += _event(uid, _NO_SWEEP[kind] + h["name"], day, next_day, stamp, ())
 
     lines.append("END:VCALENDAR")
     return "\r\n".join(_fold(x) for x in lines) + "\r\n"
@@ -263,7 +256,7 @@ def pickups(prefs: dict, now: datetime.datetime, *, lookups: int = TRASH_LOOKUPS
     At most `lookups` uncached ReCollect lookups; other homes use cached answers."""
     homes = prefs.get("homes") or []
     for i, home in enumerate(homes):
-        region = _region_of(home)
+        region = region_for_point(home["lat"], home["lon"])
         if region is None:
             continue
         tz = ZoneInfo(REGIONS[region]["tz"])
@@ -291,10 +284,3 @@ def pickups(prefs: dict, now: datetime.datetime, *, lookups: int = TRASH_LOOKUPS
 
 
 _NO_SWEEP = {"sweeping": "No street sweeping: ", "sweeping_day": "No daytime street sweeping: "}
-
-
-def _region_of(item: dict) -> str | None:
-    try:
-        return region_for_point(item["lat"], item["lon"])
-    except (KeyError, TypeError, ValueError):
-        return None

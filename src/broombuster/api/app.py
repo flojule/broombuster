@@ -308,7 +308,7 @@ def _car_spot(lat: float, lon: float) -> calfeed.CarSpot | None:
     )
 
 
-@api.get("/calendar/{token}.ics", include_in_schema=False)
+@api.get("/calendar/{token}.ics")
 def calendar_feed(token: str):
     """An account's calendar subscription (the token from POST /api/me/calendar)."""
     prefs = auth.prefs_for_calendar_token(token)
@@ -382,17 +382,17 @@ async def _validation_error(request: Request, exc: RequestValidationError):
 app.include_router(api)  # after every route above is registered on it
 
 
-@app.get("/", include_in_schema=False)
+@app.get("/")
 async def index(request: Request):
     return web.index_response(request)
 
 
-@app.get("/js/maplibre-global.js", include_in_schema=False)
+@app.get("/js/maplibre-global.js")
 async def maplibre_module(request: Request):
     return web.module_response(request)
 
 
-@app.get("/sw.js", include_in_schema=False)
+@app.get("/sw.js")
 async def service_worker(request: Request):
     return web.service_worker_response(request)
 

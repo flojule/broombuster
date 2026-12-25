@@ -188,25 +188,21 @@ def courtesy_entry(texts, note=None) -> tuple[str | None, str | None, None]:
     return COURTESY, f"{words}{f', {note}' if note else ''}, no tickets", None
 
 
-# County street centerlines -> standard columns. `url` and `where` go in the city
-# manifest's source.arcgis (a file download: source.files); the build reads the saved
-# file with centerlines().
+# County street centerlines -> standard columns. A city manifest's source.arcgis (or source.files)
+# downloads its part of `url`; the build reads the saved file with centerlines().
 COUNTY_CENTERLINES = {
     "alameda": {
         "url": "https://services5.arcgis.com/ROBnTHSNjoZ2Wm1P/arcgis/rest/services/Street_Centerlines/FeatureServer/0",
-        "city_where": "MUNL='{code}' OR MUNR='{code}'",
         "name": "STREET",
         "ranges": ("FRADDL", "TOADDL", "FRADDR", "TOADDR"),
     },
     "solano": {
         "url": "https://services2.arcgis.com/SCn6czzcqKAFwdGU/arcgis/rest/services/Road_Centerlines/FeatureServer/0",
-        "city_where": "incmuni_l='{code}' OR incmuni_r='{code}'",
         "name": "fulladdr_label_abbrv",
         "ranges": ("fromaddr_l", "toaddr_l", "fromaddr_r", "toaddr_r"),
     },
     "napa": {
         "url": "https://services1.arcgis.com/Ko5rxt00spOfjMqj/arcgis/rest/services/RoadCenterlines_Public/FeatureServer/0",
-        "city_where": "MuniLeft='{code}' OR MuniRight='{code}'",
         "name": "FullName",
         "ranges": ("FromLeft", "ToLeft", "FromRight", "ToRight"),
     },
@@ -218,23 +214,19 @@ COUNTY_CENTERLINES = {
         "name": "FULLNAME",
         "ranges": ("LFROMADD", "LTOADD", "RFROMADD", "RTOADD"),
     },
-    # MarinMap (County of Marin) roads, provided as is; city_where codes: the City field.
+    # MarinMap (County of Marin) roads, provided as is.
     "marin": {
         "url": "https://services6.arcgis.com/T8eS7sop5hLmgRRH/arcgis/rest/services/Roads/FeatureServer/0",
-        "city_where": "City='{code}'",
         "name": "Street_Nam",
         "ranges": ("FrAddL", "ToAddL", "FrAddR", "ToAddR"),
     },
     "san_mateo": {
         "url": "https://gis.smcgov.org/maps/rest/services/ISD/SMC_COUNTY_GIS/MapServer/4",
-        "city_where": "incmuni_l='{code}' OR incmuni_r='{code}'",
         "name": "fullrdname",
         "ranges": ("fromaddr_l", "toaddr_l", "fromaddr_r", "toaddr_r"),
     },
     "santa_clara": {
         "url": "https://maps.santaclaracounty.gov/server/rest/services/opendata/SCCGISHUB/MapServer/21",
-        "city_where": "(INCMUNI_L='{code}' OR INCMUNI_R='{code}') AND OWNER='PUB'"
-        " AND ROADCLASS NOT IN ('Freeway', 'Ramp', 'Walkway', 'Expressway')",
         "name": "FULLRDNAME",
         "ranges": ("FROMADDR_L", "TOADDR_L", "FROMADDR_R", "TOADDR_R"),
     },

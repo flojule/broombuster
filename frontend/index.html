@@ -90,7 +90,7 @@
     <!-- Find an address: the controls' first button opens this field over the street card (js/ui.js). -->
     <form id="search-box" role="search">
       <svg class="ic"><use href="#i-search"/></svg>
-      <input id="search-q" class="field" type="search" name="q" placeholder="Address" aria-label="Address" aria-describedby="search-msg" autocomplete="street-address" enterkeyhint="search">
+      <input class="field" type="search" name="q" placeholder="Address" aria-label="Address" aria-describedby="search-msg" autocomplete="street-address" enterkeyhint="search">
       <button type="button" id="btn-search-close" aria-label="Close search"><svg class="ic"><use href="#i-close"/></svg></button>
       <p class="search-msg" id="search-msg" role="alert"></p>
     </form>
@@ -164,8 +164,8 @@
           <button type="button" role="radio" data-theme="dark">Dark</button>
         </div>
         <div class="seg" id="panel-seg" role="radiogroup" aria-label="Panels">
-          <button type="button" role="radio" data-panels="glass">Glass</button>
-          <button type="button" role="radio" data-panels="solid">Solid</button>
+          <button type="button" role="radio" data-panel="glass">Glass</button>
+          <button type="button" role="radio" data-panel="solid">Solid</button>
         </div>
         <div id="set-calendar" class="set-slot"></div>
         <div id="set-notify" class="set-slot"></div>

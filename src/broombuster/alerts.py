@@ -26,16 +26,7 @@ def _nws(lat: float, lon: float):
         event = p.get("event") or ""
         if not _EVENTS.search(event):
             continue
-        out.append(
-            {
-                "title": event,
-                "until": p.get("ends") or p.get("expires") or "",
-                "detail": "",  # NWS headline only repeats the event, times and office
-                "source": "National Weather Service",
-                "severity": p.get("severity") or "",
-                "url": "https://alerts.weather.gov/",
-            }
-        )
+        out.append({"title": event, "until": p.get("ends") or p.get("expires") or ""})
     return out
 
 

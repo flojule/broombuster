@@ -349,13 +349,11 @@ function _asOf(sched) {
   return day + BroomUrgency.clockText(at.min);
 }
 
-// An item page's section: a label over up to six lines (text or {text, cls, tag}), else
+// An item page's section: a label over up to six lines, else
 // "Loading..." or the error with Retry; `top`: HTML above the lines.
 function schedBlockHTML(id, header, lines, top = '', asOf = null) {
   const retry = '<button class="btn btn-tinted ce-btn-retry">Retry</button>';
-  const body = lines ? lines.slice(0, 6).map(l => typeof l === 'string' ? { text: l } : l)
-    .map(l => `<div class="ce-sched-item ${l.cls || ''}">${esc(l.text)}`
-      + (l.tag ? ` ${tagHTML(l.tag)}` : '') + '</div>').join('')
+  const body = lines ? lines.slice(0, 6).map(l => `<div>${esc(l)}</div>`).join('')
       + (loadFailed.has(id) && asOf ? `<div class="ce-error">${navigator.onLine ? 'Couldn’t update' : 'Offline'} · as of ${esc(asOf)} ${retry}</div>` : '')
     : loadFailed.has(id) ? `<div class="ce-error">Couldn’t load the schedule ${retry}</div>`
     : '<div class="muted">Loading…</div>';
@@ -571,8 +569,7 @@ function _alertUntil(a) {
 function _alertsHTML() {
   return placeAlerts.map(a => {
     const when = _alertUntil(a);
-    return `<div class="alert-line"><span class="urg-tomorrow">${icon('alert')}</span> <span><b>${esc(a.title)}</b>${esc(when)}`
-         + (a.detail ? `<br><small>${esc(a.detail)}</small>` : '') + '</span></div>';
+    return `<div class="alert-line"><span class="urg-tomorrow">${icon('alert')}</span> <span><b>${esc(a.title)}</b>${esc(when)}</span></div>`;
   }).join('');
 }
 

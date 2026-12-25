@@ -1,15 +1,11 @@
 """scripts/citykit.py: schedule words to sweep codes, posted windows, zones onto blocks."""
 
 import datetime
-import sys
-from pathlib import Path
 
+import citykit
 import geopandas
 import pytest
 from shapely.geometry import LineString, box
-
-sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
-import citykit
 
 
 @pytest.mark.parametrize(

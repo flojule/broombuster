@@ -1,11 +1,6 @@
 """scripts/validate_streetview.py: how a side's signs score against the app's schedule."""
 
-import sys
-from pathlib import Path
-
 import pytest
-
-sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
 import validate_streetview as vs
 
 _META = {"panos": [{"n": 1, "date": (2025, 3)}]}

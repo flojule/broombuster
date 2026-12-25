@@ -44,7 +44,7 @@
       /* Toasts and the connection chip: dark on the light theme, light on the dark one. */
       --toast-bg: #1e293b; --toast-fg: #f1f5f9; --toast-err: #7f1d1d; --toast-btn: rgba(255,255,255,.16);
 
-      /* Layers: pins < crosshair 15 < signs 21 < controls 24 < sheet 25 < ring 199 < menus 200 < toasts 9999. */
+      /* Layers: pins < crosshair 15 < signs 21 < controls 24 < sheet 25 < toasts 190 < ring 199 < menus 200. */
     }
     /* 100vh, not 100%: an iOS home-screen app's 100% is shorter than the screen. */
     /* Overflow: keep map drags from scrolling/rubber-banding the page behind it. */
@@ -114,7 +114,7 @@
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
       min-height: var(--tap); padding: 0 18px; background: var(--blue); color: #fff;
-      border-radius: var(--pill); font-size: var(--fs-lg); font-weight: 600; text-decoration: none;
+      border-radius: var(--pill); font-size: var(--fs-lg); font-weight: 600;
     }
     .btn-sm { position: relative; min-height: 36px; padding: 0 14px; font-size: var(--fs-sm); }
     /* Smaller-looking controls still take a 44 px touch (an invisible margin around them). */
@@ -134,14 +134,12 @@
     /* ── App ── */
     /* Fixed to the full screen; --app-h in an iPhone home-screen app (js/core.js), else dvh. */
     html { background: var(--page); } html:has(body.dark) { --page: #121212; }
-    /* Under the status bar: an opaque, map-colored strip fading into the map. */
     body:has(#car-menu:not([hidden])) #toast-container { visibility: hidden; }  /* the menu opens over it */
+    /* Under the status bar: an opaque, map-colored strip fading into the map. */
     #status-strip { position: fixed; z-index: 19; top: 0; left: 0; right: 0; height: var(--inset-t); background: var(--page); pointer-events: none; }
     #status-strip::after { content: ''; position: absolute; top: 100%; left: 0; right: 0; height: min(12px, var(--inset-t));
                            background: linear-gradient(var(--page), transparent); }
-    #app-screen { position: fixed; top: 0; left: 0; right: 0; height: var(--app-h, 100vh); }
-    /* Inside @supports: an unknown unit in a var() fallback would void the height, not fall back. */
-    @supports (height: 100dvh) { #app-screen { height: var(--app-h, 100dvh); } }
+    #app-screen { position: fixed; top: 0; left: 0; right: 0; height: var(--app-h, 100dvh); }
     /* Floating panels take no page gestures; their scrollers allow their own direction back. */
     #sheet, #map-ctrl { touch-action: none; }
 
@@ -175,7 +173,7 @@
     .legend { list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; font-weight: 600; white-space: nowrap; }
     .legend li:last-child { grid-column: span 2; }  /* five items: the last on its own row */
     #layers-menu { width: 220px; }  /* the same width with the legend folded or open */
-    .lyr-note { padding: 6px 12px 8px; font-size: var(--fs-xs); color: var(--muted); max-width: 260px; line-height: 1.35; }
+    .lyr-note { padding: 6px 12px 8px; font-size: var(--fs-xs); color: var(--muted); line-height: 1.35; }
 
     /* ── Map container ── */
     #map-container { height: 100%; position: relative; }
@@ -419,7 +417,6 @@
     .car-entry.selected :is(.ce-dot, .ce-name) { display: none; }
     .car-entry.selected .ce-text { flex: none; width: 100%; }
     .car-entry.selected .ce-status { margin-left: 0; font-size: var(--fs-xl); font-weight: 700; white-space: normal; }
-    /* Sweeping on a car's page: the other side of the street, muted. */
     .tag { display: inline-block; padding: 0 6px; border-radius: 6px; font-size: var(--fs-xs); font-weight: 700;
                         background: color-mix(in srgb, currentColor 12%, transparent); }
     .car-entry.selected .ce-addr { font-size: var(--fs-sm); white-space: normal; }
@@ -503,7 +500,7 @@
 
     /* ── Area labels (zoomed out): one per available area; a click flies to it ── */
     .area-label {
-      width: auto; min-height: var(--tap); margin: 0; padding: 8px 16px; border-radius: var(--pill);
+      min-height: var(--tap); padding: 8px 16px; border-radius: var(--pill);
       color: var(--text); font-size: var(--fs-sm); font-weight: 700;
     }
 
@@ -552,11 +549,10 @@
     .cal-rows { flex: none; display: flex; flex-direction: column; background: var(--group); border-radius: var(--r-md); }
     .cal-row { display: flex; align-items: center; gap: 8px; min-height: 34px; padding: 4px 12px; }
     .cal-row + .cal-row { border-top: 1px solid var(--hairline); }
-    .cal-row .cal-key { flex: none; margin: 0; }
     .cal-rl { flex: 1 1 auto; min-width: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .cal-rr { flex: none; white-space: nowrap; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
     .cal-rr.muted { font-weight: 400; }
-    .cal-key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: -1px; margin: 0 3px 0 2px; }
+    .cal-key { flex: none; width: 10px; height: 10px; border-radius: 2px; }
     .cal-key-hol { width: auto; height: auto; font-size: var(--fs-sm); line-height: 1; color: var(--muted); text-decoration-color: currentColor; }  /* a struck date, as the grid's */
     /* A car's mark is round, a home's pickup square (the dots above, the keys here). */
     :is(.cal-dot, .cal-key).cal-round { border-radius: 50%; }
@@ -564,22 +560,18 @@
     /* ── Map pins: the item's glyph in its color (--pin) on a halo; selected: larger, on a glow ── */
     .pin {
       display: flex; align-items: center; justify-content: center; width: 1em; height: 1em; font-size: 30px;
-      background: none; color: var(--pin); --icon-tint: .28; filter: drop-shadow(0 1px 2px rgba(0,0,0,.3));
+      background: none; color: var(--pin); filter: drop-shadow(0 1px 2px rgba(0,0,0,.3));
       transition: font-size .12s;
     }
     /* A saved item: a disc on a stem whose foot is the spot, clear of the target there. */
     .pin.stem { --icon-tint: .25; width: 34px; height: 34px; font-size: 20px; border-radius: 50%; color: #fff;
                 background: var(--pin); border: 2.5px solid #fff; }
     .pin.stem::before { content: ''; position: absolute; z-index: -1; left: 50%; top: calc(100% + 1px); width: 3px; height: 15px; margin-left: -1.5px;
-                        border-radius: 2px; background: var(--pin); box-shadow: 0 0 0 1.5px #fff; transform: none; bottom: auto; }
-    .pin.stem .pin-halo { display: none; }
+                        border-radius: 2px; background: var(--pin); box-shadow: 0 0 0 1.5px #fff; }
     .pin.stem.selected { width: 42px; height: 42px; font-size: 26px; }
     .pin svg.ic { width: 1em; height: 1em; overflow: visible; }
-    .pin .pin-halo { color: var(--pin-halo); stroke-width: 5.2; --icon-tint: 1; --icon-hole: var(--pin-halo); }
+    .pin .pin-halo { color: var(--pin-halo); stroke-width: 5.2; }
     .pin::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; }  /* 44 pt touch target (Apple HIG) */
-    .pin.selected { font-size: 39px; }
-    .pin.selected:not(.stem)::before { content: ''; position: absolute; z-index: -1; left: 50%; bottom: -3px; width: 85%; height: 25%;
-                            transform: translateX(-50%); border-radius: 50%; background: color-mix(in srgb, var(--pin) 35%, transparent); }
     /* A found address: a blue pin there (the target goes to its curb, js/ui.js). */
     .pin.search-pin { --pin: var(--blue); font-size: 26px; pointer-events: none; }
     /* You are here: a blue dot, and the fix's accuracy as a halo (--halo: diameter, from JS). */
@@ -623,6 +615,7 @@
       width: max-content; max-width: min(420px, calc(100vw - 2 * var(--edge))); text-align: center;
     }
     .toast.error { background: var(--toast-err); animation: toast-in .2s ease; }
+    .toast.sticky { animation: toast-in .2s ease; }  /* stays until closed */
     body.dark .toast.error { color: #450a0a; }
     /* With a button (Retry, Undo, Reload): it takes taps. */
     .toast.has-btn { pointer-events: auto; display: flex; align-items: center; gap: 10px; padding-right: 6px; }
@@ -640,7 +633,7 @@
     #center-crosshair {
       position: absolute; top: 50%; transform: translate(-50%, calc(-50% - var(--pad-y, 0px) / 2));
       transition: transform .4s var(--sheet-ease); left: calc(var(--pad-l, 0px) + (100% - var(--pad-l, 0px)) / 2);
-      z-index: 15; display: none; width: 18px; height: 18px; box-sizing: border-box; border-radius: 50%;
+      z-index: 15; display: none; width: 18px; height: 18px; border-radius: 50%;
       --t-ink: rgba(15,23,42,.85); --t-halo: rgba(255,255,255,.9);  /* a ring and center dot on a halo */
       border: 2px solid var(--t-ink); background: radial-gradient(circle, var(--t-ink) 0 2px, transparent 2.5px);
       box-shadow: 0 0 0 1.5px var(--t-halo), inset 0 0 0 1.5px var(--t-halo);
@@ -664,7 +657,7 @@
                border-radius: var(--r-sheet); --bar-space: 0px; }
       #tabs { grid-row: 1; margin: 14px 14px 6px; }
       .tab { grid-area: 2 / 1; }
-      #bar { grid-row: 3; position: static; height: auto; padding: 0; margin: 8px 14px 14px; box-shadow: none; background: none; }
+      #bar { grid-row: 3; position: static; height: auto; padding: 0; margin: 8px 14px 14px; }
       #bar [data-act="menu"] { display: none; }  /* the panel is always open */
       #tab-calendar[hidden] { position: static; }  /* in the grid: it sets the panel's height */
       #tab-saved, #tab-settings { contain: size; }

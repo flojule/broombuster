@@ -22,7 +22,6 @@ WEEKLY_LABEL = "Trash, compost and recycling"
 
 cache = TTLCache(max_items=2048, failure_ttl=5 * 60, wait_s=5 * _TIMEOUT_S)  # bounded
 _MISS = object()
-Busy = net.Busy  # every ReCollect slot taken: local congestion, not cached as an outage
 
 
 def _get(path: str, **params):
@@ -89,7 +88,7 @@ def pickups(
         place_id = (
             cache.get(place_key, _PLACE_TTL_S, place) if network else cache.peek(place_key, _MISS)
         )
-    except Busy:
+    except net.Busy:
         return {}
     if place_id is _MISS:
         return None
@@ -114,5 +113,5 @@ def pickups(
         return None if got is _MISS else got or {}
     try:
         return cache.get(events_key, _PICKUPS_TTL_S, events) or {}
-    except Busy:
+    except net.Busy:
         return {}

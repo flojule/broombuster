@@ -174,7 +174,7 @@ function makeEditable(el, original, onCommit, canEdit = () => true, label = 'Add
 // Whether a text field or editable inside `el` has focus.
 function isEditingIn(el) {
   const ae = document.activeElement;
-  return el.contains(ae) && (ae.isContentEditable || ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA');
+  return el.contains(ae) && (ae.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName));
 }
 
 // Whether the click that follows ended a drag of the sheet (js/sheet.js), and so is no tap.

@@ -9,9 +9,6 @@ function placeMarker(marker, at, makeEl, anchor = 'center') {
     .setLngLat([at.lon, at.lat]).addTo(map);
 }
 
-// A pin's glyph: the icon over its own outline (.pin-halo).
-const pinGlyph = kind => `<svg class="ic"><use class="pin-halo" href="#i-${kind}"/><use href="#i-${kind}"/></svg>`;
-
 // Keeps `markers` in step with `items`: one pin each, in its color and named; a tap opens the item.
 function _syncPins(markers, items, kind, color, name, offset = () => 0) {
   for (const [id, marker] of markers) {

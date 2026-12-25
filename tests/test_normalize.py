@@ -72,6 +72,8 @@ def test_street_key(raw, key):
         ("East 12th Street", "E 12th St"),
         ("WEST ST", "West St"),
         ("WEST GRAND AVE", "W Grand Ave"),
+        ("62ND STREET", "62nd St"),
+        ("STREET", "St"),
     ],
 )
 def test_street_display(raw, shown):
