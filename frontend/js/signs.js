@@ -127,7 +127,7 @@ function clearUntilWords(even, odd, now, skip, entries) {
 
 // A rule's glyph (i-<kind>).
 function markHTML({ color, mark }) {
-  return `<i class="sc-mark sc-glyph sc-${mark}" style="--k:${esc(color)}" aria-hidden="true">${icon(mark)}</i>`;
+  return `<i class="sc-glyph sc-${mark}" style="--k:${esc(color)}" aria-hidden="true">${icon(mark)}</i>`;
 }
 
 // Rule glyph colors, as street signs (styles.css --rule-*).
@@ -168,7 +168,7 @@ function targetRules(live) {
     _rulesCache.set(key, [[], Date.now()]);
     if (_rulesCache.size > 200) _rulesCache.delete(_rulesCache.keys().next().value);
     const [lat, lon] = key.split(',');
-    const q = new URLSearchParams({ lat, lon, kind: 'car', geocode: 'false' });
+    const q = new URLSearchParams({ lat, lon, geocode: 'false' });
     if (_tilesRegion) q.set('region', _tilesRegion);
     try {
       const res = await fetch('/api/rules?' + q);

@@ -27,6 +27,7 @@ api = [
 scripts = [
     "cairosvg>=2.9",
     "pdfplumber>=0.11.10",
+    "pillow",
 ]
 visual = [
     "playwright>=1.64",
@@ -81,6 +82,7 @@ known-first-party = ["broombuster"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["scripts"]
 addopts = "-ra --strict-markers -m 'not freshness'"
 markers = [
     "freshness: committed data still current (date-dependent; .github/workflows/data-freshness.yml)",

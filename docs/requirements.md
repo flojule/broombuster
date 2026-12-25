@@ -23,7 +23,6 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 | Sweeping now | A sweep on the car's side is in progress. |
 | Move by | Start time of the next sweep on the car's side, on a Today or Tomorrow day. |
 | Target | The point on the map whose street the app shows. |
-| Linked car | A car whose position comes from its own connected service or an in-car GPS device. |
 
 ## 2. Scope
 
@@ -61,24 +60,24 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 | F19 | The app shall show data sources and map attribution. | I |
 | F20 | For a saved home, the app shall show its trash pickup days where the city publishes them. | D |
 | F22 | A signed-in user shall share their saved cars and homes with people they invite. (Should) | D |
-| F23 | A signed-in user shall get a notification on their phone before each sweep of the account's cars and each trash pickup at its homes (iPhone: iOS 16.4+, home-screen app). (Should) | T |
+| F23 | A signed-in user shall get a notification on their phone before each sweep of the account's cars and each trash pickup at its homes (iPhone: iOS 16.4+, home-screen app); tapping it opens that car or home. (Should) | T |
 | F24 | Each signed-in user shall pick when notifications come: for cars, the evening before (6–10 PM or off) and before the sweep (30 min, 1 h, 2 h or off; all-day sweeps: 6 AM); for homes, the evening before (6–10 PM or off). Defaults: 8 PM, 1 h, 7 PM. (Should) | T |
-| F25 | A signed-in user's linked car shall update its position each time it parks, with no user input. (Should) | D |
 | F26 | The map shall show buildings in 3D, tilted, with house numbers zoomed in; the user shall switch to a flat 2D map, and the app keeps the choice. | D |
 | F27 | The user shall turn the map and turn it back to north. | D |
 | F28 | Zoomed in, each side shall show its sign's days and times as plain text beside its curb. | D |
 | F29 | A curb shall be one color: red Today, amber Tomorrow, else a light color that differs between the two sides; the calendar's bars tell the sides apart by the same hues. | D |
+| F30 | For saved cars and homes, the app shall show weather alerts that change where to park (Red Flag, snow, flood). (Should) | D |
 
 ## 4. UI/UX rules
 
 | ID | Requirement | Verify |
 |---|---|---|
-| U1 | Visible labels shall be 3 words or fewer, with no sentences; exceptions: the answer per side (F3), confirmation of a destructive action, an error message of one sentence, data attribution. | I |
+| U1 | Visible labels shall be 3 words or fewer, with no sentences; exceptions: the answer per side (F3), confirmation of a destructive action, an error message of one sentence, data attribution, Apple's "Add to Home Screen". | I |
 | U2 | Screen-reader-only labels may be longer than U1. | I |
 | U3 | No tips, onboarding text or always-visible legend; the legend opens on demand. | I |
 | U4 | Reading the street at the map center: 0 taps. | D |
 | U5 | Saving a car at the GPS position, from the app open on the map: 2 taps or fewer, plus any optional adjustment. | D |
-| U6 | Nothing saved changes without a user action, except a linked car's position (F25). | T |
+| U6 | Nothing saved changes without a user action. | T |
 | U7 | Meaning is never carried by color alone; a word, icon or line style (width, dash) goes with it. | I |
 | U8 | No panel or label covers the target while the sheet is at its lower height. | D |
 | U9 | Accessibility: WCAG (Web Content Accessibility Guidelines) 2.2 level AA. | T, I |
@@ -120,7 +119,7 @@ profile (150 ms round trip, 1.6 Mbit/s, 4x CPU slowdown). Not yet measured.
 | ID | Requirement | Verify |
 |---|---|---|
 | O1 | No email, password, analytics or tracking. | I |
-| O2 | A location or address goes to the server only for a function the user invokes (check a street, find an address, a home's trash days, sync, a linked car). | I |
+| O2 | A location or address goes to the server only for a function the user invokes (check a street, find an address, a home's trash days, sync, weather alerts; those send the position rounded to about 1 km). | I |
 | O3 | Third parties get only what a function needs (map area for tiles, address or point for geocoding), never a user identifier. | I |
 | O4 | The user can delete their account and its data. | T |
 | O5 | All traffic uses HTTPS; the server is not reachable directly from the internet. | T |

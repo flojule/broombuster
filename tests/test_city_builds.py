@@ -2,8 +2,6 @@
 synthetic rows: how a published schedule row lands on a block and a side."""
 
 import datetime
-import sys
-from pathlib import Path
 
 import geopandas
 import pandas as pd
@@ -12,7 +10,6 @@ from shapely.geometry import LineString, MultiLineString, box
 
 from broombuster import holidays, normalize, schedule, schemas
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
 pytest.importorskip("pdfplumber")  # the `scripts` extra
 
 import build_alameda_geojson as alameda

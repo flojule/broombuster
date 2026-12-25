@@ -1,7 +1,8 @@
-"""Live feeds (closures, Chicago vehicles and permit zones), Nearby, alerts and the
+"""Live feeds (closures, Chicago permit zones), Nearby, alerts and the
 calendar feed. No network: every fetch is monkeypatched."""
 
 import datetime
+import json
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -12,6 +13,10 @@ import pytest
 from broombuster import alerts, calfeed, feeds, gps, net
 
 NOW = datetime.datetime(2026, 10, 17, 18, 0, tzinfo=datetime.UTC)
+
+
+def closures(region):
+    return json.loads(feeds.closures_json(region))["features"]
 
 
 @pytest.fixture(autouse=True)
@@ -70,11 +75,9 @@ def _fake_closures(monkeypatch, sf=_SF, oakland=None):
 
 def test_closures_and_rules_near(monkeypatch):
     _fake_closures(monkeypatch)
-    assert (
-        feeds.closures("bay_area") == [] and feeds.closures_near("bay_area", 37.77, -122.45) == []
-    )
+    assert closures("bay_area") == [] and feeds.closures_near("bay_area", 37.77, -122.45) == []
     assert feeds.refresh("bay_area", NOW)
-    got = feeds.closures("bay_area")
+    got = closures("bay_area")
     assert len(got) == 1 and got[0]["properties"]["title"] == "Street Fair"
     near = feeds.closures_near("bay_area", 37.77, -122.4495)
     assert near and near[0]["warn"] and near[0]["rule"].startswith("Sun Oct 18, 10 AM–6 PM")
@@ -83,8 +86,8 @@ def test_closures_and_rules_near(monkeypatch):
 
 def test_closures_failure_is_empty(monkeypatch):
     monkeypatch.setattr(feeds, "get_json", lambda url, **p: None)
-    assert not feeds.refresh("bay_area", NOW) and feeds.closures("bay_area") == []
-    assert feeds.refresh("chicago", NOW) and feeds.closures("chicago") == []
+    assert not feeds.refresh("bay_area", NOW) and closures("bay_area") == []
+    assert feeds.refresh("chicago", NOW) and closures("chicago") == []
 
 
 def test_oakland_closures_dates(monkeypatch):
@@ -105,7 +108,7 @@ def test_oakland_closures_dates(monkeypatch):
     }
     _fake_closures(monkeypatch, sf={"features": []}, oakland=oak)
     feeds.refresh("bay_area", NOW)
-    (f,) = feeds.closures("bay_area")
+    (f,) = closures("bay_area")
     assert f["properties"]["start"] == "2026-10-31" and f["properties"]["street"] == "Mitchell"
     assert feeds._when("2026-10-31", "2026-10-31", "bay_area") == "Sat Oct 31"
 
@@ -133,7 +136,7 @@ def test_511_naive_dates_and_a_failing_source(monkeypatch):
 
     monkeypatch.setitem(feeds._CLOSURE_SOURCES, "bay_area", (broken, feeds._511_work_zones))
     assert not feeds.refresh("bay_area", NOW)  # NOW is 11 AM PDT
-    got = feeds.closures("bay_area")
+    got = closures("bay_area")
     assert [f["properties"]["end"] for f in got] == ["2026-10-17T12:00:00"]
 
 
@@ -172,7 +175,7 @@ def test_refresh_wait_is_bounded(monkeypatch):
         assert not feeds.refresh("bay_area", NOW)
     finally:
         gate.set()
-    assert len(feeds.closures("bay_area")) == 1 and time.monotonic() - t0 < 2
+    assert len(closures("bay_area")) == 1 and time.monotonic() - t0 < 2
 
 
 _LINE_F = {"type": "Feature", "geometry": _LINE, "properties": {}}
@@ -208,7 +211,7 @@ def test_requests_never_wait_for_a_hung_source(monkeypatch):
     finally:
         gate.set()
     assert {r["label"] for g in got for r in g} == {"Street closed: Old"} and len(calls) == 2
-    assert feeds.closures("bay_area")[0]["properties"]["title"] == "Old"  # kept while it fails
+    assert closures("bay_area")[0]["properties"]["title"] == "Old"  # kept while it fails
 
 
 def test_a_failing_source_keeps_its_last_answer_until_too_stale(monkeypatch):
@@ -216,17 +219,17 @@ def test_a_failing_source_keeps_its_last_answer_until_too_stale(monkeypatch):
     monkeypatch.setitem(feeds._CLOSURE_SOURCES, "bay_area", (lambda now: answer[0],))
     assert feeds.refresh("bay_area", NOW)
     answer[0] = None
-    assert not feeds.refresh("bay_area", NOW) and len(feeds.closures("bay_area")) == 1
+    assert not feeds.refresh("bay_area", NOW) and len(closures("bay_area")) == 1
     t = time.time() + feeds.MAX_STALE_S + 1
     monkeypatch.setattr(feeds.time, "time", lambda: t)
-    assert not feeds.refresh("bay_area", NOW) and feeds.closures("bay_area") == []
+    assert not feeds.refresh("bay_area", NOW) and closures("bay_area") == []
 
 
 def test_unreadable_geometry_is_left_out(monkeypatch):
     bad = {**_feature("Bad"), "geometry": {"type": "LineString", "coordinates": "x"}}
     monkeypatch.setitem(feeds._CLOSURE_SOURCES, "bay_area", (lambda now: [bad, _feature("Ok")],))
     feeds.refresh("bay_area", NOW)
-    assert [f["properties"]["title"] for f in feeds.closures("bay_area")] == ["Ok"]
+    assert [f["properties"]["title"] for f in closures("bay_area")] == ["Ok"]
     assert len(feeds.closures_near("bay_area", 37.77, -122.4495)) == 1
 
 
@@ -235,7 +238,7 @@ def test_background_refresh_serves_the_map_and_stops(app_client, monkeypatch):
     stop = feeds.start_refresh()
     try:
         deadline = time.monotonic() + 5
-        while not feeds.closures("bay_area") and time.monotonic() < deadline:
+        while not closures("bay_area") and time.monotonic() < deadline:
             time.sleep(0.01)
     finally:
         stop.set()
@@ -256,46 +259,15 @@ def test_ttl_cache_waiter_gives_up_with_the_failure_result():
         assert owner.result() == "v"
 
 
-def test_chicago_vehicle(monkeypatch):
-    seen = []
-
-    def get_json(url, **params):
-        seen.append(params["$where"])
-        if "ygr5" in url:
-            return [
-                {
-                    "tow_date": "2026-10-17T00:00:00",
-                    "towed_to_address": "10300 S. Doty",
-                    "tow_facility_phone": "(773) 568-8495",
-                }
-            ]
-        return []
-
-    monkeypatch.setattr(feeds, "get_json", get_json)
-    got = feeds.chicago_vehicle("ab-12'3; drop", "il")
-    tow = {"date": "2026-10-17", "to": "10300 S. Doty", "phone": "(773) 568-8495"}
-    assert got == {"towed": [tow], "relocated": []}
-    assert all("plate = 'AB123DROP' AND state = 'IL'" in w for w in seen)  # sanitised
-    feeds.cache.clear()
-    monkeypatch.setattr(feeds, "get_json", lambda url, **p: None)
-    assert feeds.chicago_vehicle("AB123") is None
-
-
-def test_busy_portal_is_nothing_known_not_an_outage(monkeypatch):
-    """With every slot to the portal taken, a lookup answers None at once, uncached."""
+def test_busy_service_is_nothing_known_not_an_outage(monkeypatch):
+    """With every slot to the service taken, a lookup answers nothing at once, uncached."""
     feeds.cache.clear()
     full = threading.BoundedSemaphore(1)
     full.acquire()
-    monkeypatch.setitem(net._slots, "data.cityofchicago.org", full)
+    monkeypatch.setitem(net._slots, "api.weather.gov", full)
     monkeypatch.setattr(net.session, "get", lambda *a, **k: pytest.fail("sent while busy"))
-    assert feeds.chicago_vehicle("AB123") is None
+    assert alerts.at(37.87, -122.27) == []
     assert not feeds.cache._data
-
-
-def test_vehicle_endpoint(app_client, monkeypatch):
-    monkeypatch.setattr(feeds, "chicago_vehicle", lambda plate, state: None)
-    assert app_client.get("/api/vehicle", params={"plate": "AB123"}).status_code == 503
-    assert app_client.get("/api/vehicle", params={"plate": "A'B"}).status_code == 422
 
 
 def test_chicago_permit_zone(monkeypatch):

@@ -280,19 +280,6 @@ def place_alerts(
     return {"region": _region(region, lat, lon), "alerts": alerts.at(lat, lon)}
 
 
-@api.get("/vehicle")
-def vehicle(
-    plate: str = Query(..., min_length=1, max_length=10, pattern=r"^[A-Za-z0-9 -]+$"),
-    state: str = Query("IL", pattern="^[A-Za-z]{2}$"),
-):
-    """Chicago: was this plate towed or relocated (last 90 days)? 503 when the city's
-    portal does not answer."""
-    got = feeds.chicago_vehicle(plate, state)
-    if got is None:
-        raise HTTPException(503, "The City of Chicago's data portal did not answer.")
-    return got
-
-
 def _car_spot(lat: float, lon: float) -> calfeed.CarSpot | None:
     loc = _locate(lat, lon, None)
     if loc.resolved is None:
@@ -308,7 +295,7 @@ def _car_spot(lat: float, lon: float) -> calfeed.CarSpot | None:
     )
 
 
-@api.get("/calendar/{token}.ics", include_in_schema=False)
+@api.get("/calendar/{token}.ics")
 def calendar_feed(token: str):
     """An account's calendar subscription (the token from POST /api/me/calendar)."""
     prefs = auth.prefs_for_calendar_token(token)
@@ -382,17 +369,17 @@ async def _validation_error(request: Request, exc: RequestValidationError):
 app.include_router(api)  # after every route above is registered on it
 
 
-@app.get("/", include_in_schema=False)
+@app.get("/")
 async def index(request: Request):
     return web.index_response(request)
 
 
-@app.get("/js/maplibre-global.js", include_in_schema=False)
+@app.get("/js/maplibre-global.js")
 async def maplibre_module(request: Request):
     return web.module_response(request)
 
 
-@app.get("/sw.js", include_in_schema=False)
+@app.get("/sw.js")
 async def service_worker(request: Request):
     return web.service_worker_response(request)
 

@@ -26,21 +26,12 @@ def _nws(lat: float, lon: float):
         event = p.get("event") or ""
         if not _EVENTS.search(event):
             continue
-        out.append(
-            {
-                "title": event,
-                "until": p.get("ends") or p.get("expires") or "",
-                "detail": "",  # NWS headline only repeats the event, times and office
-                "source": "National Weather Service",
-                "severity": p.get("severity") or "",
-                "url": "https://alerts.weather.gov/",
-            }
-        )
+        out.append({"title": event, "until": p.get("ends") or p.get("expires") or ""})
     return out
 
 
 def at(lat: float, lon: float) -> list[dict]:
-    """Active alerts at a point (rounded to ~5 km for the cache)."""
+    """Active alerts at a point (rounded to ~1 km for the cache)."""
     key = (round(lat, 2), round(lon, 2))
     try:
         return list(feeds.cache.get(("nws", key), 10 * 60, lambda: _nws(*key)) or [])

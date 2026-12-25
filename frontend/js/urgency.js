@@ -492,20 +492,6 @@
     return lines.filter(function (ln, k) { return lines.indexOf(ln) === k; });
   }
 
-  // Both sides' lines, unlabeled when identical, else "<label>: <line>" with the car's side first.
-  function formatBothSides(even, odd, now, carSide, labels) {
-    labels = labels || ['Even', 'Odd'];
-    var ev = formatScheduleSide(even, now), od = formatScheduleSide(odd, now);
-    if (ev.length && ev.join('\n') === od.join('\n')) return ev.slice();
-    var groups = [[labels[0], ev], [labels[1], od]];
-    if (carSide === 'odd') groups.reverse();
-    var out = [];
-    groups.forEach(function (g) {
-      g[1].forEach(function (ln) { out.push(g[0] + ': ' + ln); });
-    });
-    return out;
-  }
-
   // One day's sweepDays items as text: "9AM-12PM", "Even side 9AM-12PM", or per side.
   function dayText(items, labels, oneSide) {
     labels = labels || ['Even', 'Odd'];
@@ -559,6 +545,5 @@
     timeWindow: timeWindow,
     dayText: dayText,
     formatScheduleSide: formatScheduleSide,
-    formatBothSides: formatBothSides,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

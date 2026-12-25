@@ -285,11 +285,11 @@ def test_border_twin_only_within_max_distance(twin_y, city):
     assert resolved.segment["_city"] == city
 
 
-# Per-region smoke - uses real Bay Area data, same coord as test_pipeline.py
+# Per-region smoke, on real Bay Area data
 
 
 def test_oakland_known_coord_snaps_to_chestnut(bay_area_3857):
-    # 2931 Chestnut St, Oakland - same fixture used in test_pipeline.py.
+    # 2931 Chestnut St, Oakland
     lat, lon = 37.821326, -122.280705
     resolved = resolve_car_segment(bay_area_3857, lat, lon, max_distance_m=50.0)
     # Match is street-name only; we do not assert side here because the

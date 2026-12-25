@@ -29,7 +29,7 @@ from broombuster.version import app_version
 log = logging.getLogger("broombuster.http")
 
 # -- Logging
-_RECORD_FIELDS = ("rid", "method", "path", "status", "ms", "reason")
+_RECORD_FIELDS = ("rid", "method", "path", "status", "ms")
 
 
 class JsonFormatter(logging.Formatter):
@@ -95,8 +95,8 @@ def client_key(ip: str) -> str:
 
 
 # -- Rate limits
-# (path prefix, requests per minute per client). /address, /geocode and /locate also
-# call third-party services, so they get less.
+# (path prefix, requests per minute per client). /address and /geocode also call
+# third-party services, so they get less.
 LIMITS = (
     ("/api/address", 20),
     ("/api/geocode", 20),
@@ -105,7 +105,6 @@ LIMITS = (
     ("/api/rules", 60),
     ("/api/calendar", 30),
     ("/api/closures", 30),
-    ("/api/vehicle", 10),
     ("/api/alerts", 30),
     ("/api/check", 60),
     ("/api/me", 30),
@@ -211,19 +210,23 @@ def cache_control(path: str, version: str | None) -> str:
     return "no-cache"
 
 
-_LAYER = re.compile(r"/layers/[\w-]+/[\w-]+\.geojson")
+_ASSET_PATH = re.compile(r"/(?:[\w-]{1,50}/){0,3}\w[\w.-]{0,99}")  # no ".." segment
 
 
 def _current_version(path: str) -> str | None:
-    """The ?v= a file is requested with while it is current: a map layer's own content hash
-    (layers.catalog), every other file's the assets' (index_response)."""
-    return _layer_version(path) if _LAYER.fullmatch(path) else asset_version()
-
-
-@functools.cache
-def _layer_version(path: str) -> str | None:
+    """The ?v= a file is requested with while it is current: its content's hash (None: no file).
+    Read from the file as it is now, so one a deploy replaced is never kept under its old hash."""
+    if path == _MODULE:
+        return hashlib.sha256(_module_js()).hexdigest()[:12]
+    if not _ASSET_PATH.fullmatch(path):
+        return None
     f = _FRONTEND / path.lstrip("/")
-    return hashlib.sha256(f.read_bytes()).hexdigest()[:12] if f.is_file() else None
+    return _file_hash(f, _stat_key(f.stat())) if f.is_file() else None
+
+
+@functools.lru_cache(maxsize=256)
+def _file_hash(path: Path, stat_key: tuple) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:12]
 
 
 @functools.cache
@@ -237,10 +240,10 @@ def tiles_version(region_key: str) -> str | None:
 
 
 # -- Compression
-# Static text files are compressed once, at their best (brotli 11, gzip 9), in a background
-# thread at startup; until a file's turn, it is gzipped on first request. Bodies the app
-# builds once (the page, sw.js, /api/cities, the closures) keep their compressed forms by
-# ETag. The rest of /api and /auth goes through GZipMiddleware (ApiGZip).
+# Scripts and styles are compressed once, at their best (brotli 11, gzip 9), in a background
+# thread at startup; until its turn, and for other text files, gzip is made on first request.
+# Bodies the app builds once (the page, sw.js, /api/cities, the closures) keep their compressed
+# forms by ETag. The rest of /api and /auth goes through GZipMiddleware (ApiGZip).
 _COMPRESS_SUFFIXES = (".js", ".mjs", ".css", ".html", ".json", ".geojson", ".svg", ".txt")
 _COMPRESS_MIN_BYTES = 1024
 # file path -> ((size, mtime_ns), {encoding: bytes})
@@ -275,20 +278,15 @@ def _compress_file(path: Path) -> None:
 
 
 def precompress_static() -> threading.Thread:
-    """Compress every static text file of frontend/ in a background thread (it takes a few
-    seconds; requests meanwhile get gzip made on demand)."""
+    """Compress the page's scripts and styles in a background thread; requests meanwhile, and
+    the optional map layers, get gzip made on demand."""
 
     def run() -> None:
-        for path in sorted(_FRONTEND.rglob("*")):
-            if (
-                path.suffix in _COMPRESS_SUFFIXES
-                and path.is_file()
-                and path.stat().st_size >= _COMPRESS_MIN_BYTES
-            ):
-                try:
-                    _compress_file(path)
-                except OSError:
-                    log.exception("could not precompress %s", path)
+        for path in _assets():
+            try:
+                _compress_file(path)
+            except OSError:
+                log.exception("could not precompress %s", path)
 
     t = threading.Thread(target=run, name="precompress", daemon=True)
     t.start()
@@ -382,10 +380,8 @@ class ApiGZip:
 
 # -- Versioned index page
 _FRONTEND = Path(config.REPO_ROOT) / "frontend"
+_MODULE = "/js/maplibre-global.js"  # served with its imports versioned (_module_js)
 _ASSET = re.compile(r"""(["'])/?((?:js|vendor)/[\w.\-]+\.(?:js|mjs|css)|styles\.css)\1""")
-_index_html: bytes | None = None
-_sw_js: bytes | None = None
-_module_js: bytes | None = None
 
 
 def _files_hash(files: list[Path]) -> str:
@@ -398,17 +394,6 @@ def _files_hash(files: list[Path]) -> str:
 
 def _assets() -> list[Path]:
     return [*_FRONTEND.glob("js/*.js"), *_FRONTEND.glob("vendor/*"), _FRONTEND / "styles.css"]
-
-
-def _asset_version() -> str:
-    """Hash of every script and stylesheet: changes exactly when one does."""
-    return _files_hash(_assets())
-
-
-@functools.cache
-def asset_version() -> str:
-    """_asset_version of this process (a deploy restarts it): the page's ?v=."""
-    return _asset_version()
 
 
 # The app shell's files that are cached offline under their plain URL.
@@ -430,61 +415,60 @@ def _shell_version() -> str:
     )
 
 
+def _versioned(path: str) -> str:
+    """A frontend file with its asset URLs versioned (?v=), each by its own content."""
+    text = (_FRONTEND / path).read_text()
+    return _ASSET.sub(lambda m: f"{m[1]}{_asset_url(m[2])}{m[1]}", text)
+
+
+def _asset_url(name: str) -> str:
+    return f"/{name}?v={_current_version('/' + name)}"
+
+
+@functools.cache
+def _index_html() -> bytes:
+    html = _versioned("index.html").replace("__BASE_URL__", config.base_url())
+    return html.replace("__APP_VERSION__", app_version()).encode()
+
+
 def index_response(request: Request) -> Response:
-    global _index_html
-    if _index_html is None:
-        v = asset_version()
-        html = (_FRONTEND / "index.html").read_text()
-        html = _ASSET.sub(lambda m: f"{m[1]}/{m[2]}?v={v}{m[1]}", html)
-        _index_html = (
-            html.replace("__BASE_URL__", config.base_url())
-            .replace("__APP_VERSION__", app_version())
-            .encode()
-        )
-    return body_response(request, _index_html, "text/html; charset=utf-8")
+    return body_response(request, _index_html(), "text/html; charset=utf-8")
+
+
+@functools.cache
+def _module_js() -> bytes:
+    return _versioned("js/maplibre-global.js").encode()
 
 
 def module_response(request: Request) -> Response:
     """js/maplibre-global.js with its imports versioned like the page's assets, so the
     map library is cached for good instead of revalidated at every launch."""
-    global _module_js
-    if _module_js is None:
-        v = asset_version()
-        src = (_FRONTEND / "js" / "maplibre-global.js").read_text()
-        _module_js = _ASSET.sub(lambda m: f"{m[1]}/{m[2]}?v={v}{m[1]}", src).encode()
-    return body_response(request, _module_js, "text/javascript; charset=utf-8")
+    return body_response(request, _module_js(), "text/javascript; charset=utf-8")
+
+
+@functools.cache
+def _sw_js() -> bytes:
+    files = [
+        _FRONTEND / "styles.css",
+        *_FRONTEND.glob("js/*.js"),
+        *_FRONTEND.glob("vendor/*.*js"),
+        *_FRONTEND.glob("vendor/*.css"),
+    ]
+    shell = [
+        "/",
+        *(f"/{f}" for f in _SHELL_FILES),
+        # as the page asks for them (index_response), so each downloads once
+        *(_asset_url(str(f.relative_to(_FRONTEND))) for f in sorted(files)),
+    ]
+    js = (_FRONTEND / "sw.js").read_text().replace("__VERSION__", _shell_version())
+    js = js.replace("__API_PATHS__", json.dumps(API_PATHS))
+    return js.replace("__SHELL__", json.dumps(shell)).encode()
 
 
 def service_worker_response(request: Request) -> Response:
     """sw.js with the shell hash as its cache name (so every change to a cached file
     installs a new worker) and the server's API path list."""
-    global _sw_js
-    if _sw_js is None:
-        v = asset_version()
-        shell = [
-            "/",
-            f"/styles.css?v={v}",
-            *(f"/{f}" for f in _SHELL_FILES),
-            *(  # as the page asks for them (index_response), so each downloads once
-                f"/{f.relative_to(_FRONTEND)}?v={v}"
-                for f in sorted(
-                    [
-                        *_FRONTEND.glob("js/*.js"),
-                        *_FRONTEND.glob("vendor/*.*js"),
-                        *_FRONTEND.glob("vendor/*.css"),
-                    ]
-                )
-            ),
-        ]
-        _sw_js = (
-            (_FRONTEND / "sw.js")
-            .read_text()
-            .replace("__VERSION__", _shell_version())
-            .replace("__API_PATHS__", json.dumps(API_PATHS))
-            .replace("__SHELL__", json.dumps(shell))
-            .encode()
-        )
-    return body_response(request, _sw_js, "text/javascript; charset=utf-8")
+    return body_response(request, _sw_js(), "text/javascript; charset=utf-8")
 
 
 # -- Middleware

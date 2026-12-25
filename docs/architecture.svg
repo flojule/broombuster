@@ -1,0 +1,99 @@
+<svg id="bb-arch" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1160 612" role="img" aria-label="BroomBuster architecture: a browser app reaches a FastAPI server on a Raspberry Pi through a Cloudflare tunnel; city data is built by scripts, committed, checked by CI and deployed to the Pi">
+<style>#bb-arch{--bg:#fff;--ink:#171513;--mut:#5d5852;--box:#f3f1ed;--ext:#fff;--grp:#e7e4df;--line:#8b857d;--key:#c8371e;font-family:system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+@media(prefers-color-scheme:dark){#bb-arch{--bg:#171513;--ink:#f1eeea;--mut:#b5afa7;--box:#2a2724;--ext:#171513;--grp:#211e1c;--line:#8f8981;--key:#ff7a5e}}
+#bb-arch .bg{fill:var(--bg)}#bb-arch .b,#bb-arch .m{fill:var(--box);stroke:var(--line)}#bb-arch .m{stroke:var(--key);stroke-width:1.5}#bb-arch .e{fill:var(--ext);stroke:var(--line);stroke-dasharray:4 3}#bb-arch .g{fill:var(--grp);stroke:none}
+#bb-arch .t{font-size:14px;font-weight:650;fill:var(--ink)}#bb-arch .s{font-size:12.5px;fill:var(--mut);white-space:pre}#bb-arch .l{font-size:12px;fill:var(--mut)}#bb-arch .h{font-size:17px;font-weight:700;fill:var(--ink)}
+#bb-arch .a{fill:none;stroke:var(--ink);stroke-width:1.4}#bb-arch .d{stroke-dasharray:5 4}#bb-arch .k{stroke:var(--key)}#bb-arch .r{stroke:var(--line);stroke-width:.7}#bb-tip path{fill:context-stroke}</style>
+<defs><marker id="bb-tip" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="8" markerHeight="8" orient="auto-start-reverse" markerUnits="userSpaceOnUse"><path d="M0 0.5L8 4L0 7.5z"/></marker></defs>
+<rect class="bg" width="1160" height="612"/>
+<text class="h" x="24" y="34">Run</text>
+<rect class="b" x="24" y="96" width="226" height="154" rx="8"/>
+<text class="t" x="38" y="120">Phone or desktop browser</text>
+<text class="s" x="38" y="141">frontend/: PWA, plain JS</text>
+<text class="s" x="38" y="159">MapLibre map, 3D buildings</text>
+<text class="s" x="38" y="177">urgency.js: colors, verdicts</text>
+<text class="s" x="38" y="195">sw.js: offline copy, push</text>
+<text class="s" x="38" y="213">Guest data: localStorage</text>
+<rect class="e" x="24" y="316" width="226" height="64" rx="8"/>
+<text class="t" x="38" y="340">OpenFreeMap</text>
+<text class="s" x="38" y="361">Basemap tiles and style</text>
+<polyline class="a" points="137,316 137,253" marker-end="url(#bb-tip)"/>
+<text class="l" x="146" y="289" text-anchor="start">map area</text>
+<rect class="e" x="348" y="130" width="132" height="86" rx="8"/>
+<text class="t" x="362" y="154">Cloudflare</text>
+<text class="s" x="362" y="175">Tunnel: the only</text>
+<text class="s" x="362" y="193">way in, HTTPS</text>
+<polyline class="a" points="253,173 345,173" marker-end="url(#bb-tip)" marker-start="url(#bb-tip)"/>
+<text class="l" x="299" y="164" text-anchor="middle">HTTPS</text>
+<rect class="g" x="560" y="56" width="332" height="340" rx="12"/><text class="t" x="576" y="82">Raspberry Pi: uvicorn, 127.0.0.1:8000</text>
+<rect class="m" x="576" y="98" width="300" height="142" rx="8"/>
+<text class="t" x="590" y="122">FastAPI: src/broombuster/api/</text>
+<text class="s" x="590" y="143">app.py: /api: check, rules, closures, ICS</text>
+<text class="s" x="590" y="161">auth.py: /auth: passkeys, members, prefs</text>
+<text class="s" x="590" y="179">push.py: reminders, every 60 s</text>
+<text class="s" x="590" y="197">web.py: static files, CSP, rate limits</text>
+<text class="s" x="590" y="215">gps, feeds, trash, alerts: outside calls</text>
+<polyline class="a" points="483,173 573,173" marker-end="url(#bb-tip)" marker-start="url(#bb-tip)"/>
+<text class="l" x="522" y="164" text-anchor="middle">localhost</text>
+<rect class="b" x="576" y="288" width="144" height="92" rx="8"/>
+<text class="t" x="590" y="312">In memory</text>
+<text class="s" x="590" y="333">Streets and rules</text>
+<text class="s" x="590" y="351">loaded at startup</text>
+<rect class="b" x="732" y="288" width="144" height="92" rx="8"/>
+<text class="t" x="746" y="312">users.sqlite</text>
+<text class="s" x="746" y="333">Accounts, passkeys,</text>
+<text class="s" x="746" y="351">saved cars, homes</text>
+<polyline class="a" points="648,243 648,285" marker-end="url(#bb-tip)"/>
+<text class="l" x="656" y="269" text-anchor="start">nearest curb</text>
+<polyline class="a" points="804,243 804,285" marker-end="url(#bb-tip)"/>
+<rect class="e" x="972" y="86" width="164" height="64" rx="8"/>
+<text class="t" x="986" y="110">Push services</text>
+<text class="s" x="986" y="131">Apple, Google, Mozilla</text>
+<rect class="e" x="972" y="170" width="164" height="64" rx="8"/>
+<text class="t" x="986" y="194">Nominatim</text>
+<text class="s" x="986" y="215">Address to point, back</text>
+<rect class="e" x="972" y="254" width="164" height="126" rx="8"/>
+<text class="t" x="986" y="278">Live feeds</text>
+<text class="s" x="986" y="299">Closures: SF, Oakland,</text>
+<text class="s" x="986" y="317">511.org</text>
+<text class="s" x="986" y="335">Weather alerts: NWS</text>
+<text class="s" x="986" y="353">Trash: Recollect</text>
+<polyline class="a" points="879,118 969,118" marker-end="url(#bb-tip)"/>
+<text class="l" x="926" y="109" text-anchor="middle">encrypted</text>
+<polyline class="a" points="879,202 969,202" marker-end="url(#bb-tip)"/>
+<text class="l" x="924" y="193" text-anchor="middle">1 req/s</text>
+<polyline class="a" points="879,226 924,226 924,317 969,317" marker-end="url(#bb-tip)"/>
+<text class="l" x="928" y="250" text-anchor="start">cached</text>
+<polyline class="a d" points="1054,86 1054,30 137,30 137,93" marker-end="url(#bb-tip)"/>
+<text class="l" x="350" y="22" text-anchor="middle">notification: Move the car</text>
+<line class="r" x1="24" x2="1136" y1="428" y2="428"/>
+<text class="h" x="24" y="460">Build and deploy</text>
+<rect class="e" x="24" y="484" width="196" height="104" rx="8"/>
+<text class="t" x="38" y="508">City sources</text>
+<text class="s" x="38" y="529">ArcGIS, Socrata, PDFs</text>
+<text class="s" x="38" y="547">data/manifests/*.yaml</text>
+<text class="s" x="38" y="565">data/holidays/*.yaml</text>
+<rect class="b" x="306" y="484" width="214" height="104" rx="8"/>
+<text class="t" x="320" y="508">scripts/ (dev machine)</text>
+<text class="s" x="320" y="529">rebuild_city_data.py</text>
+<text class="s" x="320" y="547">build_layers.py</text>
+<text class="s" x="320" y="565">build_pmtiles.py</text>
+<rect class="b" x="606" y="484" width="214" height="104" rx="8"/>
+<text class="t" x="620" y="508">Committed outputs</text>
+<text class="s" x="620" y="529">data/*/*.fgb: the server</text>
+<text class="s" x="620" y="547">frontend/tiles: the map</text>
+<text class="s" x="620" y="565">frontend/layers: layers</text>
+<rect class="b" x="906" y="484" width="230" height="104" rx="8"/>
+<text class="t" x="920" y="508">GitHub main</text>
+<text class="s" x="920" y="529">Pull request, then ci.yml:</text>
+<text class="s" x="920" y="547">ruff, pytest, node --check</text>
+<polyline class="a" points="223,536 303,536" marker-end="url(#bb-tip)"/>
+<text class="l" x="263" y="527" text-anchor="middle">download</text>
+<polyline class="a" points="523,536 603,536" marker-end="url(#bb-tip)"/>
+<text class="l" x="563" y="527" text-anchor="middle">write</text>
+<polyline class="a" points="823,536 903,536" marker-end="url(#bb-tip)"/>
+<text class="l" x="863" y="527" text-anchor="middle">commit</text>
+<polyline class="a k" points="1021,484 1021,412 846,412 846,399" marker-end="url(#bb-tip)"/>
+<text class="l" x="1011" y="447" text-anchor="end">every 2 min: deploy the newest green commit,</text>
+<text class="l" x="1011" y="462" text-anchor="end">smoke test, roll back on failure</text>
+</svg>

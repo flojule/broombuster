@@ -3,6 +3,8 @@ const OPEN_WAIT_MS = 1500;  // how long a first open waits for the IP's region
 const ALERTS_EVERY_MS = 10 * 60 * 1000;
 // Opens the map on this device's copies at once, while /api/cities and /api/me load.
 async function initApp() {
+  const reminded = location.hash.match(/^#item=([\w-]+)$/)?.[1];
+  if (reminded) history.replaceState(null, '', '/');
   loadStoredCities();
   const firstVisit = !Object.keys(regions).length;
   const citiesLoaded = loadCities();
@@ -28,6 +30,11 @@ async function initApp() {
   setInterval(() => { if (!document.hidden) loadAlerts(); }, ALERTS_EVERY_MS);
   if (!Object.keys(regions).length) await citiesLoaded;  // first visit: regions, clocks and holidays
   showSaved();
+  if (reminded) {  // its page, and the map stays on it
+    if (openReminded(reminded)) return;
+    await me;
+    if (openReminded(reminded)) { loadAlerts(); return; }
+  }
   if (cars.length) return;
   // No cars on this device: the account's, else the permitted position, else the IP's
   // region, else every region in view.
@@ -55,6 +62,12 @@ function showSaved() {
   loadAlerts();
   updateCarMarkers();
   cars.forEach((car, i) => checkCar(car, i === 0));
+}
+// A tapped reminder's car or home (sw.js); false if it is not on this device (yet).
+function openReminded(id) {
+  const known = [...cars, ...homes].some(x => x.id === id);
+  if (known) openItem(id);
+  return known;
 }
 showTab(_tab);
 initApp();
@@ -112,9 +125,13 @@ btnLocate.addEventListener('click', () => locateWith(btnLocate, (lat, lon, acc) 
 if ('serviceWorker' in navigator) {
   const hadWorker = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('/sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('message', e => {
+    const id = e.data?.item;
+    if (id && !openReminded(id)) refreshFromAccount().then(() => openReminded(id));
+  });
   navigator.serviceWorker.addEventListener('controllerchange', async () => {
     if (hadWorker && await newerRelease()) {
-      showToast('A new version is ready', false, { sticky: true, action: { label: 'Reload', run: () => location.reload() } });
+      showToast('New version ready', false, { sticky: true, action: { label: 'Reload', run: () => location.reload() } });
     }
   });
 }

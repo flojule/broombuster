@@ -7,6 +7,7 @@ server's VAPID key (RFC 8292), a P-256 key made on first use at BB_VAPID_KEY.
 
 import base64
 import datetime
+import hashlib
 import json
 import logging
 import os
@@ -154,9 +155,9 @@ def _vapid(endpoint: str, now: float) -> str:
     return f"vapid t={head}.{body}.{sig}, k={public_key()}"
 
 
-def deliver(sub, message: dict, ttl: int) -> None:
+def deliver(sub, message: dict, ttl: int) -> bool:
     """Send one message to one subscription; a subscription the service no longer knows
-    (404, 410) is deleted. Failures are logged, not raised."""
+    (404, 410) is deleted. Failures are logged, not raised; False: worth another try."""
     endpoint = sub["endpoint"]
     host = urlsplit(endpoint).hostname
     body = encrypt(json.dumps(message).encode(), sub["p256dh"], sub["auth"])
@@ -171,12 +172,13 @@ def deliver(sub, message: dict, ttl: int) -> None:
         r = net.session.post(endpoint, data=body, headers=headers, timeout=TIMEOUT_S)
     except requests.RequestException as e:
         log.warning("push to %s failed: %s", host, e)
-        return
+        return False
     if r.status_code in (404, 410):
         auth.delete_push_sub(endpoint)
         log.info("push subscription at %s expired: deleted", host)
     elif not r.ok:
         log.warning("push to %s refused: %d %s", host, r.status_code, r.text[:200])
+    return r.status_code != 429 and r.status_code < 500
 
 
 # -- Reminders
@@ -189,16 +191,16 @@ def due(
 ) -> list[tuple[str, dict, int]]:
     """The reminders of an account's cars and homes due in (since, now] at the times
     `notify` picks: (key, message, ttl_s). A key is the event's uid and the reminder's
-    offset from its start, the same for everyone who gets it then."""
+    offset from its start."""
     out = []
 
-    def add(uid, start, at, title, what, where, end):
+    def add(uid, item, start, at, title, what, where, end):
         if since < at <= now:
             day = "Today" if at.date() == start.date() else "Tomorrow"
             body = f"{day} {what}".rstrip() + f" · {where}"
             ttl = int((end - now).total_seconds())
             key = f"{uid}{(at - start).total_seconds():+.0f}"
-            out.append((key, {"title": title, "body": body, "tag": uid}, ttl))
+            out.append((key, {"title": title, "body": body, "tag": uid, "item": item}, ttl))
 
     def evening(start, hour):  # `hour` o'clock the day before `start`
         return start.replace(hour=hour) - datetime.timedelta(days=1)
@@ -213,32 +215,37 @@ def due(
             times.add(sw.start - lead if sw.end else sw.start.replace(hour=6))
         end = sw.end or midnight + datetime.timedelta(days=1)
         for at in sorted(times):
-            add(sw.uid, sw.start, at, f"Move {sw.car_name}", sw.when, sw.where, end)
+            add(sw.uid, sw.car_id, sw.start, at, f"Move {sw.car_name}", sw.when, sw.where, end)
     if notify.trash_evening is not None:
         for pk in calfeed.pickups(prefs, now):
             if pk.day - now.astimezone(pk.start.tzinfo).date() <= datetime.timedelta(days=1):
                 where = f"{', '.join(pk.streams)} · {pk.address or pk.label}"
                 at = evening(pk.start, notify.trash_evening)
                 end = pk.start + datetime.timedelta(hours=12)
-                add(pk.uid, pk.start, at, "Take out the trash", "", where, end)
+                add(pk.uid, pk.home_id, pk.start, at, "Take out the trash", "", where, end)
     return out
 
 
 def run_once(locate, now: datetime.datetime) -> None:
     """Send every reminder due since LOOKBACK that was not sent yet, to each subscription
-    whose person wants it then."""
+    whose person wants it then; a failed send is tried again until LOOKBACK has passed."""
     for account_id, prefs, subs in auth.push_targets():
-        by_notify: dict[str | None, list] = {}
-        for sub in subs:
-            by_notify.setdefault(sub["notify"], []).append(sub)
-        sends: dict[str, tuple[dict, int, list]] = {}
-        for text, group in by_notify.items():
-            for key, message, ttl in due(prefs, locate, now - LOOKBACK, now, auth.notify_of(text)):
-                sends.setdefault(key, (message, ttl, []))[2].extend(group)
-        for key, (message, ttl, targets) in sends.items():
-            if auth.claim_push(account_id, key):
-                for sub in targets:
-                    deliver(sub, message, ttl)
+        try:
+            _remind(account_id, prefs, subs, locate, now)
+        except Exception:  # one account's bad data stops no one else's reminders
+            log.exception("push reminders failed for an account")
+
+
+def _remind(account_id: str, prefs: dict, subs: list, locate, now: datetime.datetime) -> None:
+    by_notify: dict[str | None, list] = {}
+    for sub in subs:
+        by_notify.setdefault(sub["notify"], []).append(sub)
+    for text, group in by_notify.items():
+        for key, message, ttl in due(prefs, locate, now - LOOKBACK, now, auth.notify_of(text)):
+            for sub in group:
+                claim = f"{key} {hashlib.sha256(sub['endpoint'].encode()).hexdigest()[:16]}"
+                if auth.claim_push(account_id, claim) and not deliver(sub, message, ttl):
+                    auth.release_push(account_id, claim)
 
 
 def start(locate: Callable[[float, float], calfeed.CarSpot | None]) -> threading.Event:

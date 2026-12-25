@@ -56,7 +56,9 @@ def load_all() -> None:
     """Load every region's layers (EPSG:3857, spatial index built)."""
     for rk, region in REGIONS.items():
         themes = {}
-        for theme in THEMES:
+        for theme, spec in THEMES.items():
+            if spec["near_m"] is None:  # on the map only
+                continue
             parts = []
             for ck in region["cities"]:
                 p = fgb_path(ck, theme)
@@ -138,7 +140,7 @@ def catalog(region_key: str) -> list[dict]:
             if (tiles := tiles_path(region_key, theme, v)).exists():
                 entry["tiles"] = f"/tiles/{region_key}/{tiles.name}?v={v}"
             out.append(entry)
-    if region_key in LIVE_CLOSURES:  # fetched live, not built (feeds.closures)
+    if region_key in LIVE_CLOSURES:  # fetched live, not built (feeds.closures_json)
         out.append(
             {
                 "id": "closures",
@@ -158,10 +160,7 @@ def rules_at(region_key: str, lat: float, lon: float) -> list[dict]:
     pt = shapely.Point(*resolve.to_3857(lon, lat))
     out = []
     for theme, gdf in _loaded.get(region_key, {}).items():
-        near_m = THEMES[theme]["near_m"]
-        if near_m is None:
-            continue
-        near = near_m * k
+        near = THEMES[theme]["near_m"] * k
         idx = gdf.sindex.query(pt.buffer(max(near, GPS_MARGIN_M * k)), predicate="intersects")
         geoms, polys, cols = _arrays[region_key, theme]
         d, is_poly = shapely.distance(geoms[idx], pt), polys[idx]

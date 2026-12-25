@@ -491,7 +491,7 @@ function _verdictFor(v, now) {
   const props = v.props, split = 'even_left' in props;
   const entries = tileEntries(props);
   const day = BroomUrgency.dayKey(now);
-  if (v.noneDay !== day) { v.none = !tileSchedLines(props).length; v.noneDay = day; }
+  if (v.noneDay !== day) { v.none = !tileHasSched(props); v.noneDay = day; }
   const none = v.none;
   const skip = sweepSkip(_tilesRegion, props.city);
   // No line to show is no sweeping, unless the data can't tell.
@@ -624,9 +624,8 @@ function _tileSched(props) {
 function tileEntries(props) { return _tileSched(props).all; }
 function tileSideEntries(props, side) { return _tileSched(props)[side]; }
 
-// A tile feature's schedule lines (formatBothSides), for the calendar and the map colors.
-function tileSchedLines(props) {
+// Whether a side of a tile feature has a schedule to show.
+function tileHasSched(props) {
   const now = regionNow(_tilesRegion);
-  const labels = [props.side_even || 'Even', props.side_odd || 'Odd'];
-  return BroomUrgency.formatBothSides(tileSideEntries(props, 'even'), tileSideEntries(props, 'odd'), now, null, labels);
+  return ['even', 'odd'].some(side => BroomUrgency.formatScheduleSide(tileSideEntries(props, side), now).length);
 }

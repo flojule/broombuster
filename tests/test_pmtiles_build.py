@@ -1,15 +1,10 @@
 """Validate the PMTiles build inputs: merge_segment_rows, the ward dividers, the low-zoom
 lines and the map layers' archives."""
 
-import sys
-from pathlib import Path
-
+import build_pmtiles
 import shapely.geometry as sg
 
 from broombuster import data_loader, layers, tiles
-
-sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
-import build_pmtiles
 
 
 def _rec(coords, street, sched, render_type="line", city="x"):

@@ -5,7 +5,8 @@ function showToast(msg, isError = false, opts = {}) {
   if (typeof opts === 'number') opts = { ms: opts };
   if ([..._toastContainer.children].some(t => t.dataset.msg === msg)) return;
   const el = document.createElement('div');
-  el.className = 'toast' + (isError ? ' error' : '') + (opts.retry || opts.action || opts.sticky ? ' has-btn' : '');
+  el.className = 'toast' + (isError ? ' error' : '') + (opts.retry || opts.action || opts.sticky ? ' has-btn' : '')
+    + (opts.retry || opts.sticky ? ' sticky' : '');
   el.dataset.msg = msg;
   el.append(Object.assign(document.createElement('span'), { textContent: msg }));
   const btn = (text, label, onClick) => {
@@ -220,31 +221,34 @@ function _applyDark(on) {
   } });
   map.once('idle', () => { scheduleUrgencyUpdate(); remarkTarget(); });  // feature-state may be gone
 }
+// A Settings switch (#<name>-seg, buttons data-<name>): marks the chosen button; set() on a click.
+const _seg = name => document.getElementById(name + '-seg');
+function checkSeg(name, pref) {
+  _seg(name).querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset[name] === pref)));
+  radioTabs(_seg(name));
+}
+function onSeg(name, set) {
+  _seg(name).addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (b) set(b.dataset[name]);
+  });
+}
 function setThemePref(pref) {
   _store('bb_theme', pref === 'auto' ? null : pref);
   _applyDark(_wantDark());
-  document.querySelectorAll('#theme-seg button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.theme === pref)));
-  radioTabs(document.getElementById('theme-seg'));
+  checkSeg('theme', pref);
 }
 setThemePref(_themePref());
 _sysDark.addEventListener('change', () => { if (_themePref() === 'auto') _applyDark(_wantDark()); });
 // Panels: glass, or solid (Safari has no prefers-reduced-transparency).
-const panelSeg = document.getElementById('panel-seg');
 function setPanels(pref) {
   _store('bb_panels', pref === 'glass' ? null : pref);
   document.body.classList.toggle('solid', pref === 'solid');
-  panelSeg.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.panels === pref)));
-  radioTabs(panelSeg);
+  checkSeg('panel', pref);
 }
 setPanels(_stored('bb_panels', ['solid'], 'glass'));
-panelSeg.addEventListener('click', e => {
-  const b = e.target.closest('button[data-panels]');
-  if (b) setPanels(b.dataset.panels);
-});
-document.getElementById('theme-seg').addEventListener('click', e => {
-  const b = e.target.closest('button[data-theme]');
-  if (b) setThemePref(b.dataset.theme);
-});
+onSeg('panel', setPanels);
+onSeg('theme', setThemePref);
 
 // ── Center target: the street the card and calendar read ─────────────────────
 const _crosshair = document.getElementById('center-crosshair');
@@ -332,7 +336,7 @@ function goToAddress(hit, label) {
     const el = document.createElement('div');
     el.className = 'pin search-pin';
     el.setAttribute('role', 'img');
-    el.innerHTML = pinGlyph('pin');
+    el.innerHTML = '<svg class="ic"><use class="pin-halo" href="#i-pin"/><use href="#i-pin"/></svg>';
     return el;
   });
   _searchPin.getElement().setAttribute('aria-label', label);

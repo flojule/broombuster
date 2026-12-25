@@ -70,6 +70,7 @@ dev = [
 scripts = [
     { name = "cairosvg" },
     { name = "pdfplumber" },
+    { name = "pillow" },
 ]
 visual = [
     { name = "playwright" },
@@ -85,6 +86,7 @@ requires-dist = [
     { name = "numpy", specifier = ">=2.5" },
     { name = "pandas", specifier = ">=3.1" },
     { name = "pdfplumber", marker = "extra == 'scripts'", specifier = ">=0.11.10" },
+    { name = "pillow", marker = "extra == 'scripts'" },
     { name = "playwright", marker = "extra == 'visual'", specifier = ">=1.64" },
     { name = "pyproj", specifier = ">=3.8" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.1" },

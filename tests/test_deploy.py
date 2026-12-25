@@ -200,49 +200,29 @@ def test_auto_update_deploys_the_newest_green_commit(tmp_path, runs, bad, verify
 # -- install.sh
 
 
-def _host(tmp: Path, env_file: str = "", db: str | None = None, state_db: str | None = None):
-    """A repo copy with deploy/, .env and optionally data/users.sqlite and a state-dir database."""
+def _host(tmp: Path, env_file: str = ""):
+    """A repo copy with deploy/ and .env."""
     env = _stubs(tmp, _INSTALL_STUBS)
     repo = tmp / "repo"
     shutil.copytree(_DEPLOY, repo / "deploy")
-    (repo / "data").mkdir()
     (repo / ".env.example").write_text("")
     (repo / ".env").write_text(env_file)
     for d in ("etc/systemd/system", "etc/sudoers.d"):
         (tmp / "root" / d).mkdir(parents=True)
-    if db is not None:
-        (repo / "data" / "users.sqlite").write_text(db)
-    if state_db is not None:
-        (tmp / "root/var/lib/broombuster").mkdir(parents=True)
-        (tmp / "root/var/lib/broombuster/users.sqlite").write_text(state_db)
     return repo, env
 
 
 @needs_bash
-def test_install_moves_the_database_before_the_new_units_and_reruns(tmp_path):
-    repo, env = _host(tmp_path, db="accounts")
+def test_install_writes_the_units_and_reruns(tmp_path):
+    repo, env = _host(tmp_path)
     for _ in range(2):  # idempotent
         r = _run(repo, env, "install.sh")
         assert r.returncode == 0, r.stderr
-    assert (tmp_path / "root/var/lib/broombuster/users.sqlite").read_text() == "accounts"
-    assert (repo / "data/users.sqlite.bak").read_text() == "accounts"
-    assert not (repo / "data/users.sqlite").exists()
     unit = (tmp_path / "root/etc/systemd/system/broombuster-update.service").read_text()
     assert f"-{tmp_path}/.cache/uv" in unit and "__" not in unit
     log = _log(env)
     assert log[0] == "stop broombuster-update.timer"
-    assert log.index("stop broombuster") < log.index("daemon-reload")
     assert log[-1] == "enable --now broombuster-update.timer"
-
-
-@needs_bash
-def test_install_refuses_two_databases(tmp_path):
-    repo, env = _host(tmp_path, db="old", state_db="new")
-    r = _run(repo, env, "install.sh")
-    assert r.returncode == 1
-    assert "data/users.sqlite" in r.stderr and "/var/lib/broombuster/users.sqlite" in r.stderr
-    assert (repo / "data/users.sqlite").read_text() == "old"
-    assert "daemon-reload" not in _log(env)
 
 
 @needs_bash
@@ -251,15 +231,15 @@ def test_install_refuses_two_databases(tmp_path):
     [
         ("BB_DB=/home/u/users.sqlite\n", 1),
         ("BB_DB=\n", 1),
+        ("BB_DB=/var/lib/broombuster/../users.sqlite\n", 1),
         ('BB_DB="/var/lib/broombuster/a.db"\n', 0),
     ],
 )
 def test_install_accepts_bb_db_only_in_the_state_directory(tmp_path, line, rc):
-    repo, env = _host(tmp_path, env_file=line, db="accounts")
+    repo, env = _host(tmp_path, env_file=line)
     r = _run(repo, env, "install.sh")
     assert r.returncode == rc, r.stderr
-    moved = tmp_path / "root/var/lib/broombuster/a.db"
-    assert moved.exists() == (rc == 0)
+    assert ("daemon-reload" in _log(env)) == (rc == 0)
 
 
 # -- smoke.sh points

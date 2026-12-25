@@ -14,10 +14,10 @@ Before a UI change, run the layout and accessibility check locally (not in CI, n
 
 ## Docs
 
-- [Requirements](docs/requirements.md)
-- [Architecture (diagrams)](docs/architecture.md)
-- [Dependencies (diagrams)](docs/dependencies.md)
-- [Data](data/README.md)
+- [Requirements](docs/requirements.md): scope, UI rules, locked decisions
+- [Architecture](docs/architecture.md): diagram, code map, deployment, security
+- [Data](data/README.md): sources per city, rebuild, formats
+- [Validation](docs/validation.md): schedules checked against Street View
 
 ## License
 

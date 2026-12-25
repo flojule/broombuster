@@ -5,7 +5,7 @@ async function checkCar(car, loud = false) {
   const data = await loadSchedule(car.id, carSchedules, () => postCheck(car.lat, car.lon),
                                   loud ? msg => navigator.onLine && showToast(msg, true, { retry: () => checkCar(car, true) }) : null);
   clearTimeout(warmupTimer);
-  if (data) { data._at = Date.now(); _saveSchedCache(); upgradeAddress(car, data); _confirmSide(car, data); }
+  if (data) { upgradeAddress(car, data); _confirmSide(car, data); }
   updateCarMarkers();  // re-renders the cards (data, or the Retry state)
   if (await loadRules(car)) renderCarsPanel();
 }
@@ -75,22 +75,24 @@ function urgentCars() {
   return out;
 }
 
-// Each car's last /check answer with its time and position, kept for offline use.
+// Each car's and home's last answer with its time, position and pickup day, kept for offline use.
 const SCHED_KEY = 'bb_sched';
 function _saveSchedCache() {
   const out = {};
-  for (const c of cars) {
-    const s = carSchedules[c.id];
-    if (s?._at) out[c.id] = { lat: c.lat, lon: c.lon, s };
+  for (const it of [...cars, ...homes]) {
+    const s = carSchedules[it.id] || homeSchedules[it.id];
+    if (s) out[it.id] = { lat: it.lat, lon: it.lon, day: it.collection_day, s };
   }
   _store(SCHED_KEY, JSON.stringify(out));
 }
 function loadSchedCache() {
   const saved = _readJSON(SCHED_KEY) || {};
-  for (const c of cars) {
-    const e = saved[c.id];
-    if (e && e.lat === c.lat && e.lon === c.lon && !carSchedules[c.id]) carSchedules[c.id] = e.s;
-  }
+  const fill = (items, store) => items.forEach(it => {
+    const e = saved[it.id];
+    if (e && e.lat === it.lat && e.lon === it.lon && e.day === it.collection_day && !store[it.id]) store[it.id] = e.s;
+  });
+  fill(cars, carSchedules);
+  fill(homes, homeSchedules);
 }
 
 // The user moved a car: save, show, and re-check it (the old spot's side and rules go; `side`: the new one).
@@ -212,7 +214,7 @@ itemMenu.addEventListener('click', async e => {
 function removeItem(item) {
   const isCar = cars.includes(item), list = () => isCar ? cars : homes;
   const scheds = isCar ? carSchedules : homeSchedules, i = list().indexOf(item), sched = scheds[item.id];
-  const show = () => { savePrefs(); if (isCar) updateCarMarkers(); else { updateHomeMarkers(); renderHomePanel(); } };
+  const show = () => { savePrefs(); _saveSchedCache(); if (isCar) updateCarMarkers(); else { updateHomeMarkers(); renderHomePanel(); } };
   list().splice(i, 1);
   delete scheds[item.id];
   show();
@@ -293,11 +295,11 @@ function _checkWords(car) {
   const sched = carSchedules[car.id], now = schedNow(sched);
   if (sched.covered === false) {
     const n = sched.nearby_street;
-    return { short: 'No data', long: n ? `No sweeping data here (nearest street: ${n.name}, ${n.m} m). Check the signs.`
-                                     : 'No sweeping data here. Check the signs.' };
+    return { short: 'No data', long: n ? `No data here · nearest: ${n.name}, ${n.m} m`
+                                     : 'No data here' };
   }
   const expired = _sweepEntries(car).some(e => BroomUrgency.unknownReason(e.code, now) === 'expired');
-  return { short: 'Check sign', long: expired ? `${noDatesText(_sweepEntries(car), now)}. Check the signs.` : 'Sweeping day: check the sign' };
+  return { short: 'Check sign', long: expired ? `Check sign · ${noDatesText(_sweepEntries(car), now)}` : 'Check sign' };
 }
 
 // When to move, in words: {short (a row), long (after "Move")}; null when nothing is due.
@@ -349,13 +351,11 @@ function _asOf(sched) {
   return day + BroomUrgency.clockText(at.min);
 }
 
-// An item page's section: a label over up to six lines (text or {text, cls, tag}), else
+// An item page's section: a label over up to six lines, else
 // "Loading..." or the error with Retry; `top`: HTML above the lines.
 function schedBlockHTML(id, header, lines, top = '', asOf = null) {
   const retry = '<button class="btn btn-tinted ce-btn-retry">Retry</button>';
-  const body = lines ? lines.slice(0, 6).map(l => typeof l === 'string' ? { text: l } : l)
-    .map(l => `<div class="ce-sched-item ${l.cls || ''}">${esc(l.text)}`
-      + (l.tag ? ` ${tagHTML(l.tag)}` : '') + '</div>').join('')
+  const body = lines ? lines.slice(0, 6).map(l => `<div>${esc(l)}</div>`).join('')
       + (loadFailed.has(id) && asOf ? `<div class="ce-error">${navigator.onLine ? 'Couldn’t update' : 'Offline'} · as of ${esc(asOf)} ${retry}</div>` : '')
     : loadFailed.has(id) ? `<div class="ce-error">Couldn’t load the schedule ${retry}</div>`
     : '<div class="muted">Loading…</div>';
@@ -398,46 +398,6 @@ function itemCard({ id, kind, color, name, urgency, words, addr, detail, retry =
     if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('ce-header')) { e.preventDefault(); focusItem(id); }
   });
   return entry;
-}
-
-// ── Chicago: was the car towed or relocated? The plate is sent only when asked ──
-const vehicleChecks = {};  // car id -> {busy} | {result} | {error}
-function vehicleHTML(car) {
-  if (regionAt(car.lat, car.lon) !== 'chicago') return '';
-  const c = vehicleChecks[car.id] || {};
-  let out = '';
-  if (c.busy) out = '<div class="muted">Checking…</div>';
-  else if (c.error) out = `<div class="ce-error">${esc(c.error)}</div>`;
-  else if (c.result) {
-    const rows = [...c.result.towed.map(t => `Towed ${_when(t.date)} to ${t.to}${t.phone ? ` (${t.phone})` : ''}`),
-                  ...c.result.relocated.map(r => `Moved ${_when(r.date)} to ${r.to}${r.reason ? ` (${r.reason})` : ''}`)];
-    out = rows.length ? rows.map(r => `<div class="ce-rule warn">${esc(r)}</div>`).join('')
-      : '<div>No tow or relocation in the last 90 days.</div>';
-  }
-  return `<div class="sec-label">Towed or moved?</div><div class="sec">
-    <label class="ce-field">License plate <input class="field ce-plate" maxlength="10" autocapitalize="characters"
-      autocomplete="off" spellcheck="false" value="${esc(car.plate || '')}" aria-label="License plate"></label>
-    <label class="ce-field">State <input class="field ce-plate-state" maxlength="2" autocapitalize="characters"
-      value="${esc(car.plate_state || 'IL')}" aria-label="Plate state"></label>
-    <button class="btn btn-tinted ce-btn-towed">Check the city’s records</button>${out}</div>`;
-}
-// "2026-11-10T14:23" (the city's local time) -> "Tue Nov 10, 2:23PM"; other text as is.
-function _when(iso) {
-  const p = BroomUrgency.parseIso(iso);
-  if (!p) return iso || '';
-  const day = BroomUrgency.dayLabel(p);
-  return p.min != null ? `${day}, ${BroomUrgency.clockText(p.min)}` : day;
-}
-async function checkVehicle(car) {
-  if (!car.plate) { showToast('Enter the license plate first', true); return; }
-  vehicleChecks[car.id] = { busy: true };
-  renderCarsPanel();
-  const q = new URLSearchParams({ plate: car.plate, state: car.plate_state || 'IL' });
-  try {
-    const res = await fetch('/api/vehicle?' + q);
-    vehicleChecks[car.id] = res.ok ? { result: await res.json() } : { error: await errorText(res, 'Couldn’t check.') };
-  } catch (_) { vehicleChecks[car.id] = { error: 'Couldn’t check.' }; }
-  renderCarsPanel();
 }
 
 // A side's sweeping as lines in the map card's words ("Tue, Thu 6–8AM").
@@ -498,8 +458,7 @@ function renderCarsPanel() {
       addr: addrText, retry: !sched && loadFailed.has(car.id),
       detail: `
         ${remindHTML()}${sweeping}${dataAgeHTML(sched)}
-        ${rulesBlockHTML(placeRules[car.id])}
-        ${vehicleHTML(car)}`,
+        ${rulesBlockHTML(placeRules[car.id])}`,
     });
 
     const addrEl = entry.querySelector('.ce-addr');
@@ -523,17 +482,6 @@ function renderCarsPanel() {
       renderCarsPanel();
       carsPanel.querySelector(`.car-entry[data-id="${CSS.escape(car.id)}"] [data-side="${car.side}"]`)?.focus();
     });
-    const plateIn = entry.querySelector('.ce-plate'), stateIn = entry.querySelector('.ce-plate-state');
-    plateIn?.addEventListener('change', () => {
-      car.plate = plateIn.value.toUpperCase().replace(/[^A-Z0-9 -]/g, '').trim() || undefined;
-      savePrefs();
-    });
-    stateIn?.addEventListener('change', () => {
-      const v = stateIn.value.toUpperCase().replace(/[^A-Z]/g, '');
-      car.plate_state = v.length === 2 ? v : undefined;
-      savePrefs();
-    });
-    entry.querySelector('.ce-btn-towed')?.addEventListener('click', () => checkVehicle(car));
 
     itemList.insertBefore(entry, firstHome);
   }
@@ -542,7 +490,7 @@ function renderCarsPanel() {
   updateSavedSummary();
 }
 
-// Weather alerts that change where to park: one fetch per region with a saved item.
+// Weather alerts that change where to park: one fetch per region with a saved item, near it (~1 km).
 let placeAlerts = [];
 async function loadAlerts() {
   const byRegion = new Map();
@@ -552,7 +500,7 @@ async function loadAlerts() {
   }
   const got = await Promise.all([...byRegion].map(async ([region, it]) => {
     try {
-      const res = await fetch('/api/alerts?' + new URLSearchParams({ lat: it.lat, lon: it.lon, region }));
+      const res = await fetch('/api/alerts?' + new URLSearchParams({ lat: it.lat.toFixed(2), lon: it.lon.toFixed(2), region }));
       return res.ok ? (await res.json()).alerts.map(a => ({ ...a, region })) : [];
     } catch (_) { return []; }
   }));
@@ -571,8 +519,7 @@ function _alertUntil(a) {
 function _alertsHTML() {
   return placeAlerts.map(a => {
     const when = _alertUntil(a);
-    return `<div class="alert-line"><span class="urg-tomorrow">${icon('alert')}</span> <span><b>${esc(a.title)}</b>${esc(when)}`
-         + (a.detail ? `<br><small>${esc(a.detail)}</small>` : '') + '</span></div>';
+    return `<div class="alert-line"><span class="urg-tomorrow">${icon('alert')}</span> <span><b>${esc(a.title)}</b>${esc(when)}</span></div>`;
   }).join('');
 }
 

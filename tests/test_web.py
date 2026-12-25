@@ -84,10 +84,10 @@ def test_offline_cache_name_follows_the_page_and_manifest(tmp_path, monkeypatch)
     for f in ("styles.css", "index.html", *web._SHELL_FILES):
         (tmp_path / f).write_text(f)
     monkeypatch.setattr(web, "_FRONTEND", tmp_path)
-    assets, shell = web._asset_version(), web._shell_version()
+    assets, shell = web._asset_url("js/app.js"), web._shell_version()
     for f in ("index.html", "manifest.json"):
         (tmp_path / f).write_text("changed " + f)
-        assert web._asset_version() == assets and web._shell_version() != shell
+        assert web._asset_url("js/app.js") == assets and web._shell_version() != shell
         shell = web._shell_version()
 
 
@@ -158,9 +158,27 @@ def test_layer_archives_are_immutable_only_under_the_hash_in_their_name():
 
 def test_map_layers_are_immutable_only_under_their_own_hash():
     path = "/layers/bay_area/parking.geojson"
-    v = web._layer_version(path)
+    v = web._current_version(path)
     assert v and web.cache_control(path, v) == "public, max-age=31536000, immutable"
-    assert web.cache_control(path, web.asset_version()) == "no-cache"
+    assert web.cache_control(path, web._current_version("/js/app.js")) == "no-cache"
+
+
+@pytest.mark.parametrize("path", ["/../README.md", "/js/../../README.md", "/" + "a" * 300])
+def test_version_lookup_stays_inside_the_frontend(path):
+    assert web._current_version(path) is None
+
+
+def test_a_file_replaced_by_a_deploy_is_not_kept_under_its_old_version(tmp_path, monkeypatch):
+    """The old process still runs while the checkout changes; other files keep their URLs."""
+    (tmp_path / "js").mkdir()
+    for f in ("app.js", "map.js"):
+        (tmp_path / "js" / f).write_text(f)
+    monkeypatch.setattr(web, "_FRONTEND", tmp_path)
+    old, other = web._current_version("/js/app.js"), web._current_version("/js/map.js")
+    assert "immutable" in web.cache_control("/js/app.js", old)
+    (tmp_path / "js" / "app.js").write_text("app.js, next release")
+    assert web.cache_control("/js/app.js", old) == "no-cache"
+    assert web._current_version("/js/map.js") == other
 
 
 def test_closures_are_cached_a_minute_and_revalidated(app_client):

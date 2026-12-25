@@ -131,6 +131,7 @@ def test_reminders_the_evening_before_and_an_hour_before():
         "title": "Move Civic",
         "body": "Tomorrow 8AM–10AM · 1 Oak St, Alameda, North side",
         "tag": "sweep-c1-20261202-even-480@broombuster",
+        "item": "c1",
     }
     assert key == msg["tag"] + "-43200"
     assert ttl == (_at(2, 10) - _at(1, 20, 5)).total_seconds()
@@ -159,6 +160,7 @@ def test_trash_reminder_the_evening_before(monkeypatch):
     start = datetime.datetime(2026, 12, 2, tzinfo=LA)
     pk = calfeed.Pickup(
         "trash-h1-20261202@broombuster",
+        "h1",
         "Home",
         start.date(),
         start,
@@ -171,6 +173,36 @@ def test_trash_reminder_the_evening_before(monkeypatch):
         "title": "Take out the trash",
         "body": "Tomorrow · Garbage, Recycling · 1 Oak St, Alameda",
         "tag": pk.uid,
+        "item": "h1",
     }
     assert key == pk.uid + "-18000" and ttl == 17 * 3600
     assert _due(_at(1, 18, 59), _at(1, 19), trash_evening=None) == []
+
+
+def test_a_failed_send_is_retried_and_one_account_stops_no_other(monkeypatch):
+    subs = [{"endpoint": f"https://web.push.apple.com/{x}", "notify": None} for x in "ab"]
+    broken = {"cars": [{"id": "c0"}]}
+    accounts = [("a0", broken, subs[:1]), ("a1", PREFS, subs)]
+    monkeypatch.setattr(auth, "push_targets", lambda: accounts)
+    claims = set()
+    monkeypatch.setattr(
+        auth,
+        "claim_push",
+        lambda acct, key: (acct, key) not in claims and not claims.add((acct, key)),
+    )
+    monkeypatch.setattr(auth, "release_push", lambda acct, key: claims.discard((acct, key)))
+    sent, down = [], {"https://web.push.apple.com/a"}
+
+    def deliver(sub, message, ttl):
+        ok = sub["endpoint"] not in down
+        sent.append((sub["endpoint"][-1], ok))
+        return ok
+
+    monkeypatch.setattr(push, "deliver", deliver)
+    for minute in (1, 2, 3):
+        if minute == 3:
+            down.clear()
+        push.run_once(lambda lat, lon: SPOT, _at(1, 20, minute))
+    push.run_once(lambda lat, lon: SPOT, _at(1, 20, 4))
+    # b gets it once; a is tried each minute until it goes through.
+    assert sent == [("a", False), ("b", True), ("a", False), ("a", True)]

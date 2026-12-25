@@ -14,35 +14,10 @@ mkdir -p "$HOME/.cache/uv"   # writable for the update service (missing paths ar
 # Sign-in settings (secrets): created once, edited by hand.
 [ -f .env ] || install -m 600 .env.example .env
 
-# The service can write only its state directory, so a BB_DB in .env must point there.
-STATE=/var/lib/broombuster
-if grep -q '^BB_DB=' .env; then
-  db="$(sed -n 's/^BB_DB=//p' .env | tail -n 1)"
-  db="${db%\"}" db="${db#\"}"
-  case "$db" in
-    *..*) echo ".env: BB_DB=$db must not contain '..'" >&2; exit 1 ;;
-    "$STATE"/?*) ;;
-    *) echo ".env: BB_DB=$db must be under $STATE/ (or remove the line)" >&2; exit 1 ;;
-  esac
-else
-  db="$STATE/users.sqlite"
-fi
-
-# Move the account database out of data/ (read-only to the service) before the new unit runs.
-if [ -e data/users.sqlite ] && sudo test -e "$db"; then
-  echo "Both data/users.sqlite and $db exist: keep one (move the other away), then rerun." >&2
+# The service can write only /var/lib/broombuster, so a BB_DB in .env must point there.
+if grep '^BB_DB=' .env | grep -Evq '^BB_DB="?/var/lib/broombuster/[^/.][^/]*$'; then
+  echo ".env: BB_DB must be under /var/lib/broombuster/ (or remove the line)" >&2
   exit 1
-fi
-if [ -e data/users.sqlite ]; then
-  sudo systemctl stop broombuster 2>/dev/null || true
-  if [ -e data/users.sqlite-journal ] || [ -e data/users.sqlite-wal ]; then
-    echo "data/users.sqlite-journal or -wal exists: start and stop broombuster once, then rerun." >&2
-    exit 1
-  fi
-  sudo install -d -o "$(id -un)" -m 700 "$(dirname "$db")"
-  sudo install -o "$(id -un)" -m 600 data/users.sqlite "$db"
-  mv data/users.sqlite data/users.sqlite.bak
-  echo "Moved data/users.sqlite to $db (old copy: data/users.sqlite.bak)"
 fi
 
 for unit in broombuster.service broombuster-update.service broombuster-update.timer; do

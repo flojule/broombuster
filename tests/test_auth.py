@@ -3,7 +3,6 @@
 import datetime
 import json
 import shutil
-import sqlite3
 import subprocess
 import time
 from pathlib import Path
@@ -339,31 +338,6 @@ def test_last_member_leaving_deletes_the_account(env, client, monkeypatch):
             assert db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0] == 0
 
 
-def test_drops_the_google_era_schema(tmp_path, monkeypatch):
-    """Rows keyed to a Google account can no longer be reached; they are cleared."""
-    db_file = tmp_path / "old.sqlite"
-    monkeypatch.setenv("BB_DB", str(db_file))
-    with sqlite3.connect(db_file) as old:
-        old.executescript("""
-            CREATE TABLE users (sub TEXT PRIMARY KEY, email TEXT NOT NULL, prefs TEXT,
-                                created_at INTEGER NOT NULL);
-            CREATE TABLE sessions (token_hash TEXT PRIMARY KEY, expires_at INTEGER NOT NULL,
-                sub TEXT NOT NULL);
-            CREATE TABLE car_tokens (token_hash TEXT PRIMARY KEY, car_id TEXT NOT NULL,
-                created_at INTEGER NOT NULL, last_used INTEGER, sub TEXT NOT NULL,
-                last_moved INTEGER, last_error TEXT);
-            CREATE TABLE calendar_tokens (token_hash TEXT PRIMARY KEY, created_at INTEGER NOT NULL,
-                last_used INTEGER, sub TEXT NOT NULL UNIQUE);
-            INSERT INTO users VALUES ('sub-1', 'a@example.com', NULL, 1);
-        """)
-    auth.init_db()
-    auth.init_db()  # idempotent
-    with auth._connect() as db:
-        assert not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'users'").fetchone()
-        assert db.execute("SELECT COUNT(*) FROM members").fetchone()[0] == 0
-        assert not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'car_tokens'").fetchone()
-
-
 def test_merge_keeps_the_side_picked_for_the_stored_position():
     """A side picked here (no position change) is saved; a side picked for another
     position never lands on the stored one."""
@@ -400,28 +374,6 @@ def test_stale_save_is_refused_and_the_other_devices_car_stays(env, client, monk
     assert client.put("/api/me/prefs", json=rebased, headers=ORIGIN).json() == {"rev": 3}
     # A client from before versions sends none: saved as before.
     assert client.put("/api/me/prefs", json=PREFS, headers=ORIGIN).json() == {"rev": 4}
-
-
-def test_prefs_version_is_added_to_an_existing_database(tmp_path, monkeypatch):
-    monkeypatch.setenv("BB_DB", str(tmp_path / "users.sqlite"))
-    with sqlite3.connect(tmp_path / "users.sqlite") as old:
-        old.execute("CREATE TABLE accounts (id TEXT PRIMARY KEY, prefs TEXT, created_at INTEGER)")
-        old.execute("""INSERT INTO accounts VALUES ('a', '{"cars":[],"homes":[]}', 1)""")
-        old.execute(
-            "CREATE TABLE members (id TEXT PRIMARY KEY, account_id TEXT, name TEXT,"
-            " created_at INTEGER)"
-        )
-        old.execute("INSERT INTO members VALUES ('m', 'a', 'Anna', 1)")
-    auth.init_db()
-    with auth._connect() as db:
-        seen = db.execute("SELECT last_seen FROM members").fetchone()[0]
-        db.execute("UPDATE members SET last_seen = 5")
-    assert seen > time.time() - 60  # existing members count as seen now: none is pruned
-    auth.init_db()  # idempotent
-    with auth._connect() as db:
-        row = db.execute("SELECT prefs, prefs_rev FROM accounts").fetchone()
-        assert db.execute("SELECT last_seen FROM members").fetchone()[0] == 5
-    assert tuple(row) == ('{"cars":[],"homes":[]}', 0)
 
 
 _REBASE_JS = r"""

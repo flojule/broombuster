@@ -26,14 +26,13 @@ function _collectionDayHTML(h) {
 function homeScheduleHTML(h, sched) {
   const id = h.id;
   const fmt = iso => BroomUrgency.dayLabel(BroomUrgency.parseIso(iso));
+  const asOf = sched?._at ? _asOf(sched) : null;
   const lines = sched && _nextPickups(sched).map(([stream, iso]) => `${stream}: ${fmt(iso)}`);
   if (sched?.trash_kind === 'weekly') {  // one row: the day picker, then the next pickups
-    const note = h.collection_day != null && sched.city === 'berkeley' ? 'On sweeping days, carts go on the parking strip.' : '';
-    return schedBlockHTML(id, '', lines?.length ? lines : [], _collectionDayHTML(h))
-      + (note ? `<p class="note">${esc(note)}</p>` : '');
+    return schedBlockHTML(id, '', lines?.length ? lines : [], _collectionDayHTML(h), asOf);
   }
-  if (sched && !lines.length) return schedBlockHTML(id, 'Trash day', ['No collection info for this address.']);
-  return schedBlockHTML(id, 'Trash day', lines);
+  if (sched && !lines.length) return schedBlockHTML(id, 'Trash day', ['No collection info'], '', asOf);
+  return schedBlockHTML(id, 'Trash day', lines, '', asOf);
 }
 
 function abbreviate(s) {
@@ -62,6 +61,7 @@ function renderHomePanel() {
     entry.querySelector('.ce-collection-day')?.addEventListener('change', e => {
       const v = e.target.value;
       if (v === '') delete h.collection_day; else h.collection_day = Number(v);
+      homeSchedules[h.id] = { ...sched, pickups: {} };  // the old day's dates
       savePrefs();
       checkHome(h.id);
     });
@@ -105,6 +105,7 @@ function moveHome(id, lat, lon) {
 
 // A home was added or moved: save, show, and look up its pickup days.
 function homeChanged(h) {
+  delete homeSchedules[h.id];
   savePrefs();
   updateHomeMarkers();
   renderHomePanel();
