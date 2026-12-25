@@ -398,46 +398,6 @@ function itemCard({ id, kind, color, name, urgency, words, addr, detail, retry =
   return entry;
 }
 
-// ── Chicago: was the car towed or relocated? The plate is sent only when asked ──
-const vehicleChecks = {};  // car id -> {busy} | {result} | {error}
-function vehicleHTML(car) {
-  if (regionAt(car.lat, car.lon) !== 'chicago') return '';
-  const c = vehicleChecks[car.id] || {};
-  let out = '';
-  if (c.busy) out = '<div class="muted">Checking…</div>';
-  else if (c.error) out = `<div class="ce-error">${esc(c.error)}</div>`;
-  else if (c.result) {
-    const rows = [...c.result.towed.map(t => `Towed ${_when(t.date)} to ${t.to}${t.phone ? ` (${t.phone})` : ''}`),
-                  ...c.result.relocated.map(r => `Moved ${_when(r.date)} to ${r.to}${r.reason ? ` (${r.reason})` : ''}`)];
-    out = rows.length ? rows.map(r => `<div class="ce-rule warn">${esc(r)}</div>`).join('')
-      : '<div>No tow or relocation in the last 90 days.</div>';
-  }
-  return `<div class="sec-label">Towed or moved?</div><div class="sec">
-    <label class="ce-field">License plate <input class="field ce-plate" maxlength="10" autocapitalize="characters"
-      autocomplete="off" spellcheck="false" value="${esc(car.plate || '')}" aria-label="License plate"></label>
-    <label class="ce-field">State <input class="field ce-plate-state" maxlength="2" autocapitalize="characters"
-      value="${esc(car.plate_state || 'IL')}" aria-label="Plate state"></label>
-    <button class="btn btn-tinted ce-btn-towed">Check the city’s records</button>${out}</div>`;
-}
-// "2026-11-10T14:23" (the city's local time) -> "Tue Nov 10, 2:23PM"; other text as is.
-function _when(iso) {
-  const p = BroomUrgency.parseIso(iso);
-  if (!p) return iso || '';
-  const day = BroomUrgency.dayLabel(p);
-  return p.min != null ? `${day}, ${BroomUrgency.clockText(p.min)}` : day;
-}
-async function checkVehicle(car) {
-  if (!car.plate) { showToast('Enter the license plate first', true); return; }
-  vehicleChecks[car.id] = { busy: true };
-  renderCarsPanel();
-  const q = new URLSearchParams({ plate: car.plate, state: car.plate_state || 'IL' });
-  try {
-    const res = await fetch('/api/vehicle?' + q);
-    vehicleChecks[car.id] = res.ok ? { result: await res.json() } : { error: await errorText(res, 'Couldn’t check.') };
-  } catch (_) { vehicleChecks[car.id] = { error: 'Couldn’t check.' }; }
-  renderCarsPanel();
-}
-
 // A side's sweeping as lines in the map card's words ("Tue, Thu 6–8AM").
 function _sideLines(entries, now) {
   const ls = sourceLines(entries, now).map(l => `${l.days} ${l.time}`.trim());
@@ -496,8 +456,7 @@ function renderCarsPanel() {
       addr: addrText, retry: !sched && loadFailed.has(car.id),
       detail: `
         ${remindHTML()}${sweeping}${dataAgeHTML(sched)}
-        ${rulesBlockHTML(placeRules[car.id])}
-        ${vehicleHTML(car)}`,
+        ${rulesBlockHTML(placeRules[car.id])}`,
     });
 
     const addrEl = entry.querySelector('.ce-addr');
@@ -521,17 +480,6 @@ function renderCarsPanel() {
       renderCarsPanel();
       carsPanel.querySelector(`.car-entry[data-id="${CSS.escape(car.id)}"] [data-side="${car.side}"]`)?.focus();
     });
-    const plateIn = entry.querySelector('.ce-plate'), stateIn = entry.querySelector('.ce-plate-state');
-    plateIn?.addEventListener('change', () => {
-      car.plate = plateIn.value.toUpperCase().replace(/[^A-Z0-9 -]/g, '').trim() || undefined;
-      savePrefs();
-    });
-    stateIn?.addEventListener('change', () => {
-      const v = stateIn.value.toUpperCase().replace(/[^A-Z]/g, '');
-      car.plate_state = v.length === 2 ? v : undefined;
-      savePrefs();
-    });
-    entry.querySelector('.ce-btn-towed')?.addEventListener('click', () => checkVehicle(car));
 
     itemList.insertBefore(entry, firstHome);
   }
@@ -540,7 +488,7 @@ function renderCarsPanel() {
   updateSavedSummary();
 }
 
-// Weather alerts that change where to park: one fetch per region with a saved item.
+// Weather alerts that change where to park: one fetch per region with a saved item, near it (~1 km).
 let placeAlerts = [];
 async function loadAlerts() {
   const byRegion = new Map();
@@ -550,7 +498,7 @@ async function loadAlerts() {
   }
   const got = await Promise.all([...byRegion].map(async ([region, it]) => {
     try {
-      const res = await fetch('/api/alerts?' + new URLSearchParams({ lat: it.lat, lon: it.lon, region }));
+      const res = await fetch('/api/alerts?' + new URLSearchParams({ lat: it.lat.toFixed(2), lon: it.lon.toFixed(2), region }));
       return res.ok ? (await res.json()).alerts.map(a => ({ ...a, region })) : [];
     } catch (_) { return []; }
   }));

@@ -41,7 +41,6 @@ A failed source means "nothing known", never an error. Results are cached in mem
 | OpenFreeMap | Basemap | Browser |
 | Nominatim (OpenStreetMap) | Address search, both ways; 1 request/s | `gps.py` |
 | DataSF, Oakland ArcGIS, 511.org (`BB_511_API_KEY`) | Closures | `feeds.py` |
-| Chicago Data Portal | Towed and relocated cars | `feeds.py` |
 | weather.gov | Red Flag, snow and flood alerts | `alerts.py` |
 | Recollect | Oakland trash days | `trash.py` |
 | Apple, Google, Mozilla, Microsoft push | Reminders | `push.py` |

@@ -436,7 +436,6 @@
     .car-entry.selected .ce-row-retry { display: none; }  /* the page's section has its own */
     /* A setting inside a section (the home's collection day): label left, control right. */
     .ce-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--tap); }
-    .ce-field input.field { width: 8.5em; text-transform: uppercase; }
     .alert-line { flex-basis: 100%; font-weight: 400; display: flex; gap: 6px; align-items: flex-start; margin-top: 6px; font-size: var(--fs-sm); line-height: 1.35; }
     .alert-line small { color: var(--muted); }
     /* Rules at a car (permit area, meter, closure): one line each, the source in grey. */

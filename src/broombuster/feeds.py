@@ -1,7 +1,6 @@
 """Live third-party feeds: street closures, refreshed in a background thread (requests
-read the last snapshot); Chicago's towed and relocated vehicles and permit zones by
-address, fetched on demand behind a small TTL cache (failures are cached briefly so an
-outage is not hammered).
+read the last snapshot), and the small TTL cache other feeds share (failures are cached
+briefly so an outage is not hammered); Chicago's permit zones by address.
 
 Every feed is best effort: a failure answers "nothing known", never an error.
 """
@@ -385,76 +384,6 @@ def _when(start: str, end: str, region_key: str) -> str:
     if b.date() == a.date():
         return f"{day}, {hm(a)}–{hm(b)}"
     return f"{day} {hm(a)} to {b:%a %b} {b.day} {hm(b)}"
-
-
-# -- Chicago: towed and relocated vehicles
-
-
-def _plate(plate: str) -> str:
-    return "".join(ch for ch in plate.upper() if ch.isalnum())
-
-
-def chicago_vehicle(plate: str, state: str = "IL") -> dict | None:
-    """Recent tows and relocations of a plate in Chicago (last 90 days), or None when
-    the portal could not answer. The plate is only kept in this short cache."""
-    p, st = _plate(plate), state.upper()
-    if not (len(st) == 2 and st.isalpha()):
-        raise ValueError(f"bad state {state!r}")
-    if not p:
-        return {"towed": [], "relocated": []}
-
-    def fetch():
-        since = (
-            datetime.datetime.now(datetime.UTC).date() - datetime.timedelta(days=90)
-        ).isoformat()
-        towed = get_json(
-            "https://data.cityofchicago.org/resource/ygr5-vcbg.json",
-            **{
-                "$where": f"plate = '{p}' AND state = '{st}' AND tow_date >= '{since}'",
-                "$order": "tow_date DESC",
-                "$limit": 5,
-            },
-        )
-        moved = get_json(
-            "https://data.cityofchicago.org/resource/5k2z-suxx.json",
-            **{
-                "$where": f"plate = '{p}' AND state = '{st}' AND relocated_date >= '{since}'",
-                "$order": "relocated_date DESC",
-                "$limit": 5,
-            },
-        )
-        if towed is None or moved is None:
-            return None
-        return {
-            "towed": [
-                {
-                    "date": str(t.get("tow_date") or "")[:10],
-                    "to": t.get("towed_to_address") or "",
-                    "phone": t.get("tow_facility_phone") or "",
-                }
-                for t in towed
-            ],
-            "relocated": [
-                {
-                    "date": str(m.get("relocated_date") or "")[:16],
-                    "to": " ".join(
-                        str(m.get(k) or "")
-                        for k in (
-                            "relocated_to_address_number",
-                            "relocated_to_direction",
-                            "relocated_to_street_name",
-                        )
-                    ).strip(),
-                    "reason": m.get("relocated_reason") or "",
-                }
-                for m in moved
-            ],
-        }
-
-    try:
-        return cache.get(("chicago_vehicle", p, st), 10 * 60, fetch)
-    except net.Busy:
-        return None
 
 
 # -- Chicago: permit zones by address

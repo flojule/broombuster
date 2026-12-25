@@ -1,4 +1,4 @@
-"""Live feeds (closures, Chicago vehicles and permit zones), Nearby, alerts and the
+"""Live feeds (closures, Chicago permit zones), Nearby, alerts and the
 calendar feed. No network: every fetch is monkeypatched."""
 
 import datetime
@@ -256,46 +256,15 @@ def test_ttl_cache_waiter_gives_up_with_the_failure_result():
         assert owner.result() == "v"
 
 
-def test_chicago_vehicle(monkeypatch):
-    seen = []
-
-    def get_json(url, **params):
-        seen.append(params["$where"])
-        if "ygr5" in url:
-            return [
-                {
-                    "tow_date": "2026-10-17T00:00:00",
-                    "towed_to_address": "10300 S. Doty",
-                    "tow_facility_phone": "(773) 568-8495",
-                }
-            ]
-        return []
-
-    monkeypatch.setattr(feeds, "get_json", get_json)
-    got = feeds.chicago_vehicle("ab-12'3; drop", "il")
-    tow = {"date": "2026-10-17", "to": "10300 S. Doty", "phone": "(773) 568-8495"}
-    assert got == {"towed": [tow], "relocated": []}
-    assert all("plate = 'AB123DROP' AND state = 'IL'" in w for w in seen)  # sanitised
-    feeds.cache.clear()
-    monkeypatch.setattr(feeds, "get_json", lambda url, **p: None)
-    assert feeds.chicago_vehicle("AB123") is None
-
-
-def test_busy_portal_is_nothing_known_not_an_outage(monkeypatch):
-    """With every slot to the portal taken, a lookup answers None at once, uncached."""
+def test_busy_service_is_nothing_known_not_an_outage(monkeypatch):
+    """With every slot to the service taken, a lookup answers nothing at once, uncached."""
     feeds.cache.clear()
     full = threading.BoundedSemaphore(1)
     full.acquire()
-    monkeypatch.setitem(net._slots, "data.cityofchicago.org", full)
+    monkeypatch.setitem(net._slots, "api.weather.gov", full)
     monkeypatch.setattr(net.session, "get", lambda *a, **k: pytest.fail("sent while busy"))
-    assert feeds.chicago_vehicle("AB123") is None
+    assert alerts.at(37.87, -122.27) == []
     assert not feeds.cache._data
-
-
-def test_vehicle_endpoint(app_client, monkeypatch):
-    monkeypatch.setattr(feeds, "chicago_vehicle", lambda plate, state: None)
-    assert app_client.get("/api/vehicle", params={"plate": "AB123"}).status_code == 503
-    assert app_client.get("/api/vehicle", params={"plate": "A'B"}).status_code == 422
 
 
 def test_chicago_permit_zone(monkeypatch):

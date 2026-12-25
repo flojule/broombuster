@@ -52,19 +52,18 @@
 <rect class="e" x="972" y="170" width="164" height="64" rx="8"/>
 <text class="t" x="986" y="194">Nominatim</text>
 <text class="s" x="986" y="215">Address to point, back</text>
-<rect class="e" x="972" y="254" width="164" height="142" rx="8"/>
+<rect class="e" x="972" y="254" width="164" height="126" rx="8"/>
 <text class="t" x="986" y="278">Live feeds</text>
 <text class="s" x="986" y="299">Closures: SF, Oakland,</text>
 <text class="s" x="986" y="317">511.org</text>
 <text class="s" x="986" y="335">Weather alerts: NWS</text>
-<text class="s" x="986" y="353">Tows: Chicago</text>
-<text class="s" x="986" y="371">Trash: Recollect</text>
+<text class="s" x="986" y="353">Trash: Recollect</text>
 <polyline class="a" points="879,118 969,118" marker-end="url(#bb-tip)"/>
 <text class="l" x="926" y="109" text-anchor="middle">encrypted</text>
 <polyline class="a" points="879,202 969,202" marker-end="url(#bb-tip)"/>
 <text class="l" x="924" y="193" text-anchor="middle">1 req/s</text>
-<polyline class="a" points="879,226 924,226 924,325 969,325" marker-end="url(#bb-tip)"/>
-<text class="l" x="932" y="250" text-anchor="start">cached</text>
+<polyline class="a" points="879,226 924,226 924,317 969,317" marker-end="url(#bb-tip)"/>
+<text class="l" x="928" y="250" text-anchor="start">cached</text>
 <polyline class="a d" points="1054,86 1054,30 137,30 137,93" marker-end="url(#bb-tip)"/>
 <text class="l" x="350" y="22" text-anchor="middle">notification: Move the car</text>
 <line class="r" x1="24" x2="1136" y1="428" y2="428"/>
