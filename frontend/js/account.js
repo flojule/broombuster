@@ -218,7 +218,7 @@ function _deleteAccountItem() {
   const shared = family.length > 1;
   return _menuItem(shared ? 'Leave account' : 'Delete account', async () => {
     const ok = shared
-      ? await askConfirm('Leave this account?', 'You lose access to its cars and homes. The others keep them.', 'Leave')
+      ? await askConfirm('Leave this account?', `You lose access to its cars and homes. The others keep them${calendarOn ? ', but need a new calendar link' : ''}.`, 'Leave')
       : await askConfirm('Delete your account?', 'Its saved cars and homes are deleted too. This can’t be undone.', 'Delete');
     if (!ok) return;
     _syncTimer = null;

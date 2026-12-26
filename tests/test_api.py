@@ -96,6 +96,12 @@ def test_check_takes_json_numbers_only(client, path, lat):
     assert resp.status_code == 422, resp.text
 
 
+def test_a_refusal_echoes_a_lone_surrogate(client):
+    body = r'{"lat": "\ud800", "lon": -122.27}'
+    resp = client.post("/api/check", content=body, headers={"content-type": "application/json"})
+    assert resp.status_code == 422, resp.text
+
+
 @pytest.mark.parametrize("lat,lon", [(-90, -180), (90, -122.27), (0, 0), (37.5, -123.5)])
 def test_points_outside_the_region_have_no_street_or_rules(client, lat, lon):
     data = _check(client, {"lat": lat, "lon": lon, "region": "bay_area"})

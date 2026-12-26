@@ -358,11 +358,11 @@ def push_unsubscribe(body: PushEndpoint, user=Depends(auth.signed_in_mutation)):
 @app.exception_handler(RequestValidationError)
 async def _validation_error(request: Request, exc: RequestValidationError):
     detail = jsonable_encoder(exc.errors())
-    for e in detail:  # NaN and Infinity are not JSON: echoed as text
+    for e in detail:  # NaN, Infinity and lone surrogates are not JSON: echoed as ASCII text
         try:
-            json.dumps(e.get("input"), allow_nan=False)
+            json.dumps(e.get("input"), allow_nan=False, ensure_ascii=False).encode()
         except ValueError:
-            e["input"] = str(e["input"])
+            e["input"] = ascii(e["input"])
     return JSONResponse({"detail": detail}, 422)
 
 
