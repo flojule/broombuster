@@ -310,14 +310,21 @@ def test_invites_are_capped_per_account(env, client, monkeypatch):
     assert client.post("/api/me/invite").status_code == 403
 
 
-def test_leaving_keeps_the_account_for_others(env, client, monkeypatch):
+def test_leaving_keeps_the_account_for_others(env, client, monkeypatch, app_client):
     _register(client, monkeypatch, "Anna", _cid("cred-a"))
     client.put("/api/me/prefs", json=PREFS, headers=ORIGIN)
     token = _invite_token(client)
     client.cookies.clear()
     _register(client, monkeypatch, "Ben", _cid("cred-b"), invite=token)
 
+    feed = client.post("/api/me/calendar", headers=ORIGIN).json()["url"].removeprefix(BASE)
+    kept = _invite_token(client)
+    assert app_client.get(feed).status_code == 200
     assert client.delete("/api/me", headers=ORIGIN).status_code == 204  # Ben leaves
+    client.cookies.clear()
+    # The links Ben holds are dead.
+    assert app_client.get(feed).status_code == 404
+    assert _register(client, monkeypatch, "Ben", _cid("cred-c"), invite=kept).status_code == 400
     client.cookies.clear()
     _login(client, monkeypatch, _cid("cred-a"))
     me = client.get("/api/me").json()
@@ -566,7 +573,7 @@ def test_push_subscription_reminders_and_expiry(env, client, monkeypatch):
         "post",
         lambda url, **kw: (
             sent.append((url, kw["headers"]))
-            or SimpleNamespace(status_code=status[0], ok=status[0] < 300, text="")
+            or SimpleNamespace(status_code=status[0], ok=status[0] < 300, close=lambda: None)
         ),
     )
     sub = {"endpoint": APPLE, "keys": _push_keys(), "expirationTime": None}

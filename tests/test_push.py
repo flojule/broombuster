@@ -3,8 +3,10 @@ checks, and which reminders are due when."""
 
 import base64
 import datetime
+import http.server
 import json
 import os
+import threading
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -99,10 +101,49 @@ def test_vapid_header_verifies_and_the_key_is_kept(monkeypatch, tmp_path):
         ("http://web.push.apple.com/QGuk", False),
         ("https://web.push.apple.com.evil.example/x", False),
         ("https://localhost/x", False),
+        ("https://evil.example\\@web.push.apple.com/x", False),  # requests goes to evil.example
+        ("https://evil.example@web.push.apple.com/x", False),
+        ("https://web.push.apple.com:8443/x", False),
+        ("https://[::1", False),
     ],
 )
 def test_only_known_push_services(url, ok):
     assert push.allowed_endpoint(url) is ok
+
+
+def test_redirects_are_not_followed_and_unknown_services_get_nothing(monkeypatch):
+    hits, dropped = [], []
+
+    class Service(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            hits.append(self.path)
+            self.send_response(302)
+            self.send_header("Location", "/internal")
+            self.end_headers()
+
+        do_GET = do_POST
+
+        def log_message(self, *args):
+            pass
+
+    key = ec.generate_private_key(ec.SECP256R1()).public_key()
+    monkeypatch.setattr(push, "_vapid", lambda *a: "vapid")
+    monkeypatch.setattr(auth, "delete_push_sub", dropped.append)
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Service) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{server.server_port}/push"
+        sub = {
+            "endpoint": url,
+            "p256dh": push._b64e(push._point(key)),
+            "auth": push._b64e(b"0" * 16),
+        }
+        push.deliver(sub, {}, 60)
+        assert (hits, dropped) == ([], [url])  # stored earlier: never contacted, deleted
+        monkeypatch.setattr(push, "allowed_endpoint", lambda url: True)
+        push.deliver(sub, {}, 60)
+        server.shutdown()
+    assert hits == ["/push"]
 
 
 # A car on a street swept Wednesdays 8-10AM and, on its odd side, all day Thursdays.

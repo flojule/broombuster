@@ -11,6 +11,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import secrets
 import threading
 import time
@@ -99,10 +100,13 @@ def public_key() -> str:
     return _b64e(_point(_private_key().public_key()))
 
 
+# A lower-case host, no user, port or backslash: URL parsers then agree on where it goes.
+_ENDPOINT = re.compile(r"https://([a-z0-9.-]+)/[!-\[\]-~]*")
+
+
 def allowed_endpoint(url: str) -> bool:
-    u = urlsplit(url)
-    host = u.hostname or ""
-    return u.scheme == "https" and any(host == h or host.endswith("." + h) for h in PUSH_HOSTS)
+    m = _ENDPOINT.fullmatch(url)
+    return bool(m) and any(m[1] == h or m[1].endswith("." + h) for h in PUSH_HOSTS)
 
 
 def valid_keys(p256dh: str, auth_secret: str) -> bool:
@@ -157,8 +161,13 @@ def _vapid(endpoint: str, now: float) -> str:
 
 def deliver(sub, message: dict, ttl: int) -> bool:
     """Send one message to one subscription; a subscription the service no longer knows
-    (404, 410) is deleted. Failures are logged, not raised; False: worth another try."""
+    (404, 410) is deleted. Failures are logged, not raised; False: worth another try.
+    Redirects are not followed and the reply's body is not read."""
     endpoint = sub["endpoint"]
+    if not allowed_endpoint(endpoint):
+        auth.delete_push_sub(endpoint)
+        log.warning("push subscription at an unknown service: deleted")
+        return True
     host = urlsplit(endpoint).hostname
     body = encrypt(json.dumps(message).encode(), sub["p256dh"], sub["auth"])
     headers = {
@@ -169,7 +178,15 @@ def deliver(sub, message: dict, ttl: int) -> bool:
         "Urgency": "high",
     }
     try:
-        r = net.session.post(endpoint, data=body, headers=headers, timeout=TIMEOUT_S)
+        r = net.session.post(
+            endpoint,
+            data=body,
+            headers=headers,
+            timeout=TIMEOUT_S,
+            allow_redirects=False,
+            stream=True,
+        )
+        r.close()
     except requests.RequestException as e:
         log.warning("push to %s failed: %s", host, e)
         return False
@@ -177,7 +194,7 @@ def deliver(sub, message: dict, ttl: int) -> bool:
         auth.delete_push_sub(endpoint)
         log.info("push subscription at %s expired: deleted", host)
     elif not r.ok:
-        log.warning("push to %s refused: %d %s", host, r.status_code, r.text[:200])
+        log.warning("push to %s refused: %d", host, r.status_code)
     return r.status_code != 429 and r.status_code < 500
 
 

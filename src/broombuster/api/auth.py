@@ -697,13 +697,17 @@ def put_prefs(prefs: Prefs, user: sqlite3.Row = Depends(signed_in_mutation)):
 @router.delete("/api/me")
 def delete_me(user: sqlite3.Row = Depends(signed_in_mutation)):
     """Leave the account: this member, their sessions and passkeys go. When nobody else is
-    left in it, the account goes too (cars, homes, calendar link)."""
+    left in it, the account goes too (cars, homes); else its calendar link and open invites
+    end, as the person leaving may hold them."""
     account_id = user["account_id"]
     with _db() as db, db:
         db.execute("BEGIN IMMEDIATE")
         db.execute("DELETE FROM members WHERE id = ?", (user["id"],))
         if _member_count(db, account_id) == 0:
             db.execute("DELETE FROM accounts WHERE id = ?", (account_id,))
+        else:
+            db.execute("DELETE FROM calendar_tokens WHERE account_id = ?", (account_id,))
+            db.execute("DELETE FROM invites WHERE account_id = ?", (account_id,))
     return _signed_out()
 
 
