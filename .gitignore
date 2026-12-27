@@ -28,8 +28,7 @@ data/**/*.html
 .env
 data/users.sqlite*
 data/vapid.pem
-data/access.jsonl*
-data/visitor.key
+data/access-*.jsonl
 
 .deploy-bad
 

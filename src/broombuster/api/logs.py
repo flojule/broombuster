@@ -1,18 +1,19 @@
 """Logs as JSON lines: the app's own to stderr (journald), one line per request to the
-access log (BB_ACCESS_LOG), kept KEEP_DAYS days. scripts/traffic.py reports on it.
+access log beside the database, kept KEEP_DAYS days. scripts/traffic.py reports on it.
 
-A request line never holds a position, address, name, account or token: the query string is
-left out but for its region, and a calendar link's path is masked. The IP address is there
-only when the request was refused (4xx)."""
+A request line identifies no person: no position, address, name, account or token (the query
+string is left out but for its region, and a calendar link's path is masked), no IP address
+(a refused request keeps its network), and a visitor ID that changes every day."""
 
 import functools
 import hashlib
 import hmac
+import ipaddress
 import json
 import logging
-import os
+import re
 import secrets
-from logging.handlers import TimedRotatingFileHandler
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -22,14 +23,17 @@ from broombuster import config
 from broombuster.cities import REGIONS
 
 KEEP_DAYS = 90
+_DAY = "%Y-%m-%d"
 MAX_DAY_BYTES = 50_000_000  # a flood stops the day's log here, not the disk
 SESSION_COOKIE = "bb_session"  # auth.py sets it
+DEVICES = (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"), ("Mozilla/", "Desktop"))
+_BOT = re.compile(r"bot\b|crawl|spider|slurp|preview|scan|externalhit|headless", re.I)
 
 log = logging.getLogger(__name__)
 _access = logging.getLogger("broombuster.access")
 _RECORD_FIELDS = (
     *("rid", "method", "path", "status", "ms", "region"),
-    *("visitor", "signed_in", "country", "ua", "ref", "ip"),
+    *("visitor", "signed_in", "country", "agent", "ref", "net"),
 )
 
 
@@ -49,21 +53,43 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(out, default=str)
 
 
-class DailyFile(TimedRotatingFileHandler):
-    """A new file at midnight; the last KEEP_DAYS are kept, each up to MAX_DAY_BYTES."""
+class DailyFile(logging.Handler):
+    """access-<date>.jsonl in a folder, one a day of up to MAX_DAY_BYTES; those older than
+    KEEP_DAYS are deleted at startup and at each new day."""
 
-    def __init__(self, path: str) -> None:
-        super().__init__(path, when="midnight", backupCount=KEEP_DAYS, encoding="utf-8")
-        self._full = False
+    def __init__(self, folder: str) -> None:
+        super().__init__()
+        self.setFormatter(JsonFormatter())
+        self._folder, self._day, self._file = Path(folder), "", None
+        self._open(time.strftime(_DAY))
+
+    def _open(self, day: str) -> None:
+        file = (self._folder / f"access-{day}.jsonl").open("a", encoding="utf-8")
+        self.close()
+        self._file, self._day, self._full = file, day, False
+        oldest = time.strftime(_DAY, time.localtime(time.time() - KEEP_DAYS * 86400))
+        for f in self._folder.glob("access-*.jsonl"):
+            if f.name < f"access-{oldest}.jsonl":
+                f.unlink()
 
     def emit(self, record: logging.LogRecord) -> None:
-        if not self.shouldRollover(record) and self.stream.tell() >= MAX_DAY_BYTES:
-            if not self._full:
-                log.warning("access log full for today: %s", self.baseFilename)
-            self._full = True
-            return
-        self._full = False
-        super().emit(record)
+        try:
+            day = time.strftime(_DAY, time.localtime(record.created))
+            if day != self._day:
+                self._open(day)
+            if self._file.tell() < MAX_DAY_BYTES:
+                self._file.write(self.format(record) + "\n")
+                self._file.flush()
+            elif not self._full:
+                self._full = True
+                log.warning("access log full for today: %s", self._file.name)
+        except Exception:  # a full disk must not fail the request
+            self.handleError(record)
+
+    def close(self) -> None:
+        if self._file:
+            self._file.close()
+        super().close()
 
 
 def setup_logging() -> None:
@@ -76,35 +102,36 @@ def setup_logging() -> None:
     for name in ("uvicorn", "uvicorn.error"):
         lg = logging.getLogger(name)
         lg.handlers, lg.propagate = [], True
-    if path := config.access_log_path():
-        _visitor_key()  # made now if missing, not in a request
-        file = DailyFile(path)
-        file.setFormatter(JsonFormatter())
-        _access.handlers, _access.propagate = [file], False
+    if folder := config.access_log_dir():
+        _access.handlers, _access.propagate = [DailyFile(folder)], False
 
 
-@functools.cache
-def _visitor_key() -> bytes:
-    """The secret in visitor.key, made there (mode 600) when missing; kept in memory
-    without an access log."""
-    path = config.access_log_path()
-    if path is None:
-        return secrets.token_bytes(32)
-    file = Path(path).with_name("visitor.key")
-    try:
-        key = file.read_bytes()
-    except FileNotFoundError:
-        key = secrets.token_bytes(32)
-        with os.fdopen(os.open(file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
-            f.write(key)
-    if len(key) != 32:
-        raise RuntimeError(f"{file} is not a 32-byte key: delete it to make a new one.")
-    return key
+@functools.lru_cache(maxsize=1)
+def _day_key(day: str) -> bytes:
+    """The day's secret, in memory only: once it is gone, no visitor ID can be traced back."""
+    return secrets.token_bytes(32)
 
 
 def _visitor(client: str, ua: str) -> str:
-    """The same for one browser on one network; not reversible without the key."""
-    return hmac.new(_visitor_key(), f"{client}|{ua}".encode(), hashlib.sha256).hexdigest()[:12]
+    """The same for one browser on one network, until midnight or a restart."""
+    key = _day_key(time.strftime(_DAY))
+    return hmac.new(key, f"{client}|{ua}".encode(), hashlib.sha256).hexdigest()[:12]
+
+
+def _agent(ua: str) -> str:
+    """A browser's kind of device; a program's own name."""
+    if _BOT.search(ua):
+        return ua[:200]
+    return next((name for sign, name in DEVICES if sign in ua), ua[:200])
+
+
+def _network(client: str) -> str | None:
+    """The IPv4 /24 or IPv6 /48 the client is in: enough to look up or block, not one home."""
+    try:
+        net = ipaddress.ip_network(client)
+    except ValueError:
+        return None
+    return str(net.supernet(new_prefix=24 if net.version == 4 else 48))
 
 
 def _other_site(request: Request) -> str | None:
@@ -118,7 +145,7 @@ def _other_site(request: Request) -> str | None:
 
 
 def log_request(
-    request: Request, *, rid: str, path: str, status: int | None, ms: int, ip: str, client: str
+    request: Request, *, rid: str, path: str, status: int | None, ms: int, client: str
 ) -> None:
     """One line; `client` is the network a limit counts against (web.client_key)."""
     ua = request.headers.get("user-agent", "")
@@ -133,8 +160,8 @@ def log_request(
         "visitor": _visitor(client, ua),
         "signed_in": SESSION_COOKIE in request.cookies,
         "country": request.headers.get("cf-ipcountry", "")[:2] or None,
-        "ua": ua[:200],
+        "agent": _agent(ua),
         "ref": _other_site(request),
-        "ip": ip if status and 400 <= status < 500 else None,
+        "net": _network(client) if status and 400 <= status < 500 else None,
     }
     _access.info("request", extra={k: v for k, v in fields.items() if v is not None})

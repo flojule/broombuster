@@ -27,7 +27,7 @@ self.addEventListener('install', event => {
   event.waitUntil(
     // A file unchanged since the last release (same ?v=) is copied, not downloaded.
     caches.open(CACHE).then(cache => Promise.all(SHELL.map(async url => {
-      const hit = url.includes('?v=') && await caches.match(url);
+      const hit = url.includes('?v=') ? await caches.match(url) : null;
       return hit?.headers.get('Cache-Control')?.includes('immutable') ? cache.put(url, hit) : cache.add(url);
     }))).then(() => self.skipWaiting())
   );
@@ -60,9 +60,9 @@ self.addEventListener('fetch', event => {
     }, cached)));
     return;
   }
-  // Else network first; the cache offline, on a 5xx, or for a page slower than PAGE_WAIT_MS.
+  // Else network first; the cache offline, on a 5xx or 429, or for a page slower than PAGE_WAIT_MS.
   const net = fetch(event.request)
-    .then(res => (get && res.status >= 500 ? cached().then(hit => hit || res) : res))
+    .then(res => (get && (res.status >= 500 || res.status === 429) ? cached().then(hit => hit || res) : res))
     .catch(cached);
   if (!nav) { event.respondWith(net); return; }
   const slow = new Promise(resolve => setTimeout(resolve, PAGE_WAIT_MS)).then(cached).then(hit => hit || net);

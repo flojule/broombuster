@@ -1,8 +1,8 @@
 """Traffic report from the access log: who comes, what for, and who probes.
 
-On the server: python3 scripts/traffic.py [--days 7] [/var/lib/broombuster/access.jsonl]
-Standard library only. A visitor is one browser on one network, so a phone that moves between
-Wi-Fi and mobile data counts more than once."""
+On the server: python3 scripts/traffic.py [--days 7] [folder]
+Standard library only. A visitor is one browser on one network for one day, so the same person
+counts again the next day, or on moving between Wi-Fi and mobile data."""
 
 import argparse
 import json
@@ -12,10 +12,10 @@ from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-LOG = "/var/lib/broombuster/access.jsonl"
+LOGS = "/var/lib/broombuster"  # access-<date>.jsonl, by api/logs.py
 TOP = 10
 
-# What a request is for: the first match of (method, path) on a request that succeeded.
+# What a request that succeeded was for, by its method and path.
 PURPOSES = (
     ("Open the app", r"GET /"),
     ("Read a street", r"GET /api/rules"),
@@ -24,26 +24,25 @@ PURPOSES = (
     ("Check a home", r"POST /api/check-home"),
     ("Weather alerts", r"GET /api/alerts"),
     ("Save, synced", r"PUT /api/me/prefs"),
-    ("Calendar feed", r"GET /api/calendar/.*"),
+    ("Calendar feed", r"GET /api/calendar/.*"),  # by a calendar app
     ("Turn on reminders", r"POST /api/push"),
     ("Sign up", r"POST /auth/passkey/register/verify"),
     ("Sign in", r"POST /auth/passkey/login/verify"),
     ("Invite", r"POST /api/me/invite"),
 )
-BOT = re.compile(
-    r"bot|crawl|spider|slurp|preview|scan|curl|wget|python|go-http|java/|headless", re.I
+CALENDAR = r"/api/calendar/.*"
+# Files browsers and phones ask any site for, and calendar links since revoked.
+HARMLESS = re.compile(
+    r"/favicon\.ico|/apple-touch-icon[\w-]*\.png|/robots\.txt|/\.well-known/.*|" + CALENDAR
 )
-# Files browsers and phones ask any site for.
-HARMLESS = re.compile(r"/favicon\.ico|/apple-touch-icon[\w-]*\.png|/robots\.txt|/\.well-known/.*")
 REFUSALS = ("not found", "too many", "sign-in", "other")
-DEVICES = (("iPhone", "iPhone"), ("iPad", "iPad"), ("Android", "Android"))
+DEVICES = ("iPhone", "iPad", "Android", "Desktop")  # what api/logs.py calls a browser
 
 
-def read(log: Path, since: datetime) -> Iterator[dict]:
+def read(folder: Path, since: datetime) -> Iterator[dict]:
     """The requests since then, in the day files that can hold some."""
-    for f in sorted(log.parent.glob(log.name + "*")):
-        if f.stat().st_mtime < since.timestamp():
-            continue
+    first = f"access-{since.astimezone().date()}.jsonl"
+    for f in sorted(f for f in folder.glob("access-*.jsonl") if f.name >= first):
         with f.open(encoding="utf-8") as lines:
             for n, line in enumerate(lines, 1):
                 try:
@@ -71,20 +70,14 @@ def refusal(r: dict) -> str:
 
 
 def kind(rows: list[dict]) -> str:
-    """person, bot, calendar app or prober, from all of a visitor's requests."""
-    paths = {r["path"] for r in rows}
+    """person, bot, calendar app or prober, from all of a visitor's requests that day."""
     if sum(map(missed, rows)) >= 3:
         return "prober"
-    if all(p.startswith("/api/calendar/") for p in paths):
+    if all(re.fullmatch(CALENDAR, r["path"]) for r in rows):
         return "calendar app"
-    # The page's own script asks for /api/cities: a crawler that only reads pages does not.
-    if BOT.search(rows[0].get("ua", "")) or "/api/cities" not in paths:
-        return "bot"
-    return "person"
-
-
-def device(ua: str) -> str:
-    return next((name for name, sign in DEVICES if sign in ua), "Desktop")
+    # The page's own script calls the API: a crawler that only reads pages does not.
+    calls = any(r["path"].startswith("/api/") and (r.get("status") or 500) < 400 for r in rows)
+    return "person" if calls and rows[0]["agent"] in DEVICES else "bot"
 
 
 def table(title: str, head: Iterable[str], rows: Iterable[Iterable]) -> None:
@@ -130,52 +123,50 @@ def report(rows: Iterable[dict]) -> None:
                 signed_in[day].add(v)
     per_day = [(d, len(vs), len(signed_in[d])) for d, vs in sorted(days.items())]
     table("People per day", ("day", "people", "signed in"), per_day)
-    seen_on = Counter(v for vs in days.values() for v in vs)
-    print(f"  back on another day: {sum(n > 1 for n in seen_on.values())} of {len(people)}")
 
     uses = []
     for name, pattern in PURPOSES:
         hits = [
             v
-            for v, rs in people.items()
+            for v, rs in (people | kinds["calendar app"]).items()
             for r in rs
             if (r.get("status") or 500) < 400
             and re.fullmatch(pattern, f"{r['method']} {r['path']}")
         ]
         uses.append((name, len(set(hits)), len(hits)))
-    table("What people do", ("purpose", "people", "times"), uses)
+    table("What people do", ("purpose", "visitors", "times"), uses)
 
     table("Regions", ("region", "people"), visitors_by(people, lambda r: r.get("region")))
     table("Countries", ("country", "people"), visitors_by(people, lambda r: r.get("country")))
     table("Coming from", ("site", "people"), visitors_by(people, lambda r: r.get("ref")))
-    table("Devices", ("device", "people"), visitors_by(people, lambda r: device(r.get("ua", ""))))
-    table("Bots", ("browser", "visitors"), visitors_by(kinds["bot"], lambda r: r.get("ua")))
+    table("Devices", ("device", "people"), visitors_by(people, lambda r: r["agent"]))
+    table("Bots", ("program", "visitors"), visitors_by(kinds["bot"], lambda r: r["agent"]))
 
     every = [r for rs in by_visitor.values() for r in rs]
     misses = Counter(r["path"] for r in every if missed(r))
     table("Pages probed", ("path", "requests"), misses.most_common(TOP))
     refused: dict[str, list[dict]] = defaultdict(list)
     for r in every:
-        if "ip" in r and not HARMLESS.fullmatch(r["path"]):
-            refused[r["ip"]].append(r)
+        if "net" in r and not HARMLESS.fullmatch(r["path"]):
+            refused[r["net"]].append(r)
     worst = []
-    for ip, rs in sorted(refused.items(), key=lambda kv: -len(kv[1]))[:TOP]:
+    for net, rs in sorted(refused.items(), key=lambda kv: -len(kv[1]))[:TOP]:
         why = Counter(refusal(r) for r in rs)
         last = max(r["at"] for r in rs).strftime("%Y-%m-%d %H:%M")
-        worst.append((ip, rs[-1].get("country", "?"), *(why[w] for w in REFUSALS), last))
-    table("Refused, by address", ("address", "country", *REFUSALS, "last"), worst)
+        worst.append((net, rs[-1].get("country", "?"), *(why[w] for w in REFUSALS), last))
+    table("Refused, by network", ("network", "country", *REFUSALS, "last"), worst)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
-    ap.add_argument("log", nargs="?", type=Path, default=Path(LOG))
+    ap.add_argument("folder", nargs="?", type=Path, default=Path(LOGS))
     ap.add_argument("--days", type=int, default=7)
     args = ap.parse_args()
-    if not args.log.exists():
-        ap.error(f"no access log at {args.log}")
+    if not any(args.folder.glob("access-*.jsonl")):
+        ap.error(f"no access log in {args.folder}")
     since = datetime.now(UTC) - timedelta(days=args.days)
-    print(f"Last {args.days} days, {args.log}")
-    report(read(args.log, since))
+    print(f"Last {args.days} days, {args.folder}")
+    report(read(args.folder, since))
 
 
 if __name__ == "__main__":

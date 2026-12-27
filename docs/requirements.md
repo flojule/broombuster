@@ -24,7 +24,7 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 | Sweeping now | A sweep on the car's side is in progress. |
 | Move by | Start time of the next sweep on the car's side, on a Today or Tomorrow day. |
 | Target | The point on the map whose street the app shows. |
-| Visitor | One browser on one network, signed in or not. |
+| Visitor | One browser on one network during one day, signed in or not. |
 | Refused request | One answered with a 4xx status: not found, not allowed, malformed or too many. |
 
 ## 2. Scope
@@ -126,11 +126,11 @@ profile (150 ms round trip, 1.6 Mbit/s, 4x CPU slowdown). Not yet measured.
 | O3 | Third parties get only what a function needs (map area for tiles, address or point for geocoding), never a user identifier. | I |
 | O4 | The user can delete their account and its data. | T |
 | O5 | All traffic uses HTTPS; the server is not reachable directly from the internet. | T |
-| O6 | The server shall log each request it answers: time, visitor (a keyed hash), signed in or not, browser, country, linking site, region, function, result. | T |
-| O7 | The request log shall never hold a position, address, name, account or secret link. | T |
-| O8 | The request log shall hold an IP (Internet Protocol) address only for a refused request. | T |
+| O6 | The server shall log each request it answers: time, visitor, signed in or not, kind of device or program name, country, linking site, region, path, result. | T |
+| O7 | The request log shall identify no person: no position, address, name, account, secret link or IP (Internet Protocol) address. | T |
+| O8 | A visitor's ID shall be a hash whose key is kept in memory only and replaced every day; a refused request shall keep its network (IPv4 /24, IPv6 /48). | T |
 | O9 | The request log shall be deleted after 90 days. | I |
-| O10 | A report shall tell people from bots and probers, and show what people use, where they come from, and what is probed from which address. | T |
+| O10 | A report shall tell people from bots and probers, and show what people use, where they come from, and what is probed from which network. | T |
 | O11 | The server shall limit each client's request rate, and refuse for 1 min a client that asks for more than 20 missing pages in 1 min. | T |
 
 ## 8. Locked design decisions

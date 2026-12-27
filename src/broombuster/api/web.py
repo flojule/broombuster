@@ -84,7 +84,7 @@ LIMITS = (
     ("/auth/", 30),
 )
 _WINDOW_S = 60
-MISS_LIMIT = 20  # pages not found per minute: past it, a client is refused everything
+MISS_LIMIT = 20  # pages not found per minute: then a client is refused everything for _WINDOW_S
 
 
 class RateLimiter:
@@ -490,8 +490,8 @@ class RequestMiddleware:
             await self.app(scope, receive, send)
             return
         request = Request(scope)
-        rid, ip, t0 = uuid.uuid4().hex[:12], client_ip(request), time.perf_counter()
-        path, method, client = scope["path"], scope["method"], client_key(ip)
+        rid, t0 = uuid.uuid4().hex[:12], time.perf_counter()
+        path, method, client = scope["path"], scope["method"], client_key(client_ip(request))
         shown = "/api/calendar/…" if "/calendar/" in path else path  # a secret
         status: list[int] = []  # the response's, once started
 
@@ -505,15 +505,19 @@ class RequestMiddleware:
                 h[_CSP_HEADER] = CSP
                 h["X-Request-ID"] = rid
                 if "cache-control" not in h:
-                    h["Cache-Control"] = cache_control(
-                        path, QueryParams(scope["query_string"]).get("v")
-                    )
+                    version = QueryParams(scope["query_string"]).get("v")
+                    ok = message["status"] in (
+                        200,
+                        206,
+                        304,
+                    )  # a refusal is never kept for the file
+                    h["Cache-Control"] = cache_control(path, version) if ok else "no-store"
             await send(message)
 
         rule = _limit_for(path) if method != "OPTIONS" else None
         try:
             if RATE_LIMIT and (
-                _limiter.full(client, "miss", MISS_LIMIT)
+                _limiter.full(client, "blocked", 1)
                 or (rule and not _limiter.allow(client, rule[0], rule[1]))
             ):
                 refused = refusal(429, "Too many requests.", {"Retry-After": str(_WINDOW_S)})
@@ -529,5 +533,7 @@ class RequestMiddleware:
         code = status[0] if status else None
         if RATE_LIMIT and code in (404, 405):
             _limiter.allow(client, "miss", MISS_LIMIT)
+            if _limiter.full(client, "miss", MISS_LIMIT):
+                _limiter.allow(client, "blocked", 1)
         ms = round((time.perf_counter() - t0) * 1000)
-        logs.log_request(request, rid=rid, path=shown, status=code, ms=ms, ip=ip, client=client)
+        logs.log_request(request, rid=rid, path=shown, status=code, ms=ms, client=client)

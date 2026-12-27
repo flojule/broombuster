@@ -77,7 +77,7 @@ done
 | Requests, one JSON line each, a file per day, 90 days | `python3 scripts/traffic.py --days 7` |
 
 A request's `rid` (its `X-Request-ID` header) is in both. Requests Cloudflare answers from its cache or blocks never reach
-the server, so are in neither. To keep an address out for good, block it in Cloudflare (Security > WAF).
+the server, so are in neither. To keep a network out for good, block it in Cloudflare (Security > WAF).
 
 ### Host setup
 
@@ -97,7 +97,7 @@ key for merges made on github.com: `curl -fsSL https://github.com/web-flow.gpg |
 |---|---|---|
 | Accounts, saved places, push subscriptions | `/var/lib/broombuster/users.sqlite` (local: `data/`) | No |
 | Push signing key | `vapid.pem`, beside the database | No |
-| Request log, and the key of its visitor hashes | `access.jsonl*` and `visitor.key`, beside the database | No |
+| Request log | `access-<date>.jsonl`, beside the database | No |
 | Startup cache of the loaded cities | `/var/lib/broombuster/region-*.pickle`, rebuilt when the data changes | No |
 | Settings | `.env`; every variable is listed in `config.py` | No |
 | City data | `data/`, `frontend/tiles/`, `frontend/layers/` | Yes |

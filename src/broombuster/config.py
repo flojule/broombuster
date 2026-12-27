@@ -1,9 +1,8 @@
 """Paths and environment settings, read on each call so tests can change them:
 
-BB_BASE_URL      public site URL; turns passkey sign-in on
+BB_BASE_URL      public site URL; turns passkey sign-in and the access log on
 BB_DB            SQLite user database path
 BB_VAPID_KEY     Web Push signing key (PEM; made on first use; default: next to BB_DB)
-BB_ACCESS_LOG    request log (default: access.jsonl next to BB_DB; stderr if no BB_BASE_URL)
 BB_RATE_LIMIT    "0" turns rate limits off
 BB_LIVE_FEEDS    "0" turns the closures refresh off (tests)
 BB_CSP           "report-only" relaxes the enforced CSP
@@ -31,11 +30,9 @@ def vapid_key_path() -> str:
     return os.environ.get("BB_VAPID_KEY") or os.path.join(os.path.dirname(db_path()), "vapid.pem")
 
 
-def access_log_path() -> str | None:
-    """The request log's file (None: requests go to stderr with the app's own log)."""
-    if path := os.environ.get("BB_ACCESS_LOG"):
-        return path
-    return os.path.join(os.path.dirname(db_path()), "access.jsonl") if base_url() else None
+def access_log_dir() -> str | None:
+    """Where requests are logged: beside the database on a public site (None: to stderr)."""
+    return os.path.dirname(db_path()) if base_url() else None
 
 
 def rate_limit_enabled() -> bool:
