@@ -2,6 +2,7 @@
 
 Need: a driver knows, at a glance, when their street is swept, and moves the car in time.
 A change that conflicts with this document needs the owner's approval and an update here first.
+Every requirement is open to challenge: propose a change when one no longer earns its place.
 
 Each row is one requirement. IDs are never reused. Verify: T test (automated), I inspection,
 D demonstration, M measurement. Priority: Must unless marked Should.
@@ -23,6 +24,8 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 | Sweeping now | A sweep on the car's side is in progress. |
 | Move by | Start time of the next sweep on the car's side, on a Today or Tomorrow day. |
 | Target | The point on the map whose street the app shows. |
+| Visitor | One browser on one network, signed in or not. |
+| Refused request | One answered with a 4xx status: not found, not allowed, malformed or too many. |
 
 ## 2. Scope
 
@@ -118,11 +121,17 @@ profile (150 ms round trip, 1.6 Mbit/s, 4x CPU slowdown). Not yet measured.
 
 | ID | Requirement | Verify |
 |---|---|---|
-| O1 | No email, password, analytics or tracking. | I |
+| O1 | No email, password or advertising; usage is measured only on the project's own server, never by a third party. | I |
 | O2 | A location or address goes to the server only for a function the user invokes (check a street, find an address, a home's trash days, sync, weather alerts; those send the position rounded to about 1 km). | I |
 | O3 | Third parties get only what a function needs (map area for tiles, address or point for geocoding), never a user identifier. | I |
 | O4 | The user can delete their account and its data. | T |
 | O5 | All traffic uses HTTPS; the server is not reachable directly from the internet. | T |
+| O6 | The server shall log each request it answers: time, visitor (a keyed hash), signed in or not, browser, country, linking site, region, function, result. | T |
+| O7 | The request log shall never hold a position, address, name, account or secret link. | T |
+| O8 | The request log shall hold an IP (Internet Protocol) address only for a refused request. | T |
+| O9 | The request log shall be deleted after 90 days. | I |
+| O10 | A report shall tell people from bots and probers, and show what people use, where they come from, and what is probed from which address. | T |
+| O11 | The server shall limit each client's request rate, and refuse for 1 min a client that asks for more than 20 missing pages in 1 min. | T |
 
 ## 8. Locked design decisions
 

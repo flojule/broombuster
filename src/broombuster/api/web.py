@@ -1,4 +1,4 @@
-"""HTTP plumbing: request logs (JSON lines), per-client rate limits, cache headers,
+"""HTTP plumbing: per-client rate limits, cache headers,
 precompressed static files, and the index page with content-versioned asset URLs."""
 
 import functools
@@ -26,38 +26,9 @@ from broombuster import config
 from broombuster.cities import REGIONS
 from broombuster.version import app_version
 
+from . import logs
+
 log = logging.getLogger("broombuster.http")
-
-# -- Logging
-_RECORD_FIELDS = ("rid", "method", "path", "status", "ms")
-
-
-class JsonFormatter(logging.Formatter):
-    """One JSON object per line, so journald output can be filtered with jq."""
-
-    def format(self, record: logging.LogRecord) -> str:
-        out = {
-            "ts": self.formatTime(record, "%Y-%m-%dT%H:%M:%S%z"),
-            "level": record.levelname,
-            "logger": record.name,
-            "msg": record.getMessage(),
-        }
-        out.update({k: getattr(record, k) for k in _RECORD_FIELDS if hasattr(record, k)})
-        if record.exc_info:
-            out["exc"] = self.formatException(record.exc_info)
-        return json.dumps(out, default=str)
-
-
-def setup_logging() -> None:
-    handler = logging.StreamHandler()
-    handler.setFormatter(JsonFormatter())
-    logging.basicConfig(level=logging.INFO, handlers=[handler], force=True)
-    # Our request log replaces uvicorn's access log; uvicorn's own loggers keep
-    # their handlers, so route them through the JSON one too.
-    logging.getLogger("uvicorn.access").disabled = True
-    for name in ("uvicorn", "uvicorn.error"):
-        lg = logging.getLogger(name)
-        lg.handlers, lg.propagate = [], True
 
 
 def client_ip(request: Request) -> str:
@@ -113,6 +84,7 @@ LIMITS = (
     ("/auth/", 30),
 )
 _WINDOW_S = 60
+MISS_LIMIT = 20  # pages not found per minute: past it, a client is refused everything
 
 
 class RateLimiter:
@@ -138,6 +110,13 @@ class RateLimiter:
                 return False
             q.append(now)
             return True
+
+    def full(self, client: str, bucket: str, limit: int) -> bool:
+        """Whether allow() would refuse, without counting a hit."""
+        now = time.monotonic()
+        with self._lock:
+            q = self._hits.get((client, bucket), ())
+            return sum(now - t <= self._window for t in q) >= limit
 
 
 _limiter = RateLimiter()
@@ -512,8 +491,8 @@ class RequestMiddleware:
             return
         request = Request(scope)
         rid, ip, t0 = uuid.uuid4().hex[:12], client_ip(request), time.perf_counter()
-        path, method = scope["path"], scope["method"]
-        shown = "/api/calendar/…" if path.startswith("/api/calendar/") else path  # a secret
+        path, method, client = scope["path"], scope["method"], client_key(ip)
+        shown = "/api/calendar/…" if "/calendar/" in path else path  # a secret
         status: list[int] = []  # the response's, once started
 
         async def send_with_headers(message) -> None:
@@ -533,7 +512,10 @@ class RequestMiddleware:
 
         rule = _limit_for(path) if method != "OPTIONS" else None
         try:
-            if rule and RATE_LIMIT and not _limiter.allow(client_key(ip), rule[0], rule[1]):
+            if RATE_LIMIT and (
+                _limiter.full(client, "miss", MISS_LIMIT)
+                or (rule and not _limiter.allow(client, rule[0], rule[1]))
+            ):
                 refused = refusal(429, "Too many requests.", {"Retry-After": str(_WINDOW_S)})
                 await refused(scope, receive, send_with_headers)
             else:
@@ -544,11 +526,8 @@ class RequestMiddleware:
                 raise
             error = JSONResponse({"detail": "Internal error."}, status_code=500)
             await error(scope, receive, send_with_headers)
-        extra = {
-            "rid": rid,
-            "method": method,
-            "path": shown,
-            "status": status[0] if status else None,
-            "ms": round((time.perf_counter() - t0) * 1000),
-        }
-        log.info("request", extra=extra)
+        code = status[0] if status else None
+        if RATE_LIMIT and code in (404, 405):
+            _limiter.allow(client, "miss", MISS_LIMIT)
+        ms = round((time.perf_counter() - t0) * 1000)
+        logs.log_request(request, rid=rid, path=shown, status=code, ms=ms, ip=ip, client=client)

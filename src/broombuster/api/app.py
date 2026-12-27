@@ -28,10 +28,10 @@ from broombuster.cities import CITIES, REGIONS, city_for_point, region_bbox, reg
 from broombuster.config import REPO_ROOT
 from broombuster.version import app_version
 
-from . import auth, push, web
+from . import auth, logs, push, web
 from .state import load_all, region_gdf
 
-web.setup_logging()
+logs.setup_logging()
 
 
 @asynccontextmanager
@@ -57,10 +57,10 @@ app = FastAPI(
     title="BroomBuster", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None
 )
 
-app.add_middleware(web.RequestMiddleware)
 # /api and /auth only: static files and built pages are served precompressed (web.py).
 app.add_middleware(web.ApiGZip)
-app.add_middleware(web.BodyLimit)  # outermost: refuses before anything reads the body
+app.add_middleware(web.BodyLimit)  # refuses before anything reads the body
+app.add_middleware(web.RequestMiddleware)  # outermost: logs and limits every request
 api = APIRouter(prefix="/api")  # everything the frontend fetches, except /auth and /health
 app.include_router(auth.router)
 

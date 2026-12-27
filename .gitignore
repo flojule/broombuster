@@ -24,10 +24,12 @@ data/**/*.html
 # Editor swap files
 *.swp
 
-# Local secrets and the user database
+# Local secrets, the user database and the access log
 .env
 data/users.sqlite*
 data/vapid.pem
+data/access.jsonl*
+data/visitor.key
 
 .deploy-bad
 
