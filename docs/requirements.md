@@ -129,7 +129,7 @@ profile (150 ms round trip, 1.6 Mbit/s, 4x CPU slowdown). Not yet measured.
 | O6 | The server shall log each request it answers: time, visitor, signed in or not, kind of device or program name, country, linking site, region, path, result. | T |
 | O7 | The request log shall identify no person: no position, address, name, account, secret link or IP (Internet Protocol) address. | T |
 | O8 | A visitor's ID shall be a hash whose key is kept in memory only and replaced every day; a refused request shall keep its network (IPv4 /24, IPv6 /48). | T |
-| O9 | The request log shall be deleted after 90 days. | I |
+| O9 | The request log shall be deleted after 90 days. | T |
 | O10 | A report shall tell people from bots and probers, and show what people use, where they come from, and what is probed from which network. | T |
 | O11 | The server shall limit each client's request rate, and refuse for 1 min a client that asks for more than 20 missing pages in 1 min. | T |
 

@@ -38,7 +38,7 @@ uv run pytest -q          # frontend (JS) tests need node and are skipped withou
   in `api/web.py`.
 - **Client IP** comes from `web.client_ip` (validated `CF-Connecting-IP`). The app must only
   be reachable through the Cloudflare tunnel.
-- **Request log** (`api/logs.py`): never add a position, address, name, account or token to it.
+- **Request log** (`api/logs.py`): never add a position, address, name, account, token or IP to it.
 - **Data**: change a city by editing its manifest/raw input and running
   `scripts/rebuild_city_data.py` then `scripts/build_pmtiles.py` (see `data/README.md`);
   commit the `.fgb` and `.pmtiles` outputs.
