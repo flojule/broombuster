@@ -254,7 +254,7 @@ def join(rows: list[dict], lines: geopandas.GeoDataFrame) -> geopandas.GeoDataFr
                 continue
             rec[f"DAY_{col}"], rec[f"DESC_{col}"], rec[f"TIME_{col}"] = entry
         out.append(rec)
-    print(f"  {unknown} enforced sides with no PDF row: {citykit.UNKNOWN} (check the sign)")
+    print(f"  {unknown} enforced sides with no PDF row: {citykit.UNKNOWN}")
     print(f"  {len(seen - used)} PDF rows only on opted-out blocks")
     print(f"  {len(touched - seen)} PDF rows outranked by a narrower or longer row")
     unmatched = [r for r in rows if id(r) not in touched]

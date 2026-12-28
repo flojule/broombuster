@@ -6,8 +6,8 @@ const URGENCY = {
               fill: 'rgba(245,159,0,0.40)',  band: '#e69500' },
   safe:     { color: 'var(--urg-safe)',     short: 'Clear', icon: 'check',
               fill: 'rgba(63,140,92,0.12)',  band: '#3f8c5c' },
-  check:    { color: 'var(--urg-check)',    short: 'Check sign', icon: 'help',
-              fill: 'rgba(100,116,139,0.18)', band: '#64748b' },
+  nodata:   { color: 'var(--urg-nodata)',   short: 'No data', icon: 'help',
+              fill: 'rgba(0,0,0,0)', band: 'rgba(0,0,0,0)' },
   none:     { color: 'var(--muted)',       short: 'No sweeping',
               fill: 'rgba(120,130,150,0.10)', band: '#64748b' },
 };
@@ -225,11 +225,6 @@ function sweepSkip(regionKey, city, own) {
 function schedSkip(sched) { return sched ? sweepSkip(sched.region || _region, sched.city, sched.holidays) : null; }
 // "Nov 22".
 const monthDay = p => BroomUrgency.dayLabel(p).replace(/^\S+ /, '');
-// An expired date list: "No dates after Dec 23", else "No 2027 dates yet".
-function noDatesText(entries, now) {
-  const last = BroomUrgency.lastDate(BroomUrgency.entries(entries));
-  return last && last.y >= now.y ? `No dates after ${monthDay(last)}` : `No ${now.y} dates yet`;
-}
 function cityName(city) {
   for (const r of Object.values(regions)) if (r.cities?.[city]) return r.cities[city];
   return '';

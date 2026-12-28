@@ -3,8 +3,7 @@ sweep codes, county centerlines in the standard columns, zones laid onto blocks,
 side entries the standard schema stores.
 
 Codes: data/README.md. A side nobody is ticketed on gets COURTESY ("NT") with the
-schedule in words; a side whose schedule the source does not give gets UNKNOWN
-("POSTED": the driver reads the sign).
+schedule in words; a side whose day the source does not give gets UNKNOWN ("POSTED").
 """
 
 from __future__ import annotations
@@ -20,8 +19,8 @@ import pdf_city
 from broombuster import normalize, schedule
 
 COURTESY = "NT"  # swept, nobody ticketed: the description is shown, never urgent
-UNKNOWN = "POSTED"  # analysis.UNDATED_CODES: the day only the posted sign gives
-UNKNOWN_DESC = "Schedule not published: check the posted sign"
+UNKNOWN = "POSTED"  # analysis.UNDATED_CODES: no source gives the day
+UNKNOWN_DESC = "Day not published"
 
 _DAY_WORDS = (
     ("SU", r"sun(?:day)?s?"),
@@ -85,7 +84,8 @@ def time_text(raw) -> str | None:
 
 def side_entry(text, time=None, *, enforced=True) -> tuple[str | None, str | None, str | None]:
     """(code, desc, time) of one side from schedule words; (None, None, None) when not
-    swept. An unreadable schedule is UNKNOWN; an unenforced one is COURTESY."""
+    swept. An unreadable schedule is UNKNOWN; one every other week counts every week; an
+    unenforced one is COURTESY."""
     if not normalize.clean_text(text):
         return None, None, None
     hit = code_from_text(text)
@@ -93,6 +93,8 @@ def side_entry(text, time=None, *, enforced=True) -> tuple[str | None, str | Non
     if not enforced:
         words = hit[1] if hit else normalize.clean_text(text)
         return COURTESY, f"{words}{f', {t}' if t else ''}, no tickets", None
+    if hit is None and _ALT_RE.search(text) and (days := code_from_text(_ALT_RE.sub(" ", text))):
+        return days[0], f"{days[1]} (every other week, which is not published)", t
     if hit is None:
         return UNKNOWN, UNKNOWN_DESC, t
     return hit[0], hit[1], t

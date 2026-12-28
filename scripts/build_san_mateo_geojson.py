@@ -8,7 +8,7 @@ Input:  data/san_mateo/parcels.geojson      per parcel: address, sweep day, week
 
 Each block side takes the most common schedule of the parcels on it (street, house number
 in range, same parity). The city does not say which sides go unticketed: every side keeps
-its code. Bi-weekly Saturday sweeps have no published start date (POSTED, with hours).
+its code. Bi-weekly Saturday sweeps have no published start date: every Saturday.
 """
 
 from pathlib import Path

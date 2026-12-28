@@ -591,7 +591,7 @@ def _verdict_sweeping(rec, meta, reading, since) -> tuple[str, str]:
     entries = rec["expected"][view]["sweeping"] or []
     exp = _expected_rules(entries)
     undated = [schedule.time_window(t) for c, _, t in entries if c in analysis.UNDATED_CODES]
-    if read and undated and not exp:  # the app gives the hours and sends the driver to the sign
+    if read and undated and not exp:  # the app gives the hours, not the day
         got = {(_minutes(s.get("start")), _minutes(s.get("end")) % 1440) for s in read}
         want = {(w[0], w[1] % 1440) for w in undated if w}
         if got == want:

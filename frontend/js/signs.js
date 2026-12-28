@@ -77,7 +77,7 @@ const curbColor = (u, hue) => isSoon(u) || u === 'none' || !hue ? `var(--line-${
 // How long one can park on a side: {u, text}. "Clear until" only when every sweep's day is known.
 function sideVerdict({ entries, lines, rows }, now, skip) {
   const U = BroomUrgency, u = entries.length ? U.checkDaySweeping(entries, now, skip) : 'none';
-  if (u === 'check') return { u, text: 'Check sign' };
+  if (u === 'nodata') return { u, text: 'No data' };
   if (u === 'none' || !lines.length) return { u: 'none', text: u !== 'none' && U.seasonOver(entries, now) ? 'Season over' : 'No sweeping' };
   if (u === 'today') {
     const { state, at } = U.sweepDeadline(entries, now, skip);
@@ -90,8 +90,8 @@ function sideVerdict({ entries, lines, rows }, now, skip) {
 }
 
 // A side's row: its curb's color, its name, the verdict; opened, its posted schedule under it.
-function _sideHTML({ lines, entries, side, tag, hue, verdict: { u, text } }, now) {
-  const detail = lines.length ? lines.map(l => `${l.days} ${l.time}`.trim()) : u === 'check' ? [noDatesText(entries, now)] : [];
+function _sideHTML({ lines, side, tag, hue, verdict: { u, text } }) {
+  const detail = lines.map(l => `${l.days} ${l.time}`.trim());
   return `<div class="sc-row sc-side-row"><i class="sc-bar" style="background:${curbColor(u, hue)}" aria-hidden="true"></i>`
        + (tag ? `<span class="sc-side" aria-hidden="true">${esc(tag)}</span>` : '')
        + `<span class="sr-only">${esc([side, text, ...detail].join(', '))}</span>`
@@ -238,7 +238,7 @@ function renderSigns(f, live = false) {
     ? `<div class="sc-head"><span class="sc-street">${esc(street || 'Zone')}</span>${_signsOpen ? '' : folded.map(markHTML).join('')}`
       + `<button class="sc-more" aria-expanded="${_signsOpen}" aria-label="Street details">${icon('chevron-right')}</button></div>` : '';
   const html = secs.length || rules.length
-    ? `<div class="sc">${head}${secs.map(s => _sideHTML(s, now)).join('')}${_signsOpen && secs.length ? _weekHTML(secs, now, skip) : ''}`
+    ? `<div class="sc">${head}${secs.map(s => _sideHTML(s)).join('')}${_signsOpen && secs.length ? _weekHTML(secs, now, skip) : ''}`
       + `${rules.filter(always).map(_ruleHTML).join('')}${_signsOpen && folded.length ? `<div class="sc-x">${folded.map(_ruleHTML).join('')}</div>` : ''}</div>`
     : '';
   if (html !== _signsKey) {

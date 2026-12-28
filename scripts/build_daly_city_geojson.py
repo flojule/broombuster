@@ -35,7 +35,6 @@ _THRU_RE = re.compile(rf"\b({'|'.join(_WEEK)})\s+(?:through|thru)\s+({'|'.join(_
 _NONE_RE = re.compile(r"^(?:n/?a|we don.?t sweep|city of .+)?$", re.I)  # side not swept here
 _TO_RE = re.compile(r"\s+(?:to|and)\s+", re.I)
 _END_RE = re.compile(r"\b(end|limits?|border)\b", re.I)
-_UNPLACED = (citykit.UNKNOWN, citykit.UNKNOWN_DESC, None)  # street in parts, block in none
 _UTM = "EPSG:26910"
 # Page spellings -> the county's (the street signs')
 _SPELLING = {"ACTION": "ACTON", "BAYRIDGE": "BAY RIDGE", "CARLETON": "CARLTON",
@@ -180,9 +179,10 @@ def _part_of(blocks, parts, lines) -> list:
 
 def _entries(grp: pd.DataFrame, pick, base) -> list[dict]:
     """A block's schedules: its part's, a side the part leaves empty from the whole street,
-    plus the whole street's own row when that lists both sides ("Both Sides - Monday")."""
+    plus the whole street's own row when that lists both sides ("Both Sides - Monday"); a
+    block in no part gets every part's."""
     if pick is None or pick == base:
-        return [{"EVEN": _UNPLACED, "ODD": _UNPLACED} if base is None else grp.iloc[base]]
+        return [grp.iloc[i] for i in (range(len(grp)) if base is None else [base])]
     part = grp.iloc[pick]
     if base is None:
         return [part]

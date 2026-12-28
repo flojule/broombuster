@@ -22,7 +22,7 @@
     return typeof code === 'string' && NO_SWEEP[code.trim().toUpperCase()] === 1;
   }
 
-  var UNDATED = { POSTED: 1 };  // analysis.UNDATED_CODES: the day is on the sign only
+  var UNDATED = { POSTED: 1 };  // analysis.UNDATED_CODES: the day is not published
   var COURTESY = 'NT';  // swept, nobody ticketed: never urgent, not unknown
 
   // Days are {y, m, d}; weekdays Mon=0..Sun=6 (Python's).
@@ -260,13 +260,13 @@
     return HALF_DAY[s.toUpperCase()] ? s.toUpperCase() : s;
   }
 
-  // Why the data can't say when a code sweeps: 'sign', 'expired' (its dates ran out), else ''.
+  // Why the data can't say when a code sweeps: 'day' (none known), 'expired' (its dates ran out), else ''.
   function unknownReason(code, now) {
     if (typeof code !== 'string') return '';
     var c = code.trim().toUpperCase();
-    if (UNDATED[c] === 1) return 'sign';
+    if (UNDATED[c] === 1) return 'day';
     var r = codeRule(code);
-    if (!r) return c && !NO_SWEEP[c] && c !== COURTESY ? 'sign' : '';
+    if (!r) return c && !NO_SWEEP[c] && c !== COURTESY ? 'day' : '';
     if (!r.dates || !r.dates.length) return '';
     // The off-season is the longest gap across a new year (wrap-around included).
     var last = r.dates[r.dates.length - 1], first = r.dates[0], gap = diffDays(last, _nextOn(last, first));
@@ -284,16 +284,6 @@
     return { y: y, m: md.m, d: md.d };
   }
   var YEAR_ROUND_GAP = 45;
-
-  // The last date of entries' date lists ({y, m, d}), else null.
-  function lastDate(entries) {
-    var last = null;
-    for (var i = 0; i < entries.length; i++) {
-      var r = codeRule(entries[i].code), d = r && r.dates && r.dates[r.dates.length - 1];
-      if (d && (!last || dayKey(d.y, d.m, d.d) > dayKey(last.y, last.m, last.d))) last = d;
-    }
-    return last;
-  }
 
   // {y} of a seasonal date list's season when its last date is past, else null.
   function seasonOver(entries, now) {
@@ -318,7 +308,7 @@
       || (overnight && now.min <= w[1] && sweepsOn(e.code, yst.y, yst.m, yst.d, skip, t));
   }
 
-  // entries [{code, time}] at region clock `now`: 'today', 'tomorrow', 'check' or 'safe'.
+  // entries [{code, time}] at region clock `now`: 'today', 'tomorrow', 'nodata' or 'safe'.
   function checkDaySweeping(entries, now, skip) {
     var tmr = addDays(now, 1), tomorrow = false, unknown = false;
     for (var i = 0; i < entries.length; i++) {
@@ -330,7 +320,7 @@
         tomorrow = true;
       }
     }
-    return tomorrow ? 'tomorrow' : unknown ? 'check' : 'safe';
+    return tomorrow ? 'tomorrow' : unknown ? 'nodata' : 'safe';
   }
 
   // 'today' for a sweep today, not only for tomorrow's early start (tonight).
@@ -476,8 +466,9 @@
 
     var lines = ranked.map(function (x) { return x[2]; });
     for (i = 0; i < loose.length; i++) {
-      var d = loose[i].desc.trim();
-      if (d && d.toUpperCase() !== 'N/A') lines.push(withTime(d, timeDisplay(loose[i].time)));
+      var line = loose[i].code.trim().toUpperCase() === COURTESY ? loose[i].desc
+        : withTime('Day not published', timeDisplay(loose[i].time));
+      if (line && lines.indexOf(line) < 0) lines.push(line);
     }
     if (dated.length) {
       var uniq = {}, sorted = [];
@@ -539,7 +530,6 @@
     nowForTimeZone: nowForTimeZone,
     unknownReason: unknownReason,
     seasonOver: seasonOver,
-    lastDate: lastDate,
     sweepDays: sweepDays,
     timeDisplay: timeDisplay,
     timeWindow: timeWindow,

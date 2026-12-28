@@ -7,7 +7,7 @@ Input:  data/livermore/routes.geojson       route polygons, "First Monday" per r
         data/livermore/centerlines.geojson  county blocks with address ranges
 
 Each block takes the route holding most of it, on both sides. Routes whose schedule
-reads "Call 960-8020" get the check-the-sign code.
+reads "Call 960-8020" get no day (POSTED).
 """
 
 from pathlib import Path

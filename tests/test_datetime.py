@@ -241,7 +241,7 @@ def test_python_and_js_parse_alike():
 def test_every_data_time_window_parses_and_matches_python(data_times):
     got = js(*[c for t in data_times for c in (("timeDisplay", [t]), ("timeWindow", [t]))])
     for t, disp, win in zip(data_times, got[::2], got[1::2], strict=True):
-        assert (win is None) == t.endswith("see sign"), t  # hours the source gives in part
+        assert (win is None) == t.startswith("From "), t  # no end given
         if win is None:
             continue
         assert win[0] != win[1], (t, win)  # end < start: past midnight
@@ -281,7 +281,7 @@ URGENCY_CASES = [
     ("F1", "1AM-3AM", now(datetime.date(2026, 12, 31), 20), "today"),  # into next year
     ("FE", "8AM-10AM", now(datetime.date(2026, 12, 31), 12), "tomorrow"),  # year rollover
     ("F1", "8AM-10AM", now(datetime.date(2026, 12, 31), 12), "tomorrow"),
-    ("TU5", "8AM-10AM", now(WED), "check"),  # not a code: unknown, never clear (D3)
+    ("TU5", "8AM-10AM", now(WED), "nodata"),  # not a code: unknown, never clear (D3)
     ("NT", "8AM-10AM", now(WED), "safe"),  # courtesy sweep, no tickets
     ("NS", "", now(WED), "safe"),  # no sweeping
     ("T5", "8AM-10AM", now(datetime.date(2028, 2, 28), 12), "tomorrow"),  # Feb 29, 5th Tue
@@ -328,7 +328,7 @@ VERDICT_CASES = [
     ([("THE", "12AM-3AM")], now(WED, 20, 0), "today", "Tonight midnight"),
     ([("WE", "")], now(WED, 7, 0), "today", "Today"),
     ([], now(WED), "none", "No sweeping"),
-    ([("BOGUS", "9AM-11AM")], now(WED), "check", "Check sign"),
+    ([("BOGUS", "9AM-11AM")], now(WED), "nodata", "No data"),
     ([("BOGUS", ""), ("THE", "9AM-11AM")], now(WED, 7, 0), "tomorrow", "Tomorrow 9AM"),
 ]
 _VERDICT_JS = r"""
@@ -428,10 +428,10 @@ def test_display_names_every_sweep_day_of_every_code(data_codes):
 
 
 DISPLAY_CASES = [
-    # Undated (Oakland S / SU): the description and hours, no dates.
+    # Undated (Oakland S / SU): the hours, no dates.
     (
-        [["POSTED", "Day as posted on the signs", "9AM-12PM"]],
-        ["Day as posted on the signs · 9AM–12PM"],
+        [["POSTED", "", "9AM-12PM"]],
+        ["Day not published · 9AM–12PM"],
     ),
     # No tickets (Pittsburg zones without code enforcement): the description only.
     ([["NT", "1st & 3rd Tue, 6AM–4PM, no tickets", None]], ["1st & 3rd Tue, 6AM–4PM, no tickets"]),
@@ -636,7 +636,7 @@ def test_calendar_day_text_for_a_known_side_has_no_side_label():
 @needs_node
 def test_a_year_round_date_list_runs_out_but_a_season_ends():
     """Past its last date a list covering the year has no off-season: the day is unknown
-    ('check'), while a seasonal list (Chicago, Apr-Nov) is over until next spring ('safe')."""
+    ('nodata'), while a seasonal list (Chicago, Apr-Nov) is over until next spring ('safe')."""
     dates = ",".join(f"2027-{m:02d}-14" for m in range(1, 13))
     year_round = [{"code": "DATES:" + dates, "time": ""}]
     seasonal = [{"code": "DATES:2026-04-01,2026-06-01,2026-11-15", "time": ""}]
@@ -648,7 +648,7 @@ def test_a_year_round_date_list_runs_out_but_a_season_ends():
         ("checkDaySweeping", [seasonal, winter, None]),
         ("seasonOver", [seasonal, winter]),
     )
-    assert got == ["check", None, "safe", {"y": 2026}]
+    assert got == ["nodata", None, "safe", {"y": 2026}]
 
 
 @needs_node

@@ -8,8 +8,8 @@ Input:  data/san_leandro/zones.geojson        residential zones, "3rd Thursday" 
         data/san_leandro/posted.geojson       streets with posted alternate-side signs
         data/san_leandro/centerlines.geojson  county blocks with address ranges
 
-A block takes its commercial route's days, else (posted street) the check-the-sign code,
-else its residential zone's day; both sides alike. "Every other" weeks are check-the-sign.
+A block takes its commercial route's days, else (posted street) no day (POSTED),
+else its residential zone's day; both sides alike. "Every other" weeks count every week.
 """
 
 import re
@@ -37,7 +37,7 @@ def build(lines, zones, commercial, posted) -> geopandas.GeoDataFrame:
     for i, sched in zip(zoned["_i"], zoned["SCHED"], strict=True):
         entry[i] = citykit.side_entry(sched)
     for i, _ in citykit.blocks_along(lines, posted):
-        entry[i] = (citykit.UNKNOWN, "Posted streets: check the sign", None)
+        entry[i] = (citykit.UNKNOWN, citykit.UNKNOWN_DESC, None)
     for i, r in citykit.blocks_along(lines, commercial):
         entry[i] = citykit.side_entry(schedule_words(commercial.loc[r, "SWEEPING_SCHEDULE"]))
     out = lines.loc[sorted(entry)].copy()

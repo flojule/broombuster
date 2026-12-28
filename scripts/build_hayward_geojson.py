@@ -9,7 +9,7 @@ Input:  data/hayward/Street-Sweeping-Schedule-2025-Updated-250507.pdf
 
 Each block side takes the narrowest PDF range of its street and parity (ODD, EVEN or
 BOTH). The posted window is 7:00-11:30 or 11:30-2:30 by neighborhood and not in the
-PDF, so the whole day counts. "Every other" weeks are check-the-sign.
+PDF, so the whole day counts. "Every other" weeks count every week.
 """
 
 import re

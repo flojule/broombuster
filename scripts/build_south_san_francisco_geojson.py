@@ -6,7 +6,7 @@ Build data/south_san_francisco/StreetSweeping.geojson from the city's sweeping l
 Input:  data/south_san_francisco/schedule.geojson  blocks: sweep day and weeks, posted No Parking
 
 Sweeping itself is not posted (NT); a block with posted No Parking (NoParkDay, NoParkTime)
-takes the sign. "Monday-Tuesday" signs give one day per side, sides not on file (POSTED).
+takes the sign. "Monday-Tuesday" signs give one day per side, sides not on file: both days.
 """
 
 from pathlib import Path
@@ -25,8 +25,7 @@ def entry(row) -> tuple:
     sign, hours = normalize.clean_text(row["NoParkDay"]), row["NoParkTime"]
     if sign:
         if "-" in sign:
-            days = " on one side, ".join(d.strip()[:3] for d in sign.split("-"))
-            return citykit.UNKNOWN, f"{days} on the other", citykit.time_text(hours)
+            return citykit.side_entry(sign.replace("-", " & "), hours)  # one day per side
         if sign.upper() == "EVERYDAY":
             return "E", "Every day", citykit.time_text(hours)
         return citykit.side_entry(sign, hours)

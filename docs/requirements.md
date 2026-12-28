@@ -18,7 +18,7 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 | Clear | No side is swept today or tomorrow. |
 | Clear until | A Clear side's next sweep (day, time). |
 | No sweeping | No side of the street is ever swept. |
-| Check sign | Swept on a day only the posted sign gives, the data's dates have expired, or its code can't be read. |
+| No data | No sweep day is known: the street is not covered, its day is not published, the data's dates have expired, or its code can't be read. |
 | Tonight | A Tomorrow sweep that starts at midnight. |
 | Car's side | The side the user set for a car; both sides until set. |
 | Sweeping now | A sweep on the car's side is in progress. |
@@ -38,13 +38,13 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 | S5 | Coverage is the regions listed in the [data sources](../data/README.md#sources). | I |
 | S6 | Language: US English. | I |
 | S7 | Out of scope: native apps, other languages, ticket payment. | I |
-| S8 | A place is added when it tickets cars on sweeping days, also when its data has no hours: they are left to the sign. | I |
+| S8 | A place is added when it tickets cars on sweeping days, also when its data has no hours. | I |
 
 ## 3. Functions
 
 | ID | Requirement | Verify |
 |---|---|---|
-| F1 | The map shall show each street in view as Today, Tomorrow, Clear, Check sign or No sweeping; from neighborhood zoom, each side on its own. | T |
+| F1 | The map shall show each street in view as Today, Tomorrow, Clear or No sweeping, and draw no line for No data; from neighborhood zoom, each side on its own. | T |
 | F2 | The user shall pick a street by moving the map, without tapping it. | D |
 | F3 | For the street at the target, the app shall show, per side, the time of a Today or Tomorrow sweep or Clear until (day, time); one tap adds the posted schedule and the next 7 days. | T |
 | F4 | The app shall show the parking rules at the target (permit area, time limit) where the data exists. (Should) | D |
@@ -54,7 +54,7 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 | F8 | When the user saves a location, they may move it first; it is saved only on their confirmation. | T |
 | F9 | A car's side is set only by the user, as they save its position or later, never inferred; a new position clears the old side. | D |
 | F10 | The user shall rename, move and delete a saved car or home. | D |
-| F11 | For a saved car, the app shall show Sweeping now, Move by (time), Tonight, Tomorrow, Clear until (day, time) or Check sign. | T |
+| F11 | For a saved car, the app shall show Sweeping now, Move by (time), Tonight, Tomorrow, Clear until (day, time) or No data. | T |
 | F12 | The app shall show a calendar of sweep days for saved cars and homes, at least 12 months ahead, and those of the street at the target, per side. | T |
 | F13 | The user shall subscribe to sweep and trash days, 12 months ahead, in an external calendar app. | D |
 | F14 | Where the user signs in, saved cars and homes shall sync across their devices. (Should) | D |
@@ -100,7 +100,7 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 |---|---|---|
 | D1 | Schedules come from official city or contractor data, with each region's holidays applied. | I |
 | D2 | Oakland, San Francisco, Berkeley and Alameda sweeping and parking data: Street View mismatch rate at most 5 % at the 95 % upper bound, per city ([validation](validation.md)). | M |
-| D3 | Unknown is shown as unknown, never guessed: a zone with two sweep days and no side given is "Check sign", with both days named. | T |
+| D3 | A street with no known sweep day is No data, never Clear. Where a source names several days or weeks without saying which apply, all of them count, on both sides; without hours, the whole day counts. | T |
 | D4 | A failed live source (closures, alerts) is shown as nothing known, never as an error. | T |
 | D5 | A region's data is rebuilt within 30 days of a change in its source. (Should; proposed) | I |
 | D6 | Every other region is listed as unvalidated in the [data sources](../data/README.md#sources). | I |

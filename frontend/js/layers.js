@@ -178,9 +178,9 @@ function syncOverlays() {
 
 // The legend folds under its own row (remembered).
 let _legendOpen = _read('bb_legend') !== '0';
-// The street colors as the map draws them: swatch thickness as the map's, Check sign dashed.
+// The street colors as the map draws them: swatch thickness as the map's.
 function _legendHTML() {
-  const items = [['today', 'Today', 3], ['tomorrow', 'Tomorrow', 2], ['safe', 'Clear', 1], ['check', 'Check sign', 1], ['none', 'No sweeping', 0]]
+  const items = [['today', 'Today', 3], ['tomorrow', 'Tomorrow', 2], ['safe', 'Clear', 1], ['none', 'No sweeping', 0]]
     .map(([u, name, w]) => `<li><i class="lg lg-${w} lg-${u}"></i>${name}</li>`).join('');
   return `<button class="ctx-item lyr-legend-btn" aria-expanded="${_legendOpen}" aria-controls="lyr-legend">`
        + `Legend<svg class="ic lyr-chev" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>`

@@ -356,7 +356,7 @@ def test_oakland_layer_codes_become_grammar_codes_and_windows():
         ("EESSH", "MTWTHF", "Everyday except Saturday, Sunday & Holidays"),
         ("MF", "MTWTHF", "Every Mon to Fri"),
         ("TH1", "TH1", "1st Thurs"),
-        ("missing", "POSTED", "Schedule not published: check the posted sign"),
+        ("missing", "POSTED", "Day not published"),
     ):
         r = _oakland(DAY_EVEN=raw, TIME_EVEN="M2")
         assert (code, desc) == (r.DAY_EVEN, r.DESC_EVEN), raw
@@ -599,7 +599,7 @@ def test_san_bruno_routes_posted_or_courtesy_and_two_cycles():
 
 def test_ssf_signs_win_over_the_unposted_sweep():
     row = {"NoParkDay": "Monday-Tuesday", "NoParkTime": "8am to 11am", "NewDays": "", "DAY": ""}
-    assert ssf.entry(row) == ("POSTED", "Mon on one side, Tue on the other", "8AM–11AM")
+    assert ssf.entry(row) == ("MTE", "Every Mon, Tue", "8AM–11AM")
     row = {"NoParkDay": "Everyday", "NoParkTime": "3am to 5am", "NewDays": "", "DAY": ""}
     assert ssf.entry(row) == ("E", "Every day", "3AM–5AM")
     row = {"NoParkDay": "", "NoParkTime": "", "NewDays": "Wednesday 1/3", "DAY": "Wednesday"}
@@ -698,7 +698,7 @@ def test_hayward_rows_read_side_tokens_and_the_narrowest_range_wins():
             "153 BERRY AV Mission Belmont NS 2ND & 4TH FRI AS POSTED",
         ]
     )
-    assert [r["entry"][0] for r in rows] == ["MWFE", "W13", "POSTED", "T24", "F13"]
+    assert [r["entry"][0] for r in rows] == ["MWFE", "W13", "THE", "T24", "F13"]
     lines = geopandas.GeoDataFrame(
         [
             _block(_EAST, (1101, 1199), (1100, 1198), "A ST"),
@@ -791,7 +791,7 @@ def test_la_centerline_entry_fills_only_a_side_without_a_curb_line():
         ("10-12", "10AM-12PM"),
         ("12-3", "12PM-3PM"),
         ("8:30-10:30", "8:30AM-10:30AM"),
-        ("3-5", "3–5, see sign"),  # 3 AM or 3 PM
+        ("3-5", None),  # 3 AM or 3 PM
         ("9AM-11AM", "9AM-11AM"),
     ],
 )
@@ -826,16 +826,18 @@ def test_la_blocks_in_zones_with_other_hours_name_them_all():
         crs="EPSG:26911",
     )
     out = la_county.los_angeles(lines, lambda name: zones)
-    assert out["DESC_EVEN"][0] == "Tue 10AM–12PM (weeks 1 & 3) or Tue 8AM–10AM (weeks 1 & 3)"
+    assert set(zip(out["DAY_EVEN"], out["TIME_EVEN"], strict=True)) == {
+        ("T13", "8AM–10AM"),
+        ("T13", "10AM–12PM"),
+    }
 
 
-def test_la_zone_with_two_days_is_check_the_sign():
+def test_la_zone_with_two_days_counts_both_on_both_sides():
     lines = _utm_blocks(_at((0, 0), (100, 0)))
     zone = {"Day_Short": "Mon/Tue", "Posted_Time": "8AM-10AM", "Weeks": "1 & 3"}
     ring = box(_X - 10, _Y - 50, _X + 110, _Y + 50)
     zones = geopandas.GeoDataFrame([zone], geometry=[ring], crs="EPSG:26911")
     out = la_county.los_angeles(lines, lambda name: zones)
     for side in ("EVEN", "ODD"):
-        assert out[f"DAY_{side}"][0] == "POSTED"
-        assert out[f"DESC_{side}"][0] == "Mon or Tue, weeks 1 & 3"
+        assert out[f"DAY_{side}"][0] == "MT13"
         assert schedule.time_window(out[f"TIME_{side}"][0]) == (480, 600)

@@ -9,9 +9,9 @@ Input:  data/<city>/centerlines.geojson  county address centerlines (CAMS) in th
 (all fetched by scripts/rebuild_city_data.py <city>)
 
 A curb line gives its schedule to the side of the block it runs along; a zone gives it to
-both sides. Two days in a zone without the side ("Monday/Tuesday"), a schedule that is not
-current and one that names no weeks are "check the sign". Hours without AM / PM that could
-be night hours, and start times without an end, are left to the sign too.
+both sides. Two days in a zone without the side ("Monday/Tuesday") both count on both sides,
+and one every other week without the weeks counts every week. Hours without AM / PM that
+could be night hours are left out: the whole day counts.
 """
 
 import re
@@ -37,7 +37,6 @@ _LANES_M = 4.0  # two curb lines of one street are at least this far apart
 _PARALLEL = 0.87  # cosine: within 30 deg
 _WHITTIER_NEAR_M = 10  # a Whittier strip starts at most this far from its centerline
 _MIN_COVER = 0.4  # share of a block side a schedule must run along
-HOURS_ON_SIGN = "Hours: see sign"  # none, or none that reads, in the data
 _DAYS = {d.upper(): d for d in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")}
 
 
@@ -46,34 +45,29 @@ _DAYS = {d.upper(): d for d in ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
 def entry(words, time=None, *, enforced=True):
     """citykit.side_entry; hours that do not read, are empty or run past 8 AM the next day
-    (typos in the source) are left to the sign."""
+    (typos in the source) are left out."""
     time = re.sub(r"\b([ap])\.m\.", r"\1m", str(time or ""), flags=re.I)
     time = re.sub(r"\b12\s*NOON", "12PM", time, flags=re.I)
     time = re.sub(r"\b(\d+)\.(\d\d)", r"\1:\2", time)
     code, desc, t = citykit.side_entry(words, time, enforced=enforced)
     win = schedule.time_window(t)
     typo = win and (win[0] == win[1] or (win[1] < win[0] and win[1] > 8 * 60))
-    if typo or (t and not win and not t.endswith("see sign")):
-        t = HOURS_ON_SIGN
+    if typo or (t and not win and not t.startswith("From ")):
+        t = None
     return code, desc, t
 
 
 def hours(raw) -> str | None:
     """ "9-11" -> "9AM-11AM", "10-12" -> "10AM-12PM", "12-3" -> "12PM-3PM": the daytime
-    reading when the start is 7 to 12, else "3-5, see sign"."""
+    reading when the start is 7 to 12, else None."""
     m = re.fullmatch(r"\s*(\d{1,2})(:\d\d)?\s*-+\s*(\d{1,2})(:\d\d)?\s*", str(raw or ""))
     if not m:
         return normalize.clean_text(raw)
     a, b = int(m[1]), int(m[3])
     if not 7 <= a <= 12:
-        return see_sign(f"{m[1]}{m[2] or ''}–{m[3]}{m[4] or ''}")
+        return None
     pm = b == 12 or b < a or a == 12
     return f"{a}{m[2] or ''}{'PM' if a == 12 else 'AM'}-{b}{m[4] or ''}{'PM' if pm else 'AM'}"
-
-
-def see_sign(text: str) -> str:
-    """Hours the data gives only in part: shown as written, no time window."""
-    return f"{text}, see sign"
 
 
 def day_words(text) -> list[str]:
@@ -81,15 +75,9 @@ def day_words(text) -> list[str]:
     return [_DAYS[d.upper()] for d in re.findall("|".join(_DAYS), str(text), re.I)]
 
 
-def no_day(time=None, words=citykit.UNKNOWN_DESC):
-    """Swept, on a day the source does not give: check the sign."""
-    return citykit.UNKNOWN, words, entry("Every Mon", time)[2]
-
-
-def either(days, time=None, note=""):
-    """Swept on one of `days`, the source not saying which side when: check the sign."""
-    words = " or ".join(days)
-    return citykit.UNKNOWN, f"{words}{f', {note}' if note else ''}", citykit.time_text(time)
+def no_day(time=None):
+    """Swept, on a day the source does not give."""
+    return citykit.UNKNOWN, citykit.UNKNOWN_DESC, entry("Every Mon", time)[2]
 
 
 # -- Geometry
@@ -189,8 +177,8 @@ def curb_rows(lines, segs, entries, reach_m=22.0) -> geopandas.GeoDataFrame:
 
 
 def zone_rows(lines, zones, entry_of) -> geopandas.GeoDataFrame:
-    """Rows from zones: each block with entry_of(its zones, the one covering most first), a
-    zone counting when it holds at least half the block."""
+    """Rows from zones: each block with the entries entry_of(its zones, the one covering most
+    first), a zone counting when it holds at least half the block."""
     zones = zones.to_crs(_UTM)
     zones["geometry"] = zones.geometry.make_valid()
     b, z = zones.sindex.query(lines.geometry.values, predicate="intersects")
@@ -201,9 +189,9 @@ def zone_rows(lines, zones, entry_of) -> geopandas.GeoDataFrame:
     hit = hit[hit["share"] >= 0.5].sort_values("share", ascending=False, kind="stable")
     sides = {}
     for block, g in hit.groupby("b", sort=True):
-        e = entry_of(zones.iloc[g["z"].tolist()])
-        if e[0] is not None:
-            sides[block] = {"L": [e], "R": [e]}
+        es = [e for e in entry_of(zones.iloc[g["z"].tolist()]) if e[0] is not None]
+        if es:
+            sides[block] = {"L": es, "R": es}
     return rows(lines, sides)
 
 
@@ -271,14 +259,9 @@ def la_county(lines, read):
         time = str(r["TIME"] or "").strip()
         days = day_words(r["SCHEDULE"])
         if start := re.fullmatch(r"(\d+):\s?00 ([AP]M)", time):
-            time = see_sign(f"From {start[1]}{start[2]}")
-        elif "ALL DAY" in time.upper():
-            time = None
-        elif not schedule.time_window(citykit.time_text(time)):
-            time = HOURS_ON_SIGN
+            time = f"From {start[1]}{start[2]}"
         if not days or "AS NEEDED" in freq:
-            often = {"AS NEEDED": "Swept as needed", "MONTHLY": "Swept monthly, day not published"}
-            return no_day(time, often.get(freq, citykit.UNKNOWN_DESC)) if posted else _NOT_SWEPT
+            return no_day(time) if posted else _NOT_SWEPT
         weeks = "2nd & 4th" if "WEEK 2 AND WEEK 4" in freq else "Every"
         return entry(f"{weeks} {' & '.join(days)}", time, enforced=posted)
 
@@ -298,23 +281,12 @@ def la_county(lines, read):
 
 
 def los_angeles(lines, read):
-    def of(zones):
-        when: dict = {}  # (hours, weeks) -> days
+    def of(zones):  # one entry per hours and weeks
+        when: dict = {}
         for _, z in zones.iterrows():
-            days = when.setdefault((citykit.time_text(z["Posted_Time"]), z["Weeks"]), set())
-            days.update(day_words(z["Day_Short"]))
-        order = list(_DAYS.values()).index
-        when = {k: sorted(ds, key=order) for k, ds in when.items()}
-        (time, weeks), days = next(iter(when.items()))
-        if len(when) == 1:
-            if weeks == "Weekly":
-                return entry(f"Every {' & '.join(days)}", time)
-            return either(days, time, f"weeks {weeks}")
-        each = sorted(when.items(), key=lambda w: (order(w[1][0]), str(w[0])))
-        return either([
-            f"{', '.join(ds)} {t} ({'weekly' if w == 'Weekly' else f'weeks {w}'})"
-            for (t, w), ds in each
-        ])  # fmt: skip
+            weeks = "Every" if z["Weeks"] == "Weekly" else z["Weeks"]
+            when.setdefault((citykit.time_text(z["Posted_Time"]), weeks), []).append(z["Day_Short"])
+        return [entry(f"{w} {' '.join(days)}", t) for (t, w), days in when.items()]
 
     return zone_rows(lines, read("routes"), of)
 
@@ -329,14 +301,14 @@ def long_beach(lines, read):
         days = day_words(z["DAYS"])
         m = re.fullmatch(r"(\d+)([ap]?)-(\d+)([ap]?)", str(z["HOUR"]))
         if not days:
-            return _NOT_SWEPT  # swept on request, the airport
+            return []  # swept on request, the airport
         time = None
         if m:
             end = m[4] or "a"  # "1030-1130"
             h = int(m[1][:-2] if len(m[1]) > 2 else m[1])
             start = m[2] or ("p" if h == 12 else end)
             time = f"{clock(m[1], start)}-{clock(m[3], end)}"
-        return either(days, time) if len(days) > 1 else entry(f"Every {days[0]}", time)
+        return [entry(f"Every {' & '.join(days)}", time)]
 
     return zone_rows(lines, read("zones"), of)
 
@@ -346,8 +318,11 @@ def burbank(lines, read):
     zones = pd.concat([timed, days.assign(time=None)], ignore_index=True)
 
     def of(z):  # where the two layers differ, the days of both
-        named = dict.fromkeys(d for text in z["sweep_day"] for d in day_words(text))
-        return either(named, next((hours(t) for t in z["time"] if t), None))
+        return [
+            entry(
+                f"Every {' '.join(z['sweep_day'])}", next(filter(None, z["time"].map(hours)), None)
+            )
+        ]
 
     return zone_rows(lines, zones, of)
 
@@ -399,7 +374,7 @@ def palmdale(lines, read):
             raise ValueError(f"zone {z['Zone']}: not one weekday")
         words.append(f"{' & '.join(str(n) for _, n in sorted(got))} {dates[0].day_name()}")
     zones["words"] = words
-    return zone_rows(lines, zones, lambda z: entry(z["words"].iloc[0], HOURS_ON_SIGN))
+    return zone_rows(lines, zones, lambda z: [entry(z["words"].iloc[0])])
 
 
 def whittier(lines, read):
@@ -449,7 +424,7 @@ def carson(lines, read):
         if swept == "No" or not day_words(day):
             return _NOT_SWEPT
         h = t.hour
-        return entry(f"Every {day}", see_sign(f"From {(h - 1) % 12 + 1}{'AM' if h < 12 else 'PM'}"))
+        return entry(f"Every {day}", f"From {(h - 1) % 12 + 1}{'AM' if h < 12 else 'PM'}")
 
     return curb_rows(lines, segs, map(of, segs["Sweep"], segs["Day"], segs["Time"]))
 
@@ -468,7 +443,7 @@ def pico_rivera(lines, read):
 
     def of(kind, days, t):
         if kind == "SEPARATE SWEEP TIMES":
-            return citykit.UNKNOWN, citykit.UNKNOWN_DESC, None
+            return no_day()
         t = re.sub(r"^(\d+) - ", r"\1 AM - ", str(t).replace("12 NOON", "12 PM"))
         return entry(f"Every {' & '.join(day_words(days))}", t)
 
@@ -484,17 +459,14 @@ def monterey_park(lines, read):
 
 def cerritos(lines, read):
     return zone_rows(
-        lines, read("zones"), lambda z: entry(f"Every {z['DAY'].iloc[0]}", z["TIME2"].iloc[0])
+        lines, read("zones"), lambda z: [entry(f"Every {z['DAY'].iloc[0]}", z["TIME2"].iloc[0])]
     )
 
 
 def culver_city(lines, read):
     segs = read("sweeping")
     # New two-hour windows apply only where the new sign is up; the old ones are not published.
-    return curb_rows(lines, segs, [
-        entry(f"Every {d}", see_sign(re.sub(r"\s*-\s*", "–", t.strip())))
-        for d, t in zip(segs["DAY_"], segs["TIME_"], strict=True)
-    ])  # fmt: skip
+    return curb_rows(lines, segs, [entry(f"Every {d}") for d in segs["DAY_"]])
 
 
 def inglewood(lines, read):
@@ -528,17 +500,19 @@ def curb_rows_by_side(lines, segs, entries) -> geopandas.GeoDataFrame:
 
 def lakewood(lines, read):
     return zone_rows(
-        lines, read("zones"), lambda z: entry(f"Every {z['DAY'].iloc[0]}", z["SWEEP_TIME"].iloc[0])
+        lines,
+        read("zones"),
+        lambda z: [entry(f"Every {z['DAY'].iloc[0]}", z["SWEEP_TIME"].iloc[0])],
     )
 
 
 def covina(lines, read):
-    # Every other week, the weeks only in a yearly calendar; hours from the city's sign layer.
+    # Every other week, which only in a yearly calendar: every week. Hours: the city's signs.
     time = {"A": "7AM-11AM", "B": "11AM-3PM"}
 
     def of(z):
         z = z.iloc[0]
-        return either(day_words(z["Day"]), time[z["Schedule"]], "every other week")
+        return [entry(f"Every {z['Day']}", time[z["Schedule"]])]
 
     return zone_rows(lines, read("zones"), of)
 
@@ -547,7 +521,7 @@ def monrovia(lines, read):
     # The 2015 layers give one day per street; the city now names two per area.
     now = {"MONDAY": "Mon Tue", "TUESDAY": "Tue Wed", "WEDNESDAY": "Tue Wed", "THURSDAY": "Thu Fri"}
     segs = pd.concat([read(d) for d in ("mon", "tue", "wed", "thu")], ignore_index=True)
-    return curb_rows(lines, segs, [either(now[d].split()) for d in segs["SCHED_DAY"]])
+    return curb_rows(lines, segs, [entry(f"Every {now[d]}") for d in segs["SCHED_DAY"]])
 
 
 def el_segundo(lines, read):

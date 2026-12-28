@@ -1,8 +1,8 @@
 // ── Street tiles: one vector source; each feature's urgency is feature-state ──
 const TILES_SOURCE     = 'zones-tiles';
 const TILES_SRC_LAYER  = 'zones';
-const ZONE_LAYERS  = ['zones-fill', 'zones-active', 'zones-band', 'zones-ward', 'zones-casing', 'zones-line', 'zones-side-even', 'zones-side-odd', 'zones-check', 'zones-check-even',
-                      'zones-check-odd', 'zones-permit-l', 'zones-permit-r', 'zones-sched', 'zones-edge',
+const ZONE_LAYERS  = ['zones-fill', 'zones-active', 'zones-band', 'zones-ward', 'zones-casing', 'zones-line', 'zones-side-even', 'zones-side-odd',
+                      'zones-permit-l', 'zones-permit-r', 'zones-sched', 'zones-edge',
                       'zones-here-halo', 'zones-here', 'zones-label'];
 const HOVER_LAYERS = ['zones-fill', 'zones-line'];  // what the target reads
 const STREET_LINE_LAYERS = ['zones-line', 'zones-side-even', 'zones-side-odd'];
@@ -11,7 +11,7 @@ const STREET_LINE_LAYERS = ['zones-line', 'zones-side-even', 'zones-side-odd'];
 function _urgCase(prop, key = 'urgency', color = u => URGENCY[u][prop]) {
   return [
     'match', ['coalesce', ['feature-state', key], ''],
-    ...['today', 'tomorrow', 'safe', 'check', 'none'].flatMap(u => [u, color(u)]),
+    ...['today', 'tomorrow', 'safe', 'nodata', 'none'].flatMap(u => [u, color(u)]),
     'rgba(0,0,0,0)',
   ];
 }
@@ -217,14 +217,13 @@ function themePaint(kind) {
   const dark = document.body.classList.contains('dark');
   const halo = dark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.95)';
   const [k, key] = kind.split(':');
-  if (k.startsWith('side')) {  // red today, amber tomorrow, else the side's light color
-    const by = h => _urgCase('line', key, u => (u === 'check') !== (k === 'side-check') ? 'rgba(0,0,0,0)'
+  if (k === 'side') {  // red today, amber tomorrow, none without data, else the side's light color
+    const by = h => _urgCase('line', key, u => u === 'nodata' ? 'rgba(0,0,0,0)'
       : isSoon(u) || u === 'none' ? lineColor(u) : bodyVar(`--side-${h}-light`));
     return { 'line-color': _byHue(key, by) };
   }
   return {
-    line:   { 'line-color': _urgCase('line', key, u => u === 'check' ? 'rgba(0,0,0,0)' : lineColor(u)) },
-    check:  { 'line-color': lineColor('check') },
+    line:   { 'line-color': _urgCase('line', key, u => u === 'nodata' ? 'rgba(0,0,0,0)' : lineColor(u)) },
     casing: { 'line-color': ['match', ['coalesce', ['feature-state', 'urgency'], ''],  // dark under today and tomorrow, light under Clear
       'safe', dark ? 'rgba(0,0,0,0)' : 'rgba(255,255,255,0.95)', dark ? 'rgba(0,0,0,0.75)' : 'rgba(15,23,42,0.55)'] },
     ward:  { 'line-color': dark ? 'rgba(245,248,252,0.75)' : 'rgba(20,28,46,0.7)' },
@@ -425,20 +424,11 @@ function addTilePaintLayers() {
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     ...themed('line', { 'line-width': _lineWidth(), 'line-opacity': lineOpacity() }),
   });
-  // Check sign: dashed.
-  const isCheck = ['case', ['==', ['feature-state', 'urgency'], 'check'], 1, 0];
-  addLayer({
-    id: 'zones-check', type: 'line', filter: isLine, maxzoom: PAIR_ZOOM,
-    ...themed('check', { 'line-width': _lineWidth(), 'line-dasharray': [2, 1.5],
-      'line-opacity': lineOpacity(isCheck) }),
-  });
-  // Each side on its own from PAIR_ZOOM: its line, its Check sign dashes.
+  // Each side on its own from PAIR_ZOOM: its line.
   for (const key of ['urgency_even', 'urgency_odd']) {
     const side = key.slice(8), paint = { 'line-width': _lineWidth(key, CURB_SCALE), 'line-offset': curbOffset(curbLeft(side)) };
-    const add = (id, kind, more) => addLayer({ id: `zones-${id}-${side}`, type: 'line', minzoom: PAIR_ZOOM, filter: isLine,
-      layout: { 'line-join': 'round' }, ...themed(`${kind}:${key}`, { ...paint, ...more }) });
-    add('side', 'side');
-    add('check', 'side-check', { 'line-dasharray': [2, 1.5] });
+    addLayer({ id: `zones-side-${side}`, type: 'line', minzoom: PAIR_ZOOM, filter: isLine,
+      layout: { 'line-join': 'round' }, ...themed(`side:${key}`, paint) });
   }
   // Each curb's permit area (pl / pr: left / right): a dotted line outside it, while Permit areas is on.
   for (const [side, left] of [['l', true], ['r', false]]) {
