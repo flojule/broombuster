@@ -1,6 +1,6 @@
 """Paths and environment settings, read on each call so tests can change them:
 
-BB_BASE_URL      public site URL; turns passkey sign-in on
+BB_BASE_URL      public site URL; turns passkey sign-in and the access log on
 BB_DB            SQLite user database path
 BB_VAPID_KEY     Web Push signing key (PEM; made on first use; default: next to BB_DB)
 BB_RATE_LIMIT    "0" turns rate limits off
@@ -28,6 +28,11 @@ def db_path() -> str:
 
 def vapid_key_path() -> str:
     return os.environ.get("BB_VAPID_KEY") or os.path.join(os.path.dirname(db_path()), "vapid.pem")
+
+
+def access_log_dir() -> str | None:
+    """Where requests are logged: beside the database on a public site (None: to stderr)."""
+    return os.path.dirname(db_path()) if base_url() else None
 
 
 def rate_limit_enabled() -> bool:

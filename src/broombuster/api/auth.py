@@ -44,12 +44,12 @@ from webauthn.helpers.structs import (
 
 from broombuster import config
 
-from . import web
+from . import logs, web
 
 log = logging.getLogger(__name__)
 router = APIRouter()
 
-_SESSION_COOKIE = "bb_session"
+_SESSION_COOKIE = logs.SESSION_COOKIE
 _PASSKEY_COOKIE = "bb_passkey"
 _SESSION_TTL_S = 30 * 86400
 _PASSKEY_TTL_S = 300

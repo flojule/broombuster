@@ -3,7 +3,8 @@
 Street-sweeping map: FastAPI backend (`src/broombuster/`), plain-JS PWA (`frontend/`),
 committed per-city FlatGeobuf data (`data/`), deployed to a Raspberry Pi by a systemd timer.
 **`docs/requirements.md` is the source of truth for scope and UI/UX: check every change
-against it; a conflict needs the owner's approval and an update there first.**
+against it; a conflict needs the owner's approval and an update there first.** Challenge the
+requirements too, new ones included: recommend a change, with its trade-off.
 README.md covers using and running; `docs/architecture.md` the architecture and deployment.
 
 ## Commands
@@ -37,6 +38,7 @@ uv run pytest -q          # frontend (JS) tests need node and are skipped withou
   in `api/web.py`.
 - **Client IP** comes from `web.client_ip` (validated `CF-Connecting-IP`). The app must only
   be reachable through the Cloudflare tunnel.
+- **Request log** (`api/logs.py`): never add a position, address, name, account, token or IP to it.
 - **Data**: change a city by editing its manifest/raw input and running
   `scripts/rebuild_city_data.py` then `scripts/build_pmtiles.py` (see `data/README.md`);
   commit the `.fgb` and `.pmtiles` outputs.

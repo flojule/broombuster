@@ -11,7 +11,7 @@ Dashed boxes are run by others. Exact versions: `uv.lock` and [frontend/vendor/R
 | `src/broombuster/api/` | HTTP: API, passkey sign-in, reminders, static files | FastAPI, Uvicorn, webauthn, cryptography, brotli, SQLite |
 | `src/broombuster/` | Nearest curb, sweep dates, holidays, layers, live feeds | geopandas, shapely, pyproj, pandas, numpy, PyYAML, requests |
 | `frontend/` | Installable web app: classic scripts, no build step | MapLibre GL JS, PMTiles (both vendored) |
-| `scripts/` | City, layer, tile and icon builds; Street View and layout checks | tippecanoe, pdfplumber, cairosvg, Playwright |
+| `scripts/` | City, layer, tile and icon builds; Street View and layout checks; traffic report | tippecanoe, pdfplumber, cairosvg, Playwright |
 | `deploy/` | Host install, update, smoke test | systemd, uv, gh, cloudflared |
 
 Sweep codes are evaluated twice, by the same rules: `frontend/js/urgency.js` (map, card, calendar) and
@@ -69,7 +69,15 @@ restart, /health within 3 min, smoke.sh ── fails ──▶ previous commit r
 done
 ```
 
-Logs: `journalctl -u broombuster -u broombuster-update`.
+### Logs
+
+| Log | Read with |
+|---|---|
+| App errors and deploys | `journalctl -u broombuster -u broombuster-update` |
+| Requests, one JSON line each, a file per day, 90 days | `python3 scripts/traffic.py --days 7` |
+
+A request's `rid` (its `X-Request-ID` header) is in both. Requests Cloudflare answers from its cache or blocks never reach
+the server, so are in neither. To keep a network out for good, block it in Cloudflare (Security > WAF).
 
 ### Host setup
 
@@ -89,6 +97,7 @@ key for merges made on github.com: `curl -fsSL https://github.com/web-flow.gpg |
 |---|---|---|
 | Accounts, saved places, push subscriptions | `/var/lib/broombuster/users.sqlite` (local: `data/`) | No |
 | Push signing key | `vapid.pem`, beside the database | No |
+| Request log | `access-<date>.jsonl`, beside the database | No |
 | Startup cache of the loaded cities | `/var/lib/broombuster/region-*.pickle`, rebuilt when the data changes | No |
 | Settings | `.env`; every variable is listed in `config.py` | No |
 | City data | `data/`, `frontend/tiles/`, `frontend/layers/` | Yes |
@@ -99,7 +108,7 @@ key for merges made on github.com: `curl -fsSL https://github.com/web-flow.gpg |
 - The app's unit sees an empty home with a read-only repository, and writes only `/var/lib/broombuster`. The update unit
   can also write the repository and the `uv` and `gh` folders. After a unit change: `sudo systemd-analyze security broombuster`.
 - The Content-Security-Policy allows only this site and OpenFreeMap. `BB_CSP=report-only` relaxes it for debugging.
-- Rate limits are per IPv4 address or IPv6 /64 (`LIMITS` in `api/web.py`).
+- Rate limits are per IPv4 address or IPv6 /64 (`LIMITS` and `MISS_LIMIT` in `api/web.py`).
 
 ## Caching
 
