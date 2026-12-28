@@ -1,0 +1,16 @@
+name: "Vallejo, CA"
+source_updated: "2018-10"
+center: {lat: 38.1011, lon: -122.256}
+schema: prebuilt
+bbox: [38.060, -122.295, 38.165, -122.185]
+fgb_path: data/vallejo/StreetSweeping.fgb
+holidays: data/holidays/vallejo.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # Recology Vallejo: the user picks the day
+source:
+  local_path: data/vallejo/StreetSweeping.geojson
+  build: scripts/build_from_maps.py vallejo
+  files:   # Solano County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06095_edges.zip
+  notes: |
+    Downtown only; streets and days read from the city's map (effective 2018-10-01):
+    https://www.cityofvallejo.net/common/pages/DisplayFile.aspx?itemId=17870769

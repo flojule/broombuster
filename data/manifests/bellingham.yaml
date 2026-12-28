@@ -1,0 +1,16 @@
+name: "Bellingham, WA"
+source_updated: "2025-03"
+center: {lat: 48.75, lon: -122.478}
+schema: prebuilt
+bbox: [48.690, -122.545, 48.820, -122.400]
+fgb_path: data/bellingham/StreetSweeping.fgb
+trash: {kind: weekly, holiday_rule: none}   # Sanitary Service Company, collects on holidays: the user picks the day
+source:
+  local_path: data/bellingham/StreetSweeping.geojson
+  build: scripts/build_from_maps.py bellingham
+  files:   # Whatcom County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_53073_edges.zip
+  notes: |
+    Central Business District only; streets and days read from the city's map (2025-03):
+    https://cob.org/wp-content/uploads/CBD-Night-Sweeping-Map_2025.pdf
+    Rules: https://cob.org/services/transportation/streets-sweeping

@@ -1,0 +1,17 @@
+name: "Palo Alto, CA"
+source_updated: "2026-12"
+center: {lat: 37.4443, lon: -122.1598}
+schema: prebuilt
+bbox: [37.360, -122.200, 37.475, -122.095]
+fgb_path: data/palo_alto/StreetSweeping.fgb
+holidays: data/holidays/palo_alto.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # GreenWaste of Palo Alto: the user picks the day
+source:
+  local_path: data/palo_alto/StreetSweeping.geojson
+  build: scripts/build_from_maps.py palo_alto
+  files:   # Santa Clara County streets (public domain); the city's posted routes
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06085_edges.zip
+    - https://www.paloalto.gov/files/assets/public/v/1/public-works/street-sweeping-downloads/2027-posted-no-parking-street-sweeping-maps.pdf
+  notes: |
+    Posted routes only (the other streets are not ticketed): the dates of each side in 2027.
+    Rules: https://www.paloalto.gov/Departments/Public-Works/Public-Services/Street-Sweeping

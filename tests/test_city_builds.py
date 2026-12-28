@@ -4,6 +4,7 @@ synthetic rows: how a published schedule row lands on a block and a side."""
 import datetime
 
 import geopandas
+import numpy as np
 import pandas as pd
 import pytest
 from shapely.geometry import LineString, MultiLineString, Point, box
@@ -19,6 +20,7 @@ import build_berkeley_geojson as berkeley
 import build_california as california
 import build_emeryville_geojson as emeryville
 import build_fairfield_geojson as fairfield
+import build_from_maps as from_maps
 import build_hayward_geojson as hayward
 import build_la_county as la_county
 import build_milpitas_geojson as milpitas
@@ -778,6 +780,14 @@ def test_la_curb_lines_off_the_centerline_keep_their_sides():
     assert (out["DAY_EVEN"][0], out["DAY_ODD"][0]) == ("ME", "TE")
 
 
+def test_a_shorter_ticketed_stretch_outweighs_an_unticketed_one():
+    lines = _utm_blocks(_at((0, 0), (100, 0)))
+    segs = _curbs(_at((0, 6), (39, 6)), _at((60, 6), (90, 6)))
+    nt = (citykit.COURTESY, "Every Mon, no tickets", None)
+    out = curbkit.curb_rows(lines, segs, [nt, ("TE", "Every Tue", None)])
+    assert out["DAY_EVEN"].tolist() == ["TE"]
+
+
 def test_la_centerline_entry_fills_only_a_side_without_a_curb_line():
     lines = _utm_blocks(_at((0, 0), (100, 0)))
     segs = _curbs(_at((0, 6), (100, 6)), _at((0, 0), (100, 0)))
@@ -915,3 +925,48 @@ def test_riverside_weeks_follow_the_route_number_and_the_side():
     got = out[["DAY_ODD", "TIME_ODD", "DAY_EVEN", "TIME_EVEN"]].fillna("").values.tolist()
     am, pm = "7:30AM–11:30AM", "11:30AM–3:30PM"
     assert got == [["T13", am, "T13", am], ["T13", "", "T24", ""], ["T13", am, "T13", pm]]
+
+
+# Cities read from a map or a list (scripts/build_from_maps.py)
+
+
+def _signs(*signs):
+    days, points = zip(*signs, strict=True)
+    return geopandas.GeoDataFrame(
+        {"Street": "Main St", "Sweeping_Day_": days},
+        geometry=[Point(xy) for (xy,) in map(_at, points)],
+        crs="EPSG:26911",
+    )
+
+
+def test_richmond_sign_sets_its_side_and_a_newer_zone_day_is_kept():
+    """A sign naming one of the zone's days narrows its side; one naming another day adds to it."""
+    lines = _utm_blocks(_at((0, 0), (100, 0)), _at((0, 1000), (100, 1000)))
+    lines["STREET_KEY"] = lines["STREET_NAME"].map(normalize.street_name)
+    zones = geopandas.GeoDataFrame(
+        {"SCHEDULE": "1st Monday, 1st Tuesday", "TIME": "8AM-11AM"},
+        geometry=[lines.union_all().buffer(50)],
+        index=[0],
+        crs="EPSG:26911",
+    )
+    signs = _signs(("1st Mon", (50, 7)), ("1st Tue", (50, -7)), ("2nd Fri", (50, 1007)))
+    out = from_maps.richmond(lines, {"zones.fgb": zones, "signs": signs}.get)
+    got = {
+        round(y): {(r.DAY_EVEN, r.DAY_ODD, r.TIME_EVEN) for r in rows.itertuples()}
+        for y, rows in out.groupby(out.to_crs(26911).bounds["miny"] - _Y)
+    }
+    assert got[0] == {("M1", "T1", "8AM\u201311AM")}
+    assert {even for even, _, _ in got[1000]} == {"F2", "M1", "T1"}
+    assert {odd for _, odd, _ in got[1000] if normalize.is_text(odd)} == {"M1", "T1"}
+
+
+@pytest.mark.parametrize("heading", ["N", "E", "S", "W"])
+def test_facing_does_not_depend_on_the_drawn_direction(heading):
+    """A block's side facing a heading lies on that side of the line, either way it is drawn."""
+    ew = heading in "NS"
+    line = LineString([(0, 0), (100, 0)] if ew else [(0, 0), (0, 100)])
+    toward = np.array(from_maps._HEADING[heading])
+    for drawn in (line, line.reverse()):
+        curb = drawn.offset_curve(5 if from_maps.facing(drawn, heading) == "L" else -5)
+        mid = np.array(curb.centroid.coords[0]) - line.centroid.coords[0]
+        assert mid @ toward == pytest.approx(5)

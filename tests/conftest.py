@@ -29,6 +29,16 @@ def central_ca_gdf():
 
 
 @pytest.fixture(scope="session")
+def portland_gdf():
+    return data_loader.load_region_data("portland")
+
+
+@pytest.fixture(scope="session")
+def bellingham_gdf():
+    return data_loader.load_region_data("bellingham")
+
+
+@pytest.fixture(scope="session")
 def chicago_gdf():
     return data_loader.load_region_data("chicago")
 

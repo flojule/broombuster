@@ -14,6 +14,8 @@ street() {
 street bay_area 37.8044 -122.2712
 street socal 34.04291 -118.22294
 street central_ca 36.80334 -119.83483
+street portland 45.52793 -122.68868
+street bellingham 48.74985 -122.47920
 street chicago 41.9400 -87.6550
 
 out="$(curl -fsS --max-time 10 "$app/")"

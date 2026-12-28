@@ -1,0 +1,21 @@
+name: "Richmond, CA"
+source_updated: "2025-04"
+center: {lat: 37.9358, lon: -122.3477}
+schema: prebuilt
+bbox: [37.885, -122.425, 38.010, -122.235]
+fgb_path: data/richmond/StreetSweeping.fgb
+holidays: data/holidays/richmond.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # Republic Services: the user picks the day
+source:
+  local_path: data/richmond/StreetSweeping.geojson
+  build: scripts/build_from_maps.py richmond
+  arcgis:
+    signs.geojson: https://services9.arcgis.com/P6ZHgxdxeosT7G2A/arcgis/rest/services/City_of_Richmond_Street_Sweeping_Signs_2024_/FeatureServer/0
+  files:   # Contra Costa County streets (public domain); the zones of the city map
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06013_edges.zip
+    - data/richmond/zones.fgb
+  notes: |
+    zones.fgb: the hatched areas of the city's map (2025-04-08), taken by color, with the days and
+    hours of its table: https://www.ci.richmond.ca.us/DocumentCenter/View/57478/Street-Sweeping-Map
+    Where several neighborhoods share a color, the longest hours count.
+    Rules: https://www.ci.richmond.ca.us/72
