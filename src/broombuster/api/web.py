@@ -360,7 +360,9 @@ class ApiGZip:
 # -- Versioned index page
 _FRONTEND = Path(config.REPO_ROOT) / "frontend"
 _MODULE = "/js/maplibre-global.js"  # served with its imports versioned (_module_js)
-_ASSET = re.compile(r"""(["'])/?((?:js|vendor)/[\w.\-]+\.(?:js|mjs|css)|styles\.css)\1""")
+_ASSET = re.compile(
+    r"""(["'])/?((?:js|vendor)/[\w.\-]+\.(?:js|mjs|css)|styles\.css|coverage\.geojson)\1"""
+)
 
 
 def _files_hash(files: list[Path]) -> str:
@@ -372,7 +374,8 @@ def _files_hash(files: list[Path]) -> str:
 
 
 def _assets() -> list[Path]:
-    return [*_FRONTEND.glob("js/*.js"), *_FRONTEND.glob("vendor/*"), _FRONTEND / "styles.css"]
+    globs = ("js/*.js", "vendor/*", "*.geojson")
+    return [*(f for g in globs for f in _FRONTEND.glob(g)), _FRONTEND / "styles.css"]
 
 
 # The app shell's files that are cached offline under their plain URL.

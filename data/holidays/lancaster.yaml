@@ -1,0 +1,13 @@
+# Sweeping: the city does not sweep on six holidays, but signs stay in effect: none is assumed.
+# Trash (WM, holidays common to its cities): on a weekday holiday that day's and the rest of the week's pickups are one day
+# later.
+# Read from search excerpts of the page (it refuses automated reading).
+source: https://www.wm.com/us/en/location/ca/lancaster/trash-pickup-lancaster-ca
+last_verified: 2026-12-28
+holidays:
+  - {date: 2026-01-01, name: New Year's Day, suspends: [trash]}
+  - {date: 2026-11-26, name: Thanksgiving Day, suspends: [trash]}
+  - {date: 2026-12-25, name: Christmas Day, suspends: [trash]}
+  - {date: 2027-01-01, name: New Year's Day, suspends: [trash]}
+  - {date: 2027-11-25, name: Thanksgiving Day, suspends: [trash]}
+  - {date: 2027-12-25, name: Christmas Day, suspends: [trash]}

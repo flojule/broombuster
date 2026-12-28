@@ -1,0 +1,20 @@
+name: "Los Angeles, CA"
+source_updated: "2026-12"
+center: {lat: 34.0534, lon: -118.3268}
+schema: prebuilt
+bbox: [33.698, -118.672, 34.343, -118.148]
+fgb_path: data/los_angeles/StreetSweeping.fgb
+holidays: data/holidays/los_angeles.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # LA Sanitation
+source:
+  local_path: data/los_angeles/StreetSweeping.geojson
+  build: scripts/build_la_county.py los_angeles
+  arcgis:
+    routes.geojson: https://services1.arcgis.com/PTh9WC0Sf2WS7AAq/arcgis/rest/services/Posted_Street_Sweeping_Routes_Update/FeatureServer/0
+    # Los Angeles County address centerlines (citykit.COUNTY_CENTERLINES), streets only.
+    centerlines.geojson:
+      url: https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/eGIS_Addressing_ROAD_LINES/FeatureServer/0
+      where: "(LCity_L='Los Angeles' OR LCity_R='Los Angeles') AND Type IN ('Minor','Primary','Secondary','Highway','Unknown')"
+  notes: |
+    Posted routes come in overlapping pairs on two weekdays; which side has which day is on the sign.
+    Rules: https://streets.lacity.gov/services/street-sweeping

@@ -140,6 +140,49 @@ _EXPECTED = {
     "milpitas": [(_TRASH, ["trash"], "date")],
     "los_gatos": [(_TRASH, ["trash"], "date")],
 }
+# Los Angeles County's cities: sweeping holidays, how they are observed, trash holidays.
+_PRESIDENTS = ("Presidents' Day", _nth(2, 0, 3))
+_EVE, _NEW_YEAR_EVE = ("Christmas Eve", _on(12, 24)), ("New Year's Eve", _on(12, 31))
+_SIX = [_NEW_YEAR, _MEMORIAL, _JULY_4, _LABOR, _THANKSGIVING, _CHRISTMAS]
+_TEN = [_NEW_YEAR, _MLK, _PRESIDENTS, _MEMORIAL, _JULY_4, _LABOR, _VETERANS, _THANKSGIVING,
+        _DAY_AFTER, _CHRISTMAS]  # fmt: skip
+_INGLEWOOD = [_NEW_YEAR, _MLK, _MEMORIAL, _JULY_4, _LABOR, _THANKSGIVING, _CHRISTMAS]
+_GLENDALE = [_NEW_YEAR, _PRESIDENTS, _MEMORIAL, _JULY_4, _LABOR, _VETERANS, _THANKSGIVING,
+             _CHRISTMAS]  # fmt: skip
+_COLUMBUS = ("Columbus Day", _nth(10, 0, 2))
+_CHAVEZ = ("Cesar Chavez Day", _on(3, 31))
+_LINCOLN = ("Lincoln's Birthday", _on(2, 12))
+_LA_COUNTY = {
+    "la_county": ([], "date", _SIX),
+    "los_angeles": ([*_TEN, _JUNETEENTH, ("Indigenous Peoples Day", _nth(10, 0, 2))], "weekday",
+                    [_NEW_YEAR, _LABOR, _THANKSGIVING, _CHRISTMAS]),
+    "long_beach": ([*(h for h in _TEN if h != _VETERANS), _JUNETEENTH], "weekday", _XMAS_NEW_YEAR),
+    "burbank": ([_MLK, _PRESIDENTS, ("Dolores Huerta Day", _on(3, 31))], "date", []),
+    "glendale": (_GLENDALE, "date", []),
+    "santa_monica": ([_DAY_AFTER, _EVE, _CHRISTMAS, _NEW_YEAR_EVE], "date",
+                     [h for h in _TEN if h not in (_JULY_4, _DAY_AFTER)]),
+    "lancaster": ([], "date", _TRASH),
+    "palmdale": ([], "date", _SIX),
+    "whittier": ([*_TEN, _JUNETEENTH], "date", _SIX),
+    "pomona": (_TEN, "date", _SIX),
+    "carson": ([], "date", _TRASH),
+    "redondo_beach": ([*_TEN, _EVE, _NEW_YEAR_EVE], "date", _SIX),
+    "pico_rivera": ([*(h for h in _TEN if h != _JULY_4), _CHAVEZ, _EVE, _NEW_YEAR_EVE], "date",
+                    _SIX),
+    "monterey_park": ([*_TEN, _LINCOLN, _COLUMBUS, _EVE, _NEW_YEAR_EVE], "both", _XMAS_NEW_YEAR),
+    "cerritos": ([], "date", [_MEMORIAL, _LABOR, _CHRISTMAS]),
+    "culver_city": ([], "date", _XMAS_NEW_YEAR),
+    "inglewood": (_INGLEWOOD, "date", _INGLEWOOD),
+    "lakewood": ([*_TEN, _JUNETEENTH, _EVE], "date",
+                 [_NEW_YEAR, _MEMORIAL, _LABOR, _THANKSGIVING, _CHRISTMAS]),
+    "covina": ([], "date", _SIX),
+    "monrovia": ([], "date", _SIX),
+    "el_segundo": ([_NEW_YEAR, _PRESIDENTS, _JULY_4, _THANKSGIVING], "date", _SIX),
+}  # fmt: skip
+_EXPECTED |= {
+    city: [(sweeping, ["sweeping"], observed), (trash, ["trash"], "date")]
+    for city, (sweeping, observed, trash) in _LA_COUNTY.items()
+}
 _SF_DAYTIME_YEARS = {2026}  # SFMTA has not published 2027's daytime-only holidays
 _ALSO_SUSPENDED = {("san_francisco", datetime.date(2026, 1, 1)): "trash"}  # Recology moved pickups
 _ALSO_SUSPENDED |= {(city, day): "trash" for city in ("south_san_francisco", "daly_city")
@@ -168,6 +211,10 @@ def _expected(city, year):
     """{date: {"name", "suspends"}} the rules give for a city's year. An observed day in the
     year before (Oakland: no Fri Dec 31 2027 for New Year's Day 2028) is not expected."""
     out = {}
+
+    def add(day, name, suspends):  # the last rule names a day two of them give
+        out[day] = {"name": name, "suspends": {*out.get(day, {}).get("suspends", ()), *suspends}}
+
     for days, suspends, observed in _EXPECTED[city]:
         if suspends == ["sweeping_day"] and year not in _SF_DAYTIME_YEARS:
             continue
@@ -175,15 +222,15 @@ def _expected(city, year):
             day = rule(year)
             weekday = day + datetime.timedelta({5: -1, 6: 1}.get(day.weekday(), 0))
             if observed != "weekday" or weekday == day:
-                out[day] = {"name": name, "suspends": list(suspends)}
+                add(day, name, suspends)
             if observed != "date" and weekday != day and weekday.year == year:
-                out[weekday] = {"name": f"{name} (observed)", "suspends": list(suspends)}
+                add(weekday, f"{name} (observed)", suspends)
     for day in _closure_weeks(year) if city == "hayward" else ():
-        out.setdefault(day, {"name": "Business closure", "suspends": ["sweeping"]})
+        out.setdefault(day, {"name": "Business closure", "suspends": {"sweeping"}})
     for (ck, day), service in _ALSO_SUSPENDED.items():
         if ck == city and day.year == year:
-            out[day]["suspends"].append(service)
-    return out
+            out[day]["suspends"].add(service)
+    return {day: {**h, "suspends": sorted(h["suspends"])} for day, h in out.items()}
 
 
 @pytest.mark.parametrize("city", sorted(CITIES))
@@ -215,8 +262,8 @@ def test_for_region_is_the_client_copy():
 
 
 @pytest.fixture(scope="module")
-def data_codes(bay_area_gdf, chicago_gdf):
-    rows = pd.concat([bay_area_gdf, chicago_gdf], ignore_index=True)
+def data_codes(bay_area_gdf, socal_gdf, chicago_gdf):
+    rows = pd.concat([bay_area_gdf, socal_gdf, chicago_gdf], ignore_index=True)
     codes = pd.concat([rows["DAY_EVEN"], rows["DAY_ODD"]]).dropna().unique()
     return sorted(c for c in codes if normalize.is_text(c) and not analysis.is_no_sweep_code(c))
 
@@ -232,8 +279,9 @@ def test_sweeps_on_matches_urgency_js_for_every_code(data_codes):
 
 
 @needs_node
-def test_time_window_matches_urgency_js(bay_area_gdf):
-    raw = pd.concat([bay_area_gdf["TIME_EVEN"], bay_area_gdf["TIME_ODD"]]).dropna()
+def test_time_window_matches_urgency_js(bay_area_gdf, socal_gdf):
+    rows = pd.concat([bay_area_gdf, socal_gdf], ignore_index=True)
+    raw = pd.concat([rows["TIME_EVEN"], rows["TIME_ODD"]]).dropna()
     times = sorted({t for t in raw if normalize.clean_text(t)} | {"12AM-6AM", "AM", "pm", "junk"})
     got = js(*[("timeWindow", [t]) for t in times])
     for t, w in zip(times, got, strict=True):

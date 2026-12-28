@@ -53,7 +53,7 @@ Run on a development machine, then commit the outputs. Commands and formats: [da
 |---|---|---|
 | `rebuild_city_data.py` | `data/manifests/<city>.yaml` and its sources | `data/<city>/*.fgb` |
 | `build_layers.py` | `layer_sources.py`, `data/places/` | `data/<city>/<theme>.fgb` (server), `frontend/layers/` (map) |
-| `build_pmtiles.py` | The outputs above | `frontend/tiles/` |
+| `build_pmtiles.py` | The outputs above | `frontend/tiles/`, `frontend/coverage.geojson` (city names and covered areas, zoomed out) |
 
 The map uses a layer's `.pmtiles` while its name matches the GeoJSON's hash, else the GeoJSON.
 

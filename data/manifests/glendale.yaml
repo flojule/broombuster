@@ -1,0 +1,19 @@
+name: "Glendale, CA"
+source_updated: "2026-12"
+center: {lat: 34.1667, lon: -118.2512}
+schema: prebuilt
+bbox: [34.116, -118.310, 34.254, -118.181]
+fgb_path: data/glendale/StreetSweeping.fgb
+holidays: data/holidays/glendale.yaml
+trash: {kind: weekly, holiday_rule: none}   # City of Glendale; make-up days not published
+source:
+  local_path: data/glendale/StreetSweeping.geojson
+  build: scripts/build_la_county.py glendale
+  arcgis:
+    sweeping.geojson: https://gismap.glendaleca.gov/arcgis/rest/services/PW/StreetSweeping/MapServer/0
+    # Los Angeles County address centerlines (citykit.COUNTY_CENTERLINES), streets only.
+    centerlines.geojson:
+      url: https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/eGIS_Addressing_ROAD_LINES/FeatureServer/0
+      where: "(LCity_L='Glendale' OR LCity_R='Glendale') AND Type IN ('Minor','Primary','Secondary','Highway','Unknown')"
+  notes: |
+    Rules: https://www.glendaleca.gov/government/departments/public-works/integrated-waste-management/street-sweeping-11935

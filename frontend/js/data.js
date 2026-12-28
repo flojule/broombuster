@@ -83,7 +83,7 @@ async function loadCities() {
   const first = !_citiesSettled;
   _citiesSettled = true;
   updateNetChip();
-  if (map && (ok || first)) { syncRegion(); renderTargetInfo(); updateMapHint(); }
+  if (map && (ok || first)) { syncPlaceNames(); syncRegion(); renderTargetInfo(); updateMapHint(); }
   return ok;
 }
 

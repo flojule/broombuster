@@ -1,0 +1,23 @@
+name: "Monrovia, CA"
+source_updated: "2019-02"
+center: {lat: 34.1471, lon: -118.0000}
+schema: prebuilt
+bbox: [34.104, -118.028, 34.198, -117.973]
+fgb_path: data/monrovia/StreetSweeping.fgb
+holidays: data/holidays/monrovia.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # Athens Services
+source:
+  local_path: data/monrovia/StreetSweeping.geojson
+  build: scripts/build_la_county.py monrovia
+  arcgis:
+    mon.geojson: https://services3.arcgis.com/FWAF6BxrbupAgJHr/arcgis/rest/services/Street_Sweeping_Map_May2015/FeatureServer/0
+    tue.geojson: https://services3.arcgis.com/FWAF6BxrbupAgJHr/arcgis/rest/services/Street_Sweeping_Map_May2015/FeatureServer/1
+    wed.geojson: https://services3.arcgis.com/FWAF6BxrbupAgJHr/arcgis/rest/services/Street_Sweeping_Map_May2015/FeatureServer/2
+    thu.geojson: https://services3.arcgis.com/FWAF6BxrbupAgJHr/arcgis/rest/services/Street_Sweeping_Map_May2015/FeatureServer/3
+    # Los Angeles County address centerlines (citykit.COUNTY_CENTERLINES), streets only.
+    centerlines.geojson:
+      url: https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/eGIS_Addressing_ROAD_LINES/FeatureServer/0
+      where: "(LCity_L='Monrovia' OR LCity_R='Monrovia') AND Type IN ('Minor','Primary','Secondary','Highway','Unknown')"
+  notes: |
+    The 2015 layers give one weekday per street; the city now names two per area:
+    https://www.monroviaca.gov/your-government/public-works/street-sweeping

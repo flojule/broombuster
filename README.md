@@ -1,6 +1,6 @@
 # BroomBuster
 
-Street-sweeping map for the San Francisco Bay Area and Chicago ([sources](data/README.md#sources)).
+Street-sweeping map for the San Francisco Bay Area, Los Angeles County and Chicago ([sources](data/README.md#sources)).
 
 ## Run
 

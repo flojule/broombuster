@@ -1,0 +1,20 @@
+name: "Culver City, CA"
+source_updated: "2026-07"
+center: {lat: 34.0047, lon: -118.3992}
+schema: prebuilt
+bbox: [33.975, -118.451, 34.038, -118.367]
+fgb_path: data/culver_city/StreetSweeping.fgb
+holidays: data/holidays/culver_city.yaml
+trash: {kind: weekly, holiday_rule: next_day}   # City of Culver City
+source:
+  local_path: data/culver_city/StreetSweeping.geojson
+  build: scripts/build_la_county.py culver_city
+  arcgis:
+    sweeping.geojson: https://services2.arcgis.com/LNAhiRpezPbHTIUO/arcgis/rest/services/Draftv1_Street_Sweeping_Map_WFL1/FeatureServer/0
+    # Los Angeles County address centerlines (citykit.COUNTY_CENTERLINES), streets only.
+    centerlines.geojson:
+      url: https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/eGIS_Addressing_ROAD_LINES/FeatureServer/0
+      where: "(LCity_L='Culver City' OR LCity_R='Culver City') AND Type IN ('Minor','Primary','Secondary','Highway','Unknown')"
+  notes: |
+    The new two-hour windows hold once a block's new sign is up.
+    Rules: https://www.culvercity.gov/Services/Environmental-Programs/Services

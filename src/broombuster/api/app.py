@@ -24,7 +24,14 @@ from broombuster import (
     resolve,
     trash,
 )
-from broombuster.cities import CITIES, REGIONS, city_for_point, region_bbox, region_for_point
+from broombuster.cities import (
+    CITIES,
+    REGIONS,
+    city_for_point,
+    region_bbox,
+    region_boxes,
+    region_for_point,
+)
 from broombuster.config import REPO_ROOT
 from broombuster.version import app_version
 
@@ -122,6 +129,7 @@ def _cities_json() -> bytes:
                 "center": rv["center"],
                 "tz": rv["tz"],
                 "zoom": rv["zoom"],
+                "boxes": region_boxes(rk),
                 "holidays": holidays.for_region(rk),
                 "cities": {ck: _city_name(ck) for ck in rv["cities"]},
                 "updated": {ck: CITIES[ck].get("source_updated") for ck in rv["cities"]},

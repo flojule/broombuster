@@ -1,0 +1,20 @@
+name: "Covina, CA"
+source_updated: "2022-07"
+center: {lat: 34.0899, lon: -117.8835}
+schema: prebuilt
+bbox: [34.066, -117.930, 34.109, -117.838]
+fgb_path: data/covina/StreetSweeping.fgb
+holidays: data/holidays/covina.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # Athens Services
+source:
+  local_path: data/covina/StreetSweeping.geojson
+  build: scripts/build_la_county.py covina
+  arcgis:
+    zones.geojson: https://services2.arcgis.com/nzGFbmT76gMzTNvU/arcgis/rest/services/Street_Sweeping_Days_WFL1/FeatureServer/0
+    # Los Angeles County address centerlines (citykit.COUNTY_CENTERLINES), streets only.
+    centerlines.geojson:
+      url: https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/eGIS_Addressing_ROAD_LINES/FeatureServer/0
+      where: "(LCity_L='Covina' OR LCity_R='Covina') AND Type IN ('Minor','Primary','Secondary','Highway','Unknown')"
+  notes: |
+    Every other week by a yearly calendar whose dates are not machine-readable:
+    https://covinaca.gov/wp-content/uploads/2026/02/2026-Street-Sweeping-Schedule.pdf

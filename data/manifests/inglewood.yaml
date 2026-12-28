@@ -1,0 +1,20 @@
+name: "Inglewood, CA"
+source_updated: "2022-11"
+center: {lat: 33.9578, lon: -118.3440}
+schema: prebuilt
+bbox: [33.923, -118.381, 33.987, -118.313]
+fgb_path: data/inglewood/StreetSweeping.fgb
+holidays: data/holidays/inglewood.yaml
+trash: {kind: weekly, holiday_rule: next_day}   # Republic Services
+source:
+  local_path: data/inglewood/StreetSweeping.geojson
+  build: scripts/build_la_county.py inglewood
+  arcgis:
+    sweeping.geojson: https://services.arcgis.com/YkFgoL8JnWkLrVRi/arcgis/rest/services/StSwpDaysTrshPickupDays/FeatureServer/0
+    # Los Angeles County address centerlines (citykit.COUNTY_CENTERLINES), streets only.
+    centerlines.geojson:
+      url: https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/eGIS_Addressing_ROAD_LINES/FeatureServer/0
+      where: "(LCity_L='Inglewood' OR LCity_R='Inglewood') AND Type IN ('Minor','Primary','Secondary','Highway','Unknown')"
+  notes: |
+    Signs change from 8 AM-3 PM to 7 AM-1 PM: the span of both is kept.
+    Rules: https://www.cityofinglewood.org/422/Roadways

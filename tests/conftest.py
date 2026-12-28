@@ -19,6 +19,11 @@ def bay_area_3857(bay_area_gdf):
 
 
 @pytest.fixture(scope="session")
+def socal_gdf():
+    return data_loader.load_region_data("socal")
+
+
+@pytest.fixture(scope="session")
 def chicago_gdf():
     return data_loader.load_region_data("chicago")
 

@@ -1,0 +1,20 @@
+name: "Palmdale, CA"
+source_updated: "2025-01"
+center: {lat: 34.5743, lon: -118.1001}
+schema: prebuilt
+bbox: [34.511, -118.289, 34.663, -117.904]
+fgb_path: data/palmdale/StreetSweeping.fgb
+holidays: data/holidays/palmdale.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # WM
+source:
+  local_path: data/palmdale/StreetSweeping.geojson
+  build: scripts/build_la_county.py palmdale
+  arcgis:
+    zones.geojson: https://mapserver.cityofpalmdale.org/arcgis/rest/services/Street_Sweeping/StreetSweeping/FeatureServer/0
+    # Los Angeles County address centerlines (citykit.COUNTY_CENTERLINES), streets only.
+    centerlines.geojson:
+      url: https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/eGIS_Addressing_ROAD_LINES/FeatureServer/0
+      where: "(LCity_L='Palmdale' OR LCity_R='Palmdale') AND Type IN ('Minor','Primary','Secondary','Highway','Unknown')"
+  notes: |
+    The layer lists each zone's dates without a year; they are the 2025 weekdays
+    (zones A and Q: 1st & 3rd Monday, as on https://www.cityofpalmdaleca.gov/1396/Street-Sweeping).

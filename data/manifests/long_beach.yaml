@@ -1,0 +1,19 @@
+name: "Long Beach, CA"
+source_updated: "2024-11"
+center: {lat: 33.7961, lon: -118.1715}
+schema: prebuilt
+bbox: [33.731, -118.254, 33.888, -118.059]
+fgb_path: data/long_beach/StreetSweeping.fgb
+holidays: data/holidays/long_beach.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # City of Long Beach
+source:
+  local_path: data/long_beach/StreetSweeping.geojson
+  build: scripts/build_la_county.py long_beach
+  arcgis:
+    zones.geojson: https://services6.arcgis.com/yCArG7wGXGyWLqav/arcgis/rest/services/Street_Sweeping/FeatureServer/0
+    # Los Angeles County address centerlines (citykit.COUNTY_CENTERLINES), streets only.
+    centerlines.geojson:
+      url: https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/eGIS_Addressing_ROAD_LINES/FeatureServer/0
+      where: "(LCity_L='Long Beach' OR LCity_R='Long Beach') AND Type IN ('Minor','Primary','Secondary','Highway','Unknown')"
+  notes: |
+    Most zones name two weekdays; which side has which day is on the sign.

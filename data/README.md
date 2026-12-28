@@ -17,7 +17,7 @@ uv run --extra scripts python scripts/build_icons.py   # app icons; needs the sy
 | tippecanoe | `brew install tippecanoe` | build the pinned release from github.com/felt/tippecanoe |
 | cairo | `brew install cairo` | `sudo apt install libcairo2` |
 
-Commit the `.fgb` and `frontend/tiles/*.pmtiles` outputs. A new city needs a manifest, and a normalizer in
+Commit the `.fgb`, `frontend/tiles/*.pmtiles` and `frontend/coverage.geojson` outputs. A new city needs a manifest, and a normalizer in
 `schemas.SCHEMA_PROFILES` if its source format is new. A rebuild with no `git diff` means the committed data
 equals the source.
 
@@ -65,6 +65,30 @@ Street View validated ([validation](../docs/validation.md)): Oakland, San Franci
 | Cupertino | city signed segments + 8 zones (ArcGIS) | county centerlines (ArcGIS) | signed segments; zones NT |
 | Milpitas | Milpitas Sanitation routes (ArcGIS), no hours | county centerlines | enforcement not published per street: every block (pilot areas sign a 2-hour window, not published) |
 | Los Gatos | town route polygons (ArcGIS) | county centerlines | none: no parking restrictions (NT) |
+| Los Angeles County (unincorporated) | county Public Works curb lines (ArcGIS): days, frequency, hours; medians and alleys left out | Los Angeles County centerlines (ArcGIS) | every line but `POSTED = No` (NT); a blank is taken as posted (assumed); blank hours left to the sign |
+| Los Angeles (city) | city posted routes (ArcGIS): two days a route, weeks 1 & 3 or 2 & 4, hours | Los Angeles County centerlines (ArcGIS) | every route: `POSTED` (side of each day not given); downtown weekly routes have their days |
+| Long Beach | city sweeping zones (ArcGIS): two days, hours | Los Angeles County centerlines (ArcGIS) | every zone: `POSTED` where two days are given; weekly (assumed) |
+| Burbank | city day zones and commercial hours zones (ArcGIS) | Los Angeles County centerlines (ArcGIS) | every zone: `POSTED` (two days, no side); where the two layers differ, the days of both |
+| Glendale | city sweeping lines (ArcGIS): day, hours | Los Angeles County centerlines (ArcGIS) | every line; weekly (assumed) |
+| Santa Monica | city sweeping lines (ArcGIS): day, hours without AM / PM | Los Angeles County centerlines (ArcGIS) | every line; a start of 7 to 12 is read as daytime (assumed), others left to the sign |
+| Lancaster | city residential and arterial lines (ArcGIS): weeks, day, hours | Los Angeles County centerlines (ArcGIS) | every line |
+| Palmdale | city zones with their dates (ArcGIS), read as the 2025 calendar (assumed: the layer names no year) | Los Angeles County centerlines (ArcGIS) | every zone; hours not published |
+| Whittier | city posted restrictions (ArcGIS), by street name and side | Los Angeles County centerlines (ArcGIS) | every strip, every week |
+| Pomona | city sweeping lines (ArcGIS): weeks, day, AM or PM | Los Angeles County centerlines (ArcGIS) | every line |
+| Carson | city sweeping lines (ArcGIS): day, start hour | Los Angeles County centerlines (ArcGIS) | `Sweep` other than `No`; end hour left to the sign |
+| Redondo Beach | city side strips (ArcGIS): day, hours | Los Angeles County centerlines (ArcGIS) | strips with a day |
+| Pico Rivera | city sweeping lines (ArcGIS): days, hours | Los Angeles County centerlines (ArcGIS) | every line; `SEPARATE SWEEP TIMES` -> `POSTED` |
+| Monterey Park | city sweeping lines (ArcGIS): day, hours | Los Angeles County centerlines (ArcGIS) | every line |
+| Cerritos | city zones (ArcGIS): day, hours | Los Angeles County centerlines (ArcGIS) | every zone; holiday weeks (one day later) not modeled |
+| Culver City | city sweeping lines (ArcGIS): day, new two-hour window | Los Angeles County centerlines (ArcGIS) | every line; hours shown with "see sign" (the window applies where the new sign is up) |
+| Inglewood | city sweeping lines (ArcGIS): day and hours per side | Los Angeles County centerlines (ArcGIS) | every side with a day; 8 AM–3 PM signs, being replaced by 7 AM–1 PM ones, get the span of both |
+| Lakewood | city zones (ArcGIS): day, hours | Los Angeles County centerlines (ArcGIS) | every zone |
+| Covina | city zones (ArcGIS): two days, every other week | Los Angeles County centerlines (ArcGIS) | every zone: `POSTED` (which weeks is only in a yearly calendar) |
+| Monrovia | city street lines (ArcGIS, 2015), with the two days per area the city now names | Los Angeles County centerlines (ArcGIS) | every line: `POSTED`; hours not published |
+| El Segundo | city street lines (ArcGIS, 2021): day, hours | Los Angeles County centerlines (ArcGIS) | every line (enforcement not confirmed) |
+
+Los Angeles County's cities (`scripts/build_la_county.py`): a curb line gives its schedule to the block side it runs
+along, a zone to both sides. Their holidays and tickets come from search excerpts of the city pages.
 
 San Mateo County centerlines: County of San Mateo ISD GIS, which cannot vouch for their accuracy.
 
@@ -76,8 +100,8 @@ read on the street.
 ## Manifest keys
 
 - `source:` → raw inputs: `url` (download), `arcgis` (`{file: layer URL | {url, where}}`), `files` (the build
-  reads exactly these), `build` (script producing `local_path`).
-- `holidays:` → `holidays/<city>.yaml`: published holidays and what each suspends: `sweeping` (Oakland, SF),
+  reads exactly these), `build` (script producing `local_path`, with its arguments).
+- `holidays:` → `holidays/<city>.yaml`: published holidays and what each suspends: `sweeping`,
   `sweeping_day` (SF: only sweeps starting at 6 AM or later; night cleaning stays enforced) or `trash` (moved by
   `trash.holiday_rule`: `shift_week` or `next_day`).
 - `corrections:` → `<city>/corrections.yaml`: raw-row edits where posted signs (Street View) contradict the
@@ -96,7 +120,7 @@ read on the street.
 |---|---|
 | `STREET_NAME`, `STREET_KEY`, `STREET_DISPLAY` | Upper-case name, comparison key, display form |
 | `DAY_EVEN`, `DAY_ODD` | Sweep code per side; empty = none |
-| `DESC_*`, `TIME_*` | Source description; time window (`8AM–11AM`; bare `AM`/`PM` = morning/afternoon route) |
+| `DESC_*`, `TIME_*` | Source description; time window (`8AM–11AM`; bare `AM`/`PM` = morning/afternoon route; `… see sign` = shown as is, no window) |
 | `L_F_ADD`, `L_T_ADD`, `R_F_ADD`, `R_T_ADD` | Address ranges, to pick the car's side |
 | `SIDE_EVEN`, `SIDE_ODD` | Optional side labels (SF compass sides) |
 | `geometry` | Street line, or zone polygon (Chicago) |
@@ -113,7 +137,7 @@ ORDINALS := week-of-month digits 1..5
 
 | Code | Meaning | Shown |
 |---|---|---|
-| `POSTED` (`analysis.UNDATED_CODES`) | swept on a day no source gives (Oakland's `S` / `SU`; a side the source leaves blank) | "check the sign", hours if known |
+| `POSTED` (`analysis.UNDATED_CODES`) | swept on a day no source gives (Oakland's `S` / `SU`; a side the source leaves blank), or on one of the days its description names | "check the sign", hours if known |
 | `NT` | swept, nobody ticketed (unsigned sides, courtesy programs) | the description ("1st Tue, no tickets"), never urgent |
 | `analysis.NO_SWEEP_CODES` (`N`, `NS`, `MS`, …) | no sweeping | "No sweeping" |
 

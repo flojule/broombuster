@@ -1,0 +1,11 @@
+# Sweeping: the city does not sweep on six holidays, but does not say that signs are not enforced
+# then: none is assumed.
+# Trash (City of Culver City): a pickup on a holiday is the next day.
+# Read from search excerpts of the page (it refuses automated reading).
+source: https://www.culvercity.gov/Services/Environmental-Programs/Services
+last_verified: 2026-12-28
+holidays:
+  - {date: 2026-01-01, name: New Year's Day, suspends: [trash]}
+  - {date: 2026-12-25, name: Christmas Day, suspends: [trash]}
+  - {date: 2027-01-01, name: New Year's Day, suspends: [trash]}
+  - {date: 2027-12-25, name: Christmas Day, suspends: [trash]}

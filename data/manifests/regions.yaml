@@ -4,6 +4,12 @@ bay_area:
   center: {lat: 37.820, lon: -122.295}
   zoom: 11.5
   tz: "America/Los_Angeles"
+socal:
+  name: "Southern California"
+  cities: [la_county, los_angeles, long_beach, burbank, glendale, santa_monica, lancaster, palmdale, whittier, pomona, carson, redondo_beach, pico_rivera, monterey_park, cerritos, culver_city, inglewood, lakewood, covina, monrovia, el_segundo]
+  center: {lat: 34.040, lon: -118.270}
+  zoom: 11.5
+  tz: "America/Los_Angeles"
 chicago:
   name: "Chicago"
   cities: [chicago_all]

@@ -1,0 +1,14 @@
+# Sweeping: on six holidays the rest of the week moves one day later, which is not modeled: no
+# holiday is assumed.
+# Trash (city page): on a weekday holiday that day's and the rest of the week's pickups are one day
+# later.
+# Read from search excerpts of the page (it refuses automated reading).
+source: https://www.cerritos.gov/home-property/trash-and-recycling/trash-collection-schedule/
+last_verified: 2026-12-28
+holidays:
+  - {date: 2026-05-25, name: Memorial Day, suspends: [trash]}
+  - {date: 2026-09-07, name: Labor Day, suspends: [trash]}
+  - {date: 2026-12-25, name: Christmas Day, suspends: [trash]}
+  - {date: 2027-05-31, name: Memorial Day, suspends: [trash]}
+  - {date: 2027-09-06, name: Labor Day, suspends: [trash]}
+  - {date: 2027-12-25, name: Christmas Day, suspends: [trash]}

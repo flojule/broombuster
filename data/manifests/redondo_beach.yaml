@@ -1,0 +1,19 @@
+name: "Redondo Beach, CA"
+source_updated: "2026-03"
+center: {lat: 33.8633, lon: -118.3770}
+schema: prebuilt
+bbox: [33.809, -118.404, 33.897, -118.350]
+fgb_path: data/redondo_beach/StreetSweeping.fgb
+holidays: data/holidays/redondo_beach.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # Athens Services
+source:
+  local_path: data/redondo_beach/StreetSweeping.geojson
+  build: scripts/build_la_county.py redondo_beach
+  arcgis:
+    sides.geojson: https://services6.arcgis.com/4Y3DUWGj4Rq1ajvv/arcgis/rest/services/Street_Segments/FeatureServer/0
+    # Los Angeles County address centerlines (citykit.COUNTY_CENTERLINES), streets only.
+    centerlines.geojson:
+      url: https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/eGIS_Addressing_ROAD_LINES/FeatureServer/0
+      where: "(LCity_L='Redondo Beach' OR LCity_R='Redondo Beach') AND Type IN ('Minor','Primary','Secondary','Highway','Unknown')"
+  notes: |
+    One polygon per street side. Rules: https://www.redondo.org/departments/public_works/street_sweeping.php

@@ -1,0 +1,20 @@
+name: "Burbank, CA"
+source_updated: "2026-10"
+center: {lat: 34.1796, lon: -118.3303}
+schema: prebuilt
+bbox: [34.143, -118.373, 34.224, -118.279]
+fgb_path: data/burbank/StreetSweeping.fgb
+holidays: data/holidays/burbank.yaml
+trash: {kind: weekly, holiday_rule: none}   # City of Burbank, collects on holidays
+source:
+  local_path: data/burbank/StreetSweeping.geojson
+  build: scripts/build_la_county.py burbank
+  arcgis:
+    days.geojson: https://services1.arcgis.com/CijXhfQhHrc77J4u/arcgis/rest/services/Portal_Operational/FeatureServer/7
+    hours.geojson: https://services1.arcgis.com/CijXhfQhHrc77J4u/arcgis/rest/services/Portal_Operational/FeatureServer/8
+    # Los Angeles County address centerlines (citykit.COUNTY_CENTERLINES), streets only.
+    centerlines.geojson:
+      url: https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/eGIS_Addressing_ROAD_LINES/FeatureServer/0
+      where: "(LCity_L='Burbank' OR LCity_R='Burbank') AND Type IN ('Minor','Primary','Secondary','Highway','Unknown')"
+  notes: |
+    Every zone names two weekdays; which side has which day is on the sign.

@@ -10,7 +10,7 @@ date-independent and only need rebuilding when the source data refreshes.
 
 | Zoom | Street archive (frontend/tiles/<region>.pmtiles) |
 |---|---|
-| < _MINZOOM | none (the map shows area labels, core.js AREA_ZOOM) |
+| < _MINZOOM | none (the map shows frontend/coverage.geojson, core.js AREA_ZOOM) |
 | _MINZOOM to _LOW_MAXZOOM | one line per city and schedule: render_type, city, sched, street "" |
 | > _LOW_MAXZOOM | one feature per street segment or zone, every property |
 
@@ -23,6 +23,9 @@ The large map layers (frontend/layers/<region>/<theme>.geojson, scripts/build_la
 are built as PMTiles too (frontend/tiles/<region>/<theme>.<GeoJSON hash>.pmtiles), so the
 map loads only the tiles in view; the catalog (layers.catalog) lists an archive only while
 it matches its GeoJSON.
+
+frontend/coverage.geojson (coverage): per city, the shaded area of its covered streets and
+the point its name is shown at.
 
     python scripts/build_pmtiles.py                 # all regions
     python scripts/build_pmtiles.py --region chicago
@@ -38,21 +41,25 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Iterable, Iterator
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
+import geopandas
 import numpy as np
 import shapely
 import shapely.geometry
 import shapely.ops
 
 from broombuster import analysis, data_loader, layers, tiles
-from broombuster.cities import REGIONS
+from broombuster.cities import CITIES, REGIONS
 from broombuster.config import REPO_ROOT
 
 _ROOT = Path(REPO_ROOT)
 
 _TILES_DIR = _ROOT / "frontend" / "tiles"
 _LAYERS_DIR = _ROOT / "frontend" / "layers"
+COVERAGE_PATH = _ROOT / "frontend" / "coverage.geojson"
+COVERAGE_KM = (250, 1000)  # covered street length (km) for the middle and the large name size
 _SOURCE_LAYER = "zones"
 _MINZOOM = 10
 _LOW_MAXZOOM = 11
@@ -331,6 +338,57 @@ def _build_layers(region_key: str) -> None:
         _build(layer_features(collection), out, theme, minzoom, "-r1")  # -r1: every point
 
 
+def coverage(city_key: str) -> list[dict]:
+    """The city's features for the map zoomed out: its covered streets as an area and, unless
+    it is the unincorporated part of a county, its name with their length in km."""
+    city = CITIES[city_key]
+    gdf = data_loader.load_city_data(city_key).to_crs("EPSG:3857")
+    k = math.cos(math.radians(city["center"]["lat"]))  # ground meters per EPSG:3857 unit
+    geoms = shapely.simplify(gdf.geometry.values, 30 / k)
+    area = shapely.union_all(shapely.buffer(geoms, 350 / k, quad_segs=2)).buffer(-200 / k)
+    keep = [
+        shapely.Polygon(p.exterior, [h for h in p.interiors if _km2(h, k) > 2])
+        for p in shapely.get_parts(area.simplify(95 / k))
+        if _km2(p.exterior, k) > 0.75
+    ]
+    shape = geopandas.GeoSeries([shapely.MultiPolygon(keep)], crs="EPSG:3857").to_crs("EPSG:4326")
+    out = [_feature(shape.set_precision(1e-4).iloc[0], {"city": city_key})]
+    if not city_key.endswith("_county"):
+        km = round(float(gdf.drop_duplicates("geometry").geometry.length.sum()) * k / 1000)
+        size = 3 if km >= COVERAGE_KM[1] else 2 if km >= COVERAGE_KM[0] else 1
+        at = shapely.Point(city["center"]["lon"], city["center"]["lat"])
+        name = city["name"].split(",")[0]
+        out.append(_feature(at, {"city": city_key, "name": name, "km": km, "size": size}))
+    return out
+
+
+def _km2(ring, k: float) -> float:
+    return shapely.Polygon(ring).area * k * k / 1e6
+
+
+def _feature(geom, properties: dict) -> dict:
+    return {
+        "type": "Feature",
+        "geometry": json.loads(shapely.to_geojson(geom)),
+        "properties": properties,
+    }
+
+
+def _build_coverage(regions: list[str]) -> None:
+    """Rewrite the features of the given regions' cities in COVERAGE_PATH."""
+    built = {ck for rk in regions for ck in REGIONS[rk]["cities"]}
+    old = json.loads(COVERAGE_PATH.read_text())["features"] if COVERAGE_PATH.exists() else []
+    keep = [f for f in old if f["properties"]["city"] in CITIES.keys() - built]
+    with ProcessPoolExecutor() as pool:
+        new = [f for fs in pool.map(coverage, sorted(built)) for f in fs]
+    features = sorted(
+        keep + new, key=lambda f: (f["properties"]["city"], "name" in f["properties"])
+    )
+    doc = {"type": "FeatureCollection", "features": features}
+    COVERAGE_PATH.write_text(json.dumps(doc, separators=(",", ":")))
+    print(f"    ✓ {COVERAGE_PATH.name}  ({len(features)} features)")
+
+
 def _tippecanoe_version() -> str:
     """`tippecanoe --version` without the leading "v" ("" when not on PATH)."""
     if not shutil.which("tippecanoe"):
@@ -359,6 +417,7 @@ def main() -> int:
     )
     args = ap.parse_args()
 
+    _build_coverage(args.region or list(REGIONS))
     failed = []
     for rk in args.region or list(REGIONS):
         try:

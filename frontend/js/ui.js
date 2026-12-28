@@ -208,8 +208,8 @@ function _applyDark(on) {
   // Our street and layer sources and layers carry over (themed paint re-applied): lines and
   // areas under the new basemap's labels, point markers over them.
   map.setStyle(_mapStyle, { transformStyle: (prev, next) => {
-    const base = tuneBasemap(next).layers;
-    if (!prev?.sources?.[TILES_SOURCE]) return { ...next, layers: base };
+    const tuned = tuneBasemap(next), base = tuned.layers;
+    if (!prev?.sources?.[TILES_SOURCE]) return tuned;
     const overlay = id => id.startsWith(LAYER_PREFIX);
     const ours = prev.layers.filter(l => ZONE_LAYERS.includes(l.id) || overlay(l.source || ''))
       .map(l => l.metadata?.bbTheme ? { ...l, paint: { ...l.paint, ...themePaint(l.metadata.bbTheme) } } : l);
@@ -217,7 +217,7 @@ function _applyDark(on) {
     const at = base.findIndex(l => l.id === firstLabelLayer(base));
     const layers = at < 0 ? [...base, ...under, ...over] : [...base.slice(0, at), ...under, ...base.slice(at), ...over];
     const srcs = Object.fromEntries(Object.entries(prev.sources).filter(([k]) => k === TILES_SOURCE || k === LABELS_SOURCE || overlay(k)));
-    return { ...next, sources: { ...next.sources, ...srcs }, layers };
+    return { ...tuned, sources: { ...tuned.sources, ...srcs }, layers };
   } });
   map.once('idle', () => { scheduleUrgencyUpdate(); remarkTarget(); });  // feature-state may be gone
 }

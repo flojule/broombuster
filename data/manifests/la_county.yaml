@@ -1,0 +1,19 @@
+name: "Unincorporated Los Angeles County, CA"
+source_updated: "2026-12"
+center: {lat: 33.9975, lon: -118.0931}
+schema: prebuilt
+bbox: [33.698, -118.952, 34.832, -117.638]
+fgb_path: data/la_county/StreetSweeping.fgb
+holidays: data/holidays/la_county.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # franchise haulers and garbage disposal districts
+source:
+  local_path: data/la_county/StreetSweeping.geojson
+  build: scripts/build_la_county.py la_county
+  arcgis:
+    sweeping.geojson: https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/Los_Angeles_County_Public_Works_Road_Maintenance_Division_Street_Sweeping_Routes/FeatureServer/0
+    # Los Angeles County address centerlines (citykit.COUNTY_CENTERLINES), streets only.
+    centerlines.geojson:
+      url: https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/eGIS_Addressing_ROAD_LINES/FeatureServer/0
+      where: "(LCity_L='Unincorporated' OR LCity_R='Unincorporated') AND Type IN ('Minor','Primary','Secondary','Highway','Unknown')"
+  notes: |
+    Curb lines with a "posted" flag (Public Works). Rules: https://pw.lacounty.gov/rmd/streetsweeping/tipsandguidelines.html

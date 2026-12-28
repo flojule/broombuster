@@ -59,10 +59,13 @@ function initMap(c) {
 let _tapTimer = null;  // a single tap, canceled by a double-tap zoom
 
 function attachMapListeners() {
-  // A tap brings a marker or street under the target and closes the open item; ignored while placing.
+  // A tap brings a marker or street under the target and closes the open item, or zooms to the
+  // city whose name it hits; ignored while placing.
   map.on('click', (e) => {
     if (placing) return;
     const marker = markerTapped(e.point);
+    const city = !marker && queryNear(e.point, 14, [CITY_NAMES])[0];
+    if (city) { map.flyTo({ center: city.geometry.coordinates, zoom: STREET_READ_ZOOM }); return; }
     if (marker || _streetAt(e.point)) map.easeTo({ center: marker || e.lngLat });
     if (_tapTimer) clearTimeout(_tapTimer);
     _tapTimer = setTimeout(() => { _tapTimer = null; clearSelection(); }, 280);
@@ -91,6 +94,10 @@ function attachMapListeners() {
   map.on('moveend', () => document.body.classList.remove('map-moving'));
 
   map.on('moveend', syncRegion);
+  map.on('moveend', syncTargetKeepout);
+  for (const [on, cursor] of [['mouseenter', 'pointer'], ['mouseleave', '']]) {
+    map.on(on, CITY_NAMES, () => { if (!placing) map.getCanvas().style.cursor = cursor; });
+  }
   map.on('zoomend', syncOverlaysForZoom);
   map.on('zoom', () => { if (_here) updateHereMarker(); });  // the accuracy halo is in meters
   map.on('idle', scheduleUrgencyUpdate);
@@ -270,7 +277,7 @@ const DARK_LABEL = { 'text-color': '#b8c0cc', 'text-halo-color': 'rgba(0,0,0,0.9
 function _darkLabel(l) { return l.type === 'symbol' && /^(highway_name|place_)/.test(l.id); }
 function tuneBasemap(style) {
   const dark = document.body.classList.contains('dark');
-  const layers = style.layers.flatMap(l => {
+  let layers = style.layers.flatMap(l => {
     if (l.filter) l = { ...l, filter: _quietFilter(l.filter) };
     if (l.type === 'symbol' && /^(place|label)_/.test(l.id)) l = { ...l, maxzoom: Math.min(l.maxzoom ?? 24, PLACE_MAXZOOM) };
     if (dark && _darkLabel(l)) l = { ...l, paint: { ...l.paint, ...DARK_LABEL } };
@@ -278,7 +285,57 @@ function tuneBasemap(style) {
   });
   const src = layers.find(l => l.id === BUILDINGS_LAYER)?.source;
   if (src) layers.push(_houseNumbersLayer(src, dark));
-  return { ...style, light: { anchor: 'viewport', position: [1.15, 210, 30], intensity: dark ? 0.3 : 0.25 }, layers };
+  layers = _withCityNames(layers, dark);
+  return { ...style, light: { anchor: 'viewport', position: [1.15, 210, 30], intensity: dark ? 0.3 : 0.25 },
+           sources: { ...style.sources, ..._citySources() }, layers };
+}
+
+// ── Zoomed out: the covered cities' names over their shaded streets (frontend/coverage.geojson) ──
+const CITY_NAMES = 'bb-city-names', CITY_SHADE = 'bb-city-shade', TARGET_KEEPOUT = 'bb-target-keepout';
+const _targetPoint = () => { const c = map?.getCenter(); return { type: 'Point', coordinates: c ? [c.lng, c.lat] : [0, 0] }; };
+const _citySources = () => ({
+  [CITY_NAMES]: { type: 'geojson', data: document.getElementById('coverage').href },
+  [TARGET_KEEPOUT]: { type: 'geojson', data: _targetPoint() },
+});
+// The basemap's own names of the covered cities out, its other places gray and without dots.
+const _isPlace = l => l.type === 'symbol' && /^(place|label)_(city|town|village|suburb|other)/.test(l.id);
+function _notCovered() {
+  const covered = Object.values(regions).flatMap(r => Object.values(r.cities));
+  const name = ['coalesce', ['get', 'name:en'], ['get', 'name:latin'], ['get', 'name'], ''];
+  return ['any', ['>=', ['zoom'], AREA_ZOOM], ['!', ['in', name, ['literal', covered]]]];
+}
+// The city list arrived after the basemap.
+function syncPlaceNames() {
+  for (const l of map.getStyle()?.layers || []) if (_isPlace(l)) map.setFilter(l.id, ['all', _notCovered(), ...l.filter.slice(2)]);
+}
+function _quietPlace(l, dark) {
+  if (!_isPlace(l)) return l;
+  const color = l.paint?.['text-color'];
+  return { ...l, filter: ['all', _notCovered(), ...(l.filter ? [l.filter] : [])], paint: { ...l.paint, 'icon-opacity': ['step', ['zoom'], 0, AREA_ZOOM, 1],
+    ...(typeof color === 'string' && { 'text-color': ['step', ['zoom'], dark ? '#7b8592' : '#7a828c', AREA_ZOOM, color] }) } };
+}
+function _withCityNames(layers, dark) {
+  const at = layers.findIndex(l => l.type === 'symbol');
+  const shade = { id: CITY_SHADE, type: 'fill', source: CITY_NAMES, maxzoom: AREA_ZOOM, filter: ['==', ['geometry-type'], 'Polygon'],
+                  paint: { 'fill-color': '#2563eb', 'fill-opacity': dark ? 0.34 : 0.2, 'fill-antialias': false } };
+  const names = {
+    id: CITY_NAMES, type: 'symbol', source: CITY_NAMES, maxzoom: AREA_ZOOM, filter: ['==', ['geometry-type'], 'Point'],
+    layout: {
+      'text-field': ['get', 'name'], 'text-font': ['Noto Sans Bold'], 'text-padding': 3,
+      'text-size': ['interpolate', ['linear'], ['zoom'], 5, ['match', ['get', 'size'], 3, 13, 12], AREA_ZOOM, ['match', ['get', 'size'], 3, 18, 2, 16, 14]],
+      'symbol-sort-key': ['-', 0, ['get', 'km']],  // the most covered streets first
+      'text-variable-anchor': ['center', 'bottom', 'top', 'right', 'left'], 'text-radial-offset': 0.35,
+    },
+    paint: { 'text-color': dark ? '#f1f5f9' : '#0f172a', 'text-halo-color': dark ? '#0b0d10' : '#ffffff', 'text-halo-width': 1.6 },
+  };
+  // An empty icon at the target, placed first: the names keep off it.
+  const keepout = { id: TARGET_KEEPOUT, type: 'symbol', source: TARGET_KEEPOUT, maxzoom: AREA_ZOOM,
+                    layout: { 'icon-image': 'bb-empty', 'icon-padding': 22 } };
+  const quiet = layers.map(l => _quietPlace(l, dark));
+  return [...quiet.slice(0, at), shade, ...quiet.slice(at), names, keepout];
+}
+function syncTargetKeepout() {
+  if (map.getZoom() < AREA_ZOOM) map.getSource(TARGET_KEEPOUT)?.setData(_targetPoint());
 }
 
 // ── 3D view: tilted, buildings raised, house numbers close in; 2D: flat ──────
@@ -438,23 +495,11 @@ function remarkTarget() {
   renderTargetInfo();
 }
 
-// ── Regions: the one under the map center; zoomed out, a label per region ────
-const _areaMarkers = new Map();  // region key -> maplibregl.Marker
-
+// ── The region under the map center ──────────────────────────────────────────
 function syncRegion() {
   if (!map) return;
-  for (const [key, r] of Object.entries(regions)) {
-    if (_areaMarkers.has(key)) continue;
-    const el = document.createElement('button');
-    el.className = 'area-label';
-    el.textContent = r.name;
-    el.addEventListener('click', e => { e.stopPropagation(); map.flyTo({ center: [r.center.lon, r.center.lat], zoom: r.zoom || 11 }); });
-    _areaMarkers.set(key, new maplibregl.Marker({ element: el }).setLngLat([r.center.lon, r.center.lat]).addTo(map));
-  }
-  const zoomedOut = map.getZoom() < AREA_ZOOM;
-  for (const m of _areaMarkers.values()) m.getElement().hidden = !zoomedOut;
   const c = map.getCenter();
-  const key = zoomedOut ? null : regionAt(c.lat, c.lng);
+  const key = map.getZoom() < AREA_ZOOM ? null : regionAt(c.lat, c.lng);
   if (key) _region = key;
   ensureTiles();
 }

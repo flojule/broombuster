@@ -95,8 +95,8 @@ def parse_label(line: str):
 
 
 @pytest.fixture(scope="module")
-def all_rows(bay_area_gdf, chicago_gdf):
-    return pd.concat([bay_area_gdf, chicago_gdf], ignore_index=True)
+def all_rows(bay_area_gdf, socal_gdf, chicago_gdf):
+    return pd.concat([bay_area_gdf, socal_gdf, chicago_gdf], ignore_index=True)
 
 
 @pytest.fixture(scope="module")
@@ -241,7 +241,9 @@ def test_python_and_js_parse_alike():
 def test_every_data_time_window_parses_and_matches_python(data_times):
     got = js(*[c for t in data_times for c in (("timeDisplay", [t]), ("timeWindow", [t]))])
     for t, disp, win in zip(data_times, got[::2], got[1::2], strict=True):
-        assert win is not None, t
+        assert (win is None) == t.endswith("see sign"), t  # hours the source gives in part
+        if win is None:
+            continue
         assert win[0] != win[1], (t, win)  # end < start: past midnight
         if t.upper() not in ("AM", "PM"):
             assert disp == normalize.time_display(t), t
@@ -595,14 +597,16 @@ def _desc_days(desc: str):
     return days
 
 
-def test_committed_codes_agree_with_their_descriptions(bay_area_gdf):
+@pytest.mark.parametrize("region", ["bay_area", "socal"])
+def test_committed_codes_agree_with_their_descriptions(region, request):
     """A code's weekdays are the ones its source description names."""
+    gdf = request.getfixturevalue(f"{region}_gdf")
     bad = set()
     for side in ("EVEN", "ODD"):
         for city, code, desc in zip(
-            bay_area_gdf["_city"],
-            bay_area_gdf[f"DAY_{side}"],
-            bay_area_gdf[f"DESC_{side}"],
+            gdf["_city"],
+            gdf[f"DAY_{side}"],
+            gdf[f"DESC_{side}"],
             strict=True,
         ):
             parsed = oracle_days(code) if normalize.is_text(code) else None

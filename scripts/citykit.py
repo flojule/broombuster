@@ -230,6 +230,12 @@ COUNTY_CENTERLINES = {
         "name": "FULLRDNAME",
         "ranges": ("FROMADDR_L", "TOADDR_L", "FROMADDR_R", "TOADDR_R"),
     },
+    # Countywide Address Management System (CAMS) roads.
+    "los_angeles": {
+        "url": "https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/eGIS_Addressing_ROAD_LINES/FeatureServer/0",
+        "name": "FullName",
+        "ranges": ("From_L", "To_L", "From_R", "To_R"),
+    },
 }
 
 
