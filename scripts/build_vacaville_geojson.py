@@ -15,7 +15,6 @@ from pathlib import Path
 
 import citykit
 import geopandas
-import pdf_city
 
 from broombuster.config import REPO_ROOT
 
@@ -54,7 +53,7 @@ def main():
     data_dir = Path(REPO_ROOT) / "data" / "vacaville"
     src = geopandas.read_file(data_dir / "schedule.geojson")
     print(f"  {len(src)} segments in Recology's layer")
-    pdf_city.write(rows(src, citykit.sweep_years()), data_dir / "StreetSweeping.geojson")
+    citykit.write(rows(src, citykit.sweep_years()), data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

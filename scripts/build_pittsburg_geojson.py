@@ -17,7 +17,6 @@ from pathlib import Path
 import citykit
 import geopandas
 import pandas as pd
-import pdf_city
 
 from broombuster.config import REPO_ROOT
 
@@ -58,12 +57,10 @@ def main():
     paths = [
         _DIR / f for f in ("residential.geojson", "commercial.geojson", "tl_2026_06013_edges.zip")
     ]
-    if not all(p.exists() for p in paths):
-        raise FileNotFoundError(f"inputs missing in {_DIR}; run rebuild_city_data.py pittsburg")
     residential, commercial = (geopandas.read_file(p) for p in paths[:2])
     print(f"  {len(residential)} residential zones, {len(commercial)} commercial route lines")
-    out = build(residential, commercial, citykit.centerlines(paths[2], "contra_costa"))
-    pdf_city.write(out, _DIR / "StreetSweeping.geojson")
+    out = build(residential, commercial, citykit.centerlines(paths[2], "tiger"))
+    citykit.write(out, _DIR / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

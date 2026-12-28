@@ -87,7 +87,9 @@ def parse_label(line: str):
         r"(Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:–(Mon|Tue|Wed|Thu|Fri|Sat|Sun))?", label
     ):
         days |= set(range(_WD.index(a), _WD.index(b or a) + 1))
-    ords = {int(n) for n in re.findall(r"([1-5])(?:st|nd|rd|th)\b", label)}
+    ords = set()
+    for a, b in re.findall(r"([1-5])(?:st|nd|rd|th)\b(?:–([1-5])(?:st|nd|rd|th))?", label):
+        ords |= set(range(int(a), int(b or a) + 1))
     return days, (ords or None)
 
 
@@ -95,8 +97,8 @@ def parse_label(line: str):
 
 
 @pytest.fixture(scope="module")
-def all_rows(bay_area_gdf, socal_gdf, chicago_gdf):
-    return pd.concat([bay_area_gdf, socal_gdf, chicago_gdf], ignore_index=True)
+def all_rows(bay_area_gdf, socal_gdf, central_ca_gdf, chicago_gdf):
+    return pd.concat([bay_area_gdf, socal_gdf, central_ca_gdf, chicago_gdf], ignore_index=True)
 
 
 @pytest.fixture(scope="module")
@@ -241,7 +243,7 @@ def test_python_and_js_parse_alike():
 def test_every_data_time_window_parses_and_matches_python(data_times):
     got = js(*[c for t in data_times for c in (("timeDisplay", [t]), ("timeWindow", [t]))])
     for t, disp, win in zip(data_times, got[::2], got[1::2], strict=True):
-        assert (win is None) == t.endswith("see sign"), t  # hours the source gives in part
+        assert (win is None) == t.startswith("From "), t  # no end given
         if win is None:
             continue
         assert win[0] != win[1], (t, win)  # end < start: past midnight
@@ -281,7 +283,7 @@ URGENCY_CASES = [
     ("F1", "1AM-3AM", now(datetime.date(2026, 12, 31), 20), "today"),  # into next year
     ("FE", "8AM-10AM", now(datetime.date(2026, 12, 31), 12), "tomorrow"),  # year rollover
     ("F1", "8AM-10AM", now(datetime.date(2026, 12, 31), 12), "tomorrow"),
-    ("TU5", "8AM-10AM", now(WED), "check"),  # not a code: unknown, never clear (D3)
+    ("TU5", "8AM-10AM", now(WED), "nodata"),  # not a code: unknown, never clear (D3)
     ("NT", "8AM-10AM", now(WED), "safe"),  # courtesy sweep, no tickets
     ("NS", "", now(WED), "safe"),  # no sweeping
     ("T5", "8AM-10AM", now(datetime.date(2028, 2, 28), 12), "tomorrow"),  # Feb 29, 5th Tue
@@ -326,9 +328,10 @@ VERDICT_CASES = [
     ([("WE", "9AM-11AM")], now(WED, 12, 0), "safe", "Clear until Wed Oct 21 9AM"),
     ([("THE", "9AM-11AM")], now(WED, 7, 0), "tomorrow", "Tomorrow 9AM"),
     ([("THE", "12AM-3AM")], now(WED, 20, 0), "today", "Tonight midnight"),
+    ([("THE", "12AM-3AM")], now(WED, 15, 0), "tomorrow", "Tonight midnight"),
     ([("WE", "")], now(WED, 7, 0), "today", "Today"),
     ([], now(WED), "none", "No sweeping"),
-    ([("BOGUS", "9AM-11AM")], now(WED), "check", "Check sign"),
+    ([("BOGUS", "9AM-11AM")], now(WED), "nodata", "No data"),
     ([("BOGUS", ""), ("THE", "9AM-11AM")], now(WED, 7, 0), "tomorrow", "Tomorrow 9AM"),
 ]
 _VERDICT_JS = r"""
@@ -337,7 +340,8 @@ require(dir + '/urgency.js');
 const src = f => fs.readFileSync(`${dir}/${f}`, 'utf8');
 const fn = (f, name) => src(f).match(new RegExp(`^function ${name}\\([\\s\\S]*?^}`, 'm'))[0];
 const monthDay = src('core.js').match(/^const monthDay = .*$/m)[0];
-const verdict = new Function([monthDay, fn('signs.js', 'clearUntilWords'),
+const urgency = src('core.js').match(/^const URGENCY = [\s\S]*?^};$/m)[0];
+const verdict = new Function([monthDay, urgency, fn('signs.js', 'clearUntilWords'),
   fn('signs.js', 'sideVerdict'), 'return sideVerdict;'].join('\n'))();
 const cases = JSON.parse(fs.readFileSync(0, 'utf8'));
 process.stdout.write(JSON.stringify(cases.map(([rows, at]) => {
@@ -428,10 +432,10 @@ def test_display_names_every_sweep_day_of_every_code(data_codes):
 
 
 DISPLAY_CASES = [
-    # Undated (Oakland S / SU): the description and hours, no dates.
+    # Undated (Oakland S / SU): the hours, no dates.
     (
-        [["POSTED", "Day as posted on the signs", "9AM-12PM"]],
-        ["Day as posted on the signs · 9AM–12PM"],
+        [["POSTED", "", "9AM-12PM"]],
+        ["Day not published · 9AM–12PM"],
     ),
     # No tickets (Pittsburg zones without code enforcement): the description only.
     ([["NT", "1st & 3rd Tue, 6AM–4PM, no tickets", None]], ["1st & 3rd Tue, 6AM–4PM, no tickets"]),
@@ -486,7 +490,7 @@ def test_day_label_and_iso_day():
 
 def test_frontend_uses_region_clock():
     """Browser-local calendar fields would put a Bay Area car on Chicago's day."""
-    allowed = {("core.js", "_isNight"), ("urgency.js", "d.get")}  # unknown-zone fallback
+    allowed = {("urgency.js", "d.get")}  # unknown-zone fallback
     pat = re.compile(
         r"\.(getDate|getDay|getHours|getMinutes|getMonth|getFullYear|"
         r"toDateString|toLocaleDateString|toLocaleTimeString|toLocaleString)\("
@@ -597,7 +601,7 @@ def _desc_days(desc: str):
     return days
 
 
-@pytest.mark.parametrize("region", ["bay_area", "socal"])
+@pytest.mark.parametrize("region", ["bay_area", "socal", "central_ca"])
 def test_committed_codes_agree_with_their_descriptions(region, request):
     """A code's weekdays are the ones its source description names."""
     gdf = request.getfixturevalue(f"{region}_gdf")
@@ -631,12 +635,14 @@ def test_format_dates_by_month_across_years():
 def test_calendar_day_text_for_a_known_side_has_no_side_label():
     items = [{"side": "even", "time": "9AM-11AM"}]
     assert js(("dayText", [items, ["West", "East"], True])) == ["9AM–11AM"]
+    both = [{"side": s, "time": "9AM-11AM"} for s in ("even", "odd")]
+    assert js(("dayText", [both, None, True])) == ["9AM–11AM"]
 
 
 @needs_node
 def test_a_year_round_date_list_runs_out_but_a_season_ends():
     """Past its last date a list covering the year has no off-season: the day is unknown
-    ('check'), while a seasonal list (Chicago, Apr-Nov) is over until next spring ('safe')."""
+    ('nodata'), while a seasonal list (Chicago, Apr-Nov) is over until next spring ('safe')."""
     dates = ",".join(f"2027-{m:02d}-14" for m in range(1, 13))
     year_round = [{"code": "DATES:" + dates, "time": ""}]
     seasonal = [{"code": "DATES:2026-04-01,2026-06-01,2026-11-15", "time": ""}]
@@ -648,7 +654,7 @@ def test_a_year_round_date_list_runs_out_but_a_season_ends():
         ("checkDaySweeping", [seasonal, winter, None]),
         ("seasonOver", [seasonal, winter]),
     )
-    assert got == ["check", None, "safe", {"y": 2026}]
+    assert got == ["nodata", False, "safe", True]
 
 
 @needs_node
@@ -658,11 +664,11 @@ def test_date_lists_across_a_new_year():
     span = ",".join(f"{2026 + (m < 7)}-{m:02d}-14" for m in (*range(7, 13), *range(1, 7)))
     winter = "2026-11-14,2026-12-14,2027-01-14,2027-02-14,2027-03-14"
     got = js(
-        ("unknownReason", ["DATES:" + span, {"y": 2027, "m": 7, "d": 20, "min": 600}]),
-        ("unknownReason", ["DATES:" + winter, {"y": 2027, "m": 7, "d": 20, "min": 600}]),
-        ("unknownReason", ["DATES:" + winter, {"y": 2027, "m": 11, "d": 15, "min": 600}]),
+        ("isUnknown", ["DATES:" + span, {"y": 2027, "m": 7, "d": 20, "min": 600}]),
+        ("isUnknown", ["DATES:" + winter, {"y": 2027, "m": 7, "d": 20, "min": 600}]),
+        ("isUnknown", ["DATES:" + winter, {"y": 2027, "m": 11, "d": 15, "min": 600}]),
     )
-    assert got == ["expired", "", "expired"]
+    assert got == [True, False, True]
 
 
 @needs_node
@@ -679,28 +685,10 @@ def test_a_sweep_after_midnight_is_tonight_not_today():
     assert got == ["today", False, True]
 
 
-def test_week_starts_on_sunday_in_us_regions():
-    """The calendar's weeks start on Sunday in a US region's zone, Monday elsewhere (ISO)."""
-    wed = {"y": 2026, "m": 11, "d": 25}
-    sun = {"y": 2026, "m": 11, "d": 29}
-    got = js(
-        ("sundayFirst", ["America/Los_Angeles"]),
-        ("sundayFirst", ["Europe/Paris"]),
-        ("weekStart", [wed, True]),
-        ("weekStart", [wed, False]),
-        ("weekColumn", [sun, True]),
-        ("weekColumn", [sun, False]),
-        ("weekdayOrder", [True]),
-    )
-    assert got == [
-        True,
-        False,
-        {"y": 2026, "m": 11, "d": 22},
-        {"y": 2026, "m": 11, "d": 23},
-        0,
-        6,
-        [6, 0, 1, 2, 3, 4, 5],
-    ]
+def test_week_starts_on_sunday():
+    wed, sun = {"y": 2026, "m": 11, "d": 25}, {"y": 2026, "m": 11, "d": 29}
+    got = js(("weekStart", [wed]), ("weekColumn", [sun]), ("weekColumn", [wed]))
+    assert got == [{"y": 2026, "m": 11, "d": 22}, 0, 3]
 
 
 def test_region_clock_read_once_a_minute_stays_exact():

@@ -1,0 +1,18 @@
+name: "Brea, CA"
+source_updated: "2026-06"
+center: {lat: 33.9243, lon: -117.8917}
+schema: prebuilt
+bbox: [33.904, -117.93, 33.949, -117.797]
+fgb_path: data/brea/StreetSweeping.fgb
+holidays: data/holidays/brea.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # Republic Services
+source:
+  local_path: data/brea/StreetSweeping.geojson
+  build: scripts/build_california.py brea
+  arcgis:
+    zones.geojson: https://services7.arcgis.com/sTRQ5TEmXeCcMPHO/arcgis/rest/services/Street_Sweeping/FeatureServer/0
+  files:   # Orange County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06059_edges.zip
+  notes: |
+    Zones with weeks, day and hours.
+    Rules: https://www.cityofbrea.gov/422/Street-Sweeping

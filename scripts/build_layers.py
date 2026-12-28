@@ -19,21 +19,11 @@ import geopandas
 import pandas as pd
 import shapely
 
-from broombuster import layer_sources, layers
+from broombuster import data_loader, layer_sources, layers
 from broombuster.cities import CITIES, REGIONS
 from broombuster.config import REPO_ROOT
 
 _ROOT = Path(REPO_ROOT)
-
-
-def _write_fgb(gdf, path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp.fgb")
-    try:
-        gdf.to_file(tmp, driver="FlatGeobuf")
-        os.replace(tmp, path)
-    finally:
-        tmp.unlink(missing_ok=True)
 
 
 def _clip(gdf, city_key: str):
@@ -72,7 +62,7 @@ def build_city(city_key: str, themes: list[str] | None) -> list[str]:
         if theme == "meters":
             utm = gdf.estimate_utm_crs()
             gdf = meter_blocks(gdf.to_crs(utm), _city_streets(city_key, utm)).to_crs(4326)
-        _write_fgb(gdf, layers.fgb_path(city_key, theme))
+        data_loader.write_fgb(gdf, layers.fgb_path(city_key, theme))
         print(f"    {theme}: {len(gdf):,} features")
         if theme == "parking" and city_key in layer_sources.AREAS:
             failed += _build_areas(city_key)
@@ -90,7 +80,7 @@ def _build_areas(city_key: str) -> list[str]:
     if gdf.empty:
         print(f"    {layers.AREAS}: no features; keeping the previous file")
         return [layers.AREAS]
-    _write_fgb(gdf, layers.fgb_path(city_key, layers.AREAS))
+    data_loader.write_fgb(gdf, layers.fgb_path(city_key, layers.AREAS))
     print(f"    {layers.AREAS}: {len(gdf):,} areas")
     return []
 

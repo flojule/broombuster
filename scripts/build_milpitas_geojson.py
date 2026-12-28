@@ -17,7 +17,6 @@ from pathlib import Path
 import citykit
 import geopandas
 import pandas as pd
-import pdf_city
 
 from broombuster.config import REPO_ROOT
 
@@ -48,7 +47,7 @@ def build(routes, lines) -> geopandas.GeoDataFrame:
     along = citykit.lines_along(lines, rows[["_words", "STREETNAME", "geometry"]], "STREETNAME")
     along = along.drop_duplicates(subset=["_src", "_words"])
     citykit.set_sides(along, [citykit.side_entry(w) for w in along["_words"]])
-    along["STREET_NAME"] = along["STREET_NAME"].map(pdf_city.street_label)
+    along["STREET_NAME"] = along["STREET_NAME"].map(citykit.street_label)
     keep = ["STREET_NAME", "L_F_ADD", "L_T_ADD", "R_F_ADD", "R_T_ADD", "geometry"]
     keep += [f"{p}_{s}" for p in ("DAY", "DESC", "TIME") for s in ("EVEN", "ODD")]
     return geopandas.GeoDataFrame(along[keep], crs="EPSG:4326")
@@ -57,12 +56,10 @@ def build(routes, lines) -> geopandas.GeoDataFrame:
 def main():
     data_dir = Path(REPO_ROOT) / "data" / "milpitas"
     paths = [data_dir / f"{n}.geojson" for n in ("routes", "centerlines")]
-    if not all(p.exists() for p in paths):
-        raise FileNotFoundError(f"inputs missing in {data_dir}; run rebuild_city_data.py milpitas")
     routes = geopandas.read_file(paths[0])
     lines = citykit.centerlines(paths[1], "santa_clara")
     print(f"  {len(routes)} route lines, {len(lines)} county blocks")
-    pdf_city.write(build(routes, lines), data_dir / "StreetSweeping.geojson")
+    citykit.write(build(routes, lines), data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

@@ -9,7 +9,7 @@ Input:  data/hayward/Street-Sweeping-Schedule-2025-Updated-250507.pdf
 
 Each block side takes the narrowest PDF range of its street and parity (ODD, EVEN or
 BOTH). The posted window is 7:00-11:30 or 11:30-2:30 by neighborhood and not in the
-PDF, so the whole day counts. "Every other" weeks are check-the-sign.
+PDF, so the whole day counts. "Every other" weeks count every week.
 """
 
 import re
@@ -18,7 +18,6 @@ from pathlib import Path
 
 import citykit
 import geopandas
-import pdf_city
 
 from broombuster.config import REPO_ROOT
 
@@ -82,13 +81,13 @@ def join(rows: list[dict], lines: geopandas.GeoDataFrame) -> geopandas.GeoDataFr
         if rec.get("DAY_EVEN") or rec.get("DAY_ODD"):
             out.append(rec)
     gdf = geopandas.GeoDataFrame(out, geometry="geometry", crs="EPSG:4326")
-    gdf["STREET_NAME"] = gdf["STREET_NAME"].map(pdf_city.street_label)
+    gdf["STREET_NAME"] = gdf["STREET_NAME"].map(citykit.street_label)
     return gdf
 
 
 def main():
     data_dir = Path(REPO_ROOT) / "data" / "hayward"
-    rows = rows_from(pdf_city.pdf_lines([data_dir / PDF]))
+    rows = rows_from(citykit.pdf_lines([data_dir / PDF]))
     if len(rows) < 1000:
         sys.exit(f"{PDF}: only {len(rows)} schedule rows read; has the layout changed?")
     lines = citykit.centerlines(data_dir / "centerlines.geojson", "alameda")
@@ -96,7 +95,7 @@ def main():
     unused = {r["key"] for r in rows} - set(lines["STREET_NAME"].map(citykit.street_key))
     print(f"  {len(rows)} PDF rows, {len(out)} of {len(lines)} blocks swept")
     print(f"  {len(unused)} PDF streets without a county centerline: {sorted(unused)[:20]}")
-    pdf_city.write(out, data_dir / "StreetSweeping.geojson")
+    citykit.write(out, data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

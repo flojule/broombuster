@@ -35,7 +35,7 @@ def test_health_and_cities(client):
     health = client.get("/health").json()
     assert health["status"] == "ok" and health["version"]
     regions = client.get("/api/cities").json()
-    assert set(regions) == {"bay_area", "socal", "chicago"}
+    assert set(regions) == {"bay_area", "socal", "central_ca", "chicago"}
     assert regions["chicago"]["tz"] == "America/Chicago"
     assert {"name", "center", "zoom", "tz"} <= set(regions["bay_area"])
 
@@ -47,13 +47,19 @@ def test_a_point_belongs_to_the_region_of_the_nearest_city(client):
     fn = re.search(r"^function nearestRegion.*?^}", core, re.M | re.S)[0]
     box = REGIONS["socal"]
     points = [(38.36, -121.99), (37.24, -121.80), (34.75, -118.30), (33.70, -118.0), (41.9, -87.7)]
-    points += [(35.4, -119.0), (36.7, -119.8), (box["center"]["lat"], box["center"]["lon"])]
+    points += [
+        (32.7157, -117.1611),
+        (35.4, -119.0),
+        (36.7, -119.8),
+        (box["center"]["lat"], box["center"]["lon"]),
+    ]
     regions = client.get("/api/cities").json()
     code = f"const regions={json.dumps(regions)};{fn}"
     code += f"console.log(JSON.stringify({json.dumps(points)}.map(p => nearestRegion(...p))))"
     out = subprocess.run(["node", "-e", code], capture_output=True, text=True, check=True).stdout
     assert json.loads(out) == [region_for_point(*p) for p in points]
-    want = ["bay_area", "bay_area", "socal", "socal", "chicago", "socal", "bay_area", "socal"]
+    want = ["bay_area", "bay_area", "socal", "socal", "chicago", "socal"]
+    want += ["socal", "central_ca", "socal"]
     assert json.loads(out) == want
     # Vacaville stays in its region when one with a nearer center (Sacramento) is added.
     regions["new"] = {

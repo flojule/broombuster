@@ -6,7 +6,7 @@ import datetime
 import geopandas
 import pandas as pd
 import pytest
-from shapely.geometry import LineString, MultiLineString, box
+from shapely.geometry import LineString, MultiLineString, Point, box
 
 from broombuster import holidays, normalize, resolve, schedule, schemas
 
@@ -16,6 +16,7 @@ import build_alameda_geojson as alameda
 import build_albany_geojson as albany
 import build_benicia_geojson as benicia
 import build_berkeley_geojson as berkeley
+import build_california as california
 import build_emeryville_geojson as emeryville
 import build_fairfield_geojson as fairfield
 import build_hayward_geojson as hayward
@@ -356,11 +357,11 @@ def test_oakland_layer_codes_become_grammar_codes_and_windows():
         ("EESSH", "MTWTHF", "Everyday except Saturday, Sunday & Holidays"),
         ("MF", "MTWTHF", "Every Mon to Fri"),
         ("TH1", "TH1", "1st Thurs"),
-        ("missing", "POSTED", "Schedule not published: check the posted sign"),
+        ("missing", "POSTED", "Day not published"),
     ):
         r = _oakland(DAY_EVEN=raw, TIME_EVEN="M2")
         assert (code, desc) == (r.DAY_EVEN, r.DESC_EVEN), raw
-        assert schedule._rule(r.DAY_EVEN) is not None or raw == "missing"
+        assert schedule.rule(r.DAY_EVEN) is not None or raw == "missing"
     assert _oakland(DAY_EVEN="MWF", TIME_EVEN="M1").TIME_EVEN == "12AM–3AM"
 
 
@@ -533,6 +534,7 @@ import build_san_bruno_geojson as san_bruno  # noqa: E402
 import build_san_mateo_county_geojson as smc  # noqa: E402
 import build_south_san_francisco_geojson as ssf  # noqa: E402
 import citykit  # noqa: E402
+import curbkit  # noqa: E402
 
 
 def test_daly_city_page_rows_split_parts_and_fix_hours():
@@ -599,7 +601,7 @@ def test_san_bruno_routes_posted_or_courtesy_and_two_cycles():
 
 def test_ssf_signs_win_over_the_unposted_sweep():
     row = {"NoParkDay": "Monday-Tuesday", "NoParkTime": "8am to 11am", "NewDays": "", "DAY": ""}
-    assert ssf.entry(row) == ("POSTED", "Mon on one side, Tue on the other", "8AM–11AM")
+    assert ssf.entry(row) == ("MTE", "Every Mon, Tue", "8AM–11AM")
     row = {"NoParkDay": "Everyday", "NoParkTime": "3am to 5am", "NewDays": "", "DAY": ""}
     assert ssf.entry(row) == ("E", "Every day", "3AM–5AM")
     row = {"NoParkDay": "", "NoParkTime": "", "NewDays": "Wednesday 1/3", "DAY": "Wednesday"}
@@ -698,7 +700,7 @@ def test_hayward_rows_read_side_tokens_and_the_narrowest_range_wins():
             "153 BERRY AV Mission Belmont NS 2ND & 4TH FRI AS POSTED",
         ]
     )
-    assert [r["entry"][0] for r in rows] == ["MWFE", "W13", "POSTED", "T24", "F13"]
+    assert [r["entry"][0] for r in rows] == ["MWFE", "W13", "THE", "T24", "F13"]
     lines = geopandas.GeoDataFrame(
         [
             _block(_EAST, (1101, 1199), (1100, 1198), "A ST"),
@@ -764,7 +766,7 @@ def _at(*xy):
 def test_la_curb_lines_land_on_their_side_and_not_on_the_cross_street():
     lines = _utm_blocks(_at((0, 0), (100, 0)), _at((100, 0), (100, 90)))
     segs = _curbs(_at((0, 6), (100, 6)), _at((100, -6), (0, -6)))  # left, right (drawn backwards)
-    out = la_county.curb_rows(lines, segs, [("ME", "Every Mon", None), ("TE", "Every Tue", None)])
+    out = curbkit.curb_rows(lines, segs, [("ME", "Every Mon", None), ("TE", "Every Tue", None)])
     assert len(out) == 1
     assert (out["DAY_EVEN"][0], out["DAY_ODD"][0]) == ("ME", "TE")
 
@@ -772,14 +774,14 @@ def test_la_curb_lines_land_on_their_side_and_not_on_the_cross_street():
 def test_la_curb_lines_off_the_centerline_keep_their_sides():
     lines = _utm_blocks(_at((0, 0), (100, 0)))
     segs = _curbs(_at((0, 13), (100, 13)), _at((0, 3), (100, 3)))  # both drawn 8 m too far left
-    out = la_county.curb_rows(lines, segs, [("ME", "Every Mon", None), ("TE", "Every Tue", None)])
+    out = curbkit.curb_rows(lines, segs, [("ME", "Every Mon", None), ("TE", "Every Tue", None)])
     assert (out["DAY_EVEN"][0], out["DAY_ODD"][0]) == ("ME", "TE")
 
 
 def test_la_centerline_entry_fills_only_a_side_without_a_curb_line():
     lines = _utm_blocks(_at((0, 0), (100, 0)))
     segs = _curbs(_at((0, 6), (100, 6)), _at((0, 0), (100, 0)))
-    out = la_county.curb_rows(lines, segs, [("ME", "Every Mon", None), ("TE", "Every Tue", None)])
+    out = curbkit.curb_rows(lines, segs, [("ME", "Every Mon", None), ("TE", "Every Tue", None)])
     assert len(out) == 1
     assert (out["DAY_EVEN"][0], out["DAY_ODD"][0]) == ("ME", "TE")
 
@@ -791,24 +793,24 @@ def test_la_centerline_entry_fills_only_a_side_without_a_curb_line():
         ("10-12", "10AM-12PM"),
         ("12-3", "12PM-3PM"),
         ("8:30-10:30", "8:30AM-10:30AM"),
-        ("3-5", "3–5, see sign"),  # 3 AM or 3 PM
+        ("3-5", None),  # 3 AM or 3 PM
         ("9AM-11AM", "9AM-11AM"),
     ],
 )
 def test_la_hours_without_am_pm(raw, want):
-    assert la_county.hours(raw) == want
+    assert curbkit.hours(raw) == want
 
 
 def test_la_noon_reads_with_and_without_twelve():
-    assert la_county.entry("Every Mon", "10 a.m.-Noon")[2] == "10AM–12PM"
-    assert la_county.entry("Every Mon", "10 AM-12 NOON")[2] == "10AM–12PM"
+    assert curbkit.entry("Every Mon", "10 a.m.-Noon")[2] == "10AM–12PM"
+    assert curbkit.entry("Every Mon", "10 AM-12 NOON")[2] == "10AM–12PM"
 
 
 def test_la_same_parity_on_both_sides_keeps_each_side_its_own_day():
     """Fraser Ave: odd ranges on both sides; the car on the right reads the right side."""
     lines = _utm_blocks(_at((0, 0), (100, 0)))
     ranges = {"L_F_ADD": 10301, "L_T_ADD": 10399, "R_F_ADD": 10201, "R_T_ADD": 10299}
-    out = la_county.rows(
+    out = curbkit.rows(
         lines.assign(**ranges), {0: {"L": [("FE", "", None)], "R": [("ME", "", None)]}}
     )
     row = out.iloc[0]
@@ -826,16 +828,90 @@ def test_la_blocks_in_zones_with_other_hours_name_them_all():
         crs="EPSG:26911",
     )
     out = la_county.los_angeles(lines, lambda name: zones)
-    assert out["DESC_EVEN"][0] == "Tue 10AM–12PM (weeks 1 & 3) or Tue 8AM–10AM (weeks 1 & 3)"
+    assert set(zip(out["DAY_EVEN"], out["TIME_EVEN"], strict=True)) == {
+        ("T13", "8AM–10AM"),
+        ("T13", "10AM–12PM"),
+    }
 
 
-def test_la_zone_with_two_days_is_check_the_sign():
+def test_la_zone_with_two_days_counts_both_on_both_sides():
     lines = _utm_blocks(_at((0, 0), (100, 0)))
     zone = {"Day_Short": "Mon/Tue", "Posted_Time": "8AM-10AM", "Weeks": "1 & 3"}
     ring = box(_X - 10, _Y - 50, _X + 110, _Y + 50)
     zones = geopandas.GeoDataFrame([zone], geometry=[ring], crs="EPSG:26911")
     out = la_county.los_angeles(lines, lambda name: zones)
     for side in ("EVEN", "ODD"):
-        assert out[f"DAY_{side}"][0] == "POSTED"
-        assert out[f"DESC_{side}"][0] == "Mon or Tue, weeks 1 & 3"
+        assert out[f"DAY_{side}"][0] == "MT13"
         assert schedule.time_window(out[f"TIME_{side}"][0]) == (480, 600)
+
+
+# California (scripts/build_california.py)
+
+
+@pytest.mark.parametrize(
+    ("text", "want"),
+    [
+        (  # each side its own hours, before the day they share
+            "Posted ES (10am-1pm), WS(7am-10am) Even Month 3rd Tue",
+            [({"East"}, "3rd Tue, even months", "10AM–1PM"),
+             ({"West"}, "3rd Tue, even months", "7AM–10AM")],
+        ),
+        (  # a list of days stays with its side
+            "Posted (3am - 6am), WS Mon,Wed,& Fri; ES Tue & Thu",
+            [({"West"}, "Every Mon, Wed, Fri", "3AM–6AM"), ({"East"}, "Every Tue, Thu", "3AM–6AM")],
+        ),
+        (
+            "Posted (7am - 11am), Even Month 1st Tue (SWS), Odd Month 1st Tue (NES)",
+            [({"South", "West"}, "1st Tue, even months", "7AM–11AM"),
+             ({"North", "East"}, "1st Tue, odd months", "7AM–11AM")],
+        ),
+        ("Not Posted, Odd Month 3rd Fri", [(set(), "3rd Fri, odd months, no tickets", None)]),
+    ],
+)  # fmt: skip
+def test_san_diego_schedule_text(text, want):
+    assert [(s, e[1], e[2]) for s, e in california.san_diego_text(text)] == want
+
+
+def test_menifee_counts_full_weeks():
+    """January 2027 starts on a Friday: the first full week's Friday is the 8th."""
+    code = california.menifee({"SS_Days": "1st & 3rd Friday"})[0]
+    assert "2027-01-08" in code and "2027-01-22" in code and "2027-01-01" not in code
+
+
+def test_hours_are_not_weeks():
+    assert curbkit.said("Mondays 1am – 4am") == ("ME", "Every Mon", "1AM–4AM")
+    assert curbkit.day_words("Bi-Monthly") == []
+
+
+def test_ontario_sign_direction_gives_the_side():
+    """The signs of northbound traffic stand on the east side, wherever the point was drawn."""
+    lines = _utm_blocks(_at((0, 0), (0, 100)))  # its right side is east
+    signs = geopandas.GeoDataFrame(
+        {"sign_orientation": ["North", "South", "East"],
+         "street_sweeping_sign_descriptio": ["Monday AM", "Tuesday PM", "Friday AM"]},
+        geometry=[Point(_X - 1, _Y + 40), Point(_X - 5, _Y + 60), Point(_X + 5, _Y + 5)],
+        crs="EPSG:26911",
+    )  # fmt: skip
+    out = california.ontario(lines, lambda name: signs)
+    assert sorted([out["DAY_EVEN"][0], out["DAY_ODD"][0]]) == ["ME", "TE"]
+    east = resolve._side_parity(out.iloc[0], False).upper()
+    assert (out[f"DAY_{east}"][0], out[f"TIME_{east}"][0]) == ("ME", "7AM–12PM")
+
+
+def test_riverside_weeks_follow_the_route_number_and_the_side():
+    """Odd routes 1st & 3rd weeks, even ones 2nd & 4th; "206/7" gives each side its own."""
+    ranges = {"L_F_ADD": 101, "L_T_ADD": 199, "R_F_ADD": 100, "R_T_ADD": 198}
+    lines = geopandas.GeoDataFrame(
+        [{"STREET_NAME": "A ST", **ranges, "IN_L": True, "IN_R": True}] * 3,
+        geometry=[LineString([(0, y), (100, y)]) for y in (0, 1000, 2000)],
+        crs=curbkit.UTM,
+    )
+    zones = geopandas.GeoDataFrame(
+        {"StreetSweepRoute": ["201A", "206/7", "30911"], "StreetSweepDay": ["Tuesday"] * 3},
+        geometry=[g.buffer(50) for g in lines.geometry],
+        crs=curbkit.UTM,
+    )
+    out = california.riverside(lines, lambda _: zones)
+    got = out[["DAY_ODD", "TIME_ODD", "DAY_EVEN", "TIME_EVEN"]].fillna("").values.tolist()
+    am, pm = "7:30AM–11:30AM", "11:30AM–3:30PM"
+    assert got == [["T13", am, "T13", am], ["T13", "", "T24", ""], ["T13", am, "T13", pm]]

@@ -24,8 +24,7 @@ WEEKDAY_CODES = {
 NO_SWEEP_CODES = frozenset(
     {"N", "NS", "O", "N-S", "N-E", "N-O", "NS-UC", "NS-H", "NS-O", "NS-A", "MS", "DM"}
 )
-# Codes for sides that are swept on a day no source gives (Oakland's S / SU): no dates are
-# computed; the description and hours are shown so the driver reads the posted sign.
+# Codes for sides that are swept on a day no source gives (Oakland's S / SU): shown as No data.
 UNDATED_CODES = frozenset({"POSTED"})
 
 

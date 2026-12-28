@@ -1,0 +1,18 @@
+name: "Fresno, CA"
+source_updated: "2026-12"
+center: {lat: 36.7874, lon: -119.7792}
+schema: prebuilt
+bbox: [36.688, -119.927, 36.912, -119.649]
+fgb_path: data/fresno/StreetSweeping.fgb
+holidays: data/holidays/fresno.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # City of Fresno Solid Waste
+source:
+  local_path: data/fresno/StreetSweeping.geojson
+  build: scripts/build_california.py fresno
+  arcgis:
+    zones.geojson: https://services2.arcgis.com/WkBUojyNPhsWOk1W/arcgis/rest/services/Residential_Street_Sweeping_GIS_Hub/FeatureServer/33
+  files:   # Fresno County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06019_edges.zip
+  notes: |
+    Residential zones, one weekday a month; 6 AM-2:30 PM (city page). Tickets only where posted; which streets is not published.
+    Rules: https://www.fresno.gov/publicworks/streets-and-landscape-maintenance/

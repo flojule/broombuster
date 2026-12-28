@@ -1,0 +1,19 @@
+name: "La Habra, CA"
+source_updated: "2024-09"
+center: {lat: 33.9336, lon: -117.9505}
+schema: prebuilt
+bbox: [33.907, -117.978, 33.948, -117.918]
+fgb_path: data/la_habra/StreetSweeping.fgb
+holidays: data/holidays/la_habra.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # CR&R
+source:
+  local_path: data/la_habra/StreetSweeping.geojson
+  build: scripts/build_california.py la_habra
+  arcgis:
+    zones.geojson: https://services9.arcgis.com/wGK8Rz3RqYkFF2a3/arcgis/rest/services/Street_Sweeping_Signs_and_Schedule_WFL1/FeatureServer/1
+    signs.geojson: https://services9.arcgis.com/wGK8Rz3RqYkFF2a3/arcgis/rest/services/Street_Sweeping_Signs_and_Schedule_WFL1/FeatureServer/0
+  files:   # Orange County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06059_edges.zip
+  notes: |
+    Zones "Monday AM" (7 AM-noon) or PM (11 AM-4 PM); "Alternate Days" zones take the days of the signs in them.
+    Rules: https://www.lahabraca.gov/197/Sweeping-Schedule

@@ -1,0 +1,18 @@
+name: "Salinas, CA"
+source_updated: "2026-11"
+center: {lat: 36.6863, lon: -121.6411}
+schema: prebuilt
+bbox: [36.639, -121.686, 36.736, -121.589]
+fgb_path: data/salinas/StreetSweeping.fgb
+holidays: data/holidays/salinas.yaml
+trash: {kind: weekly, holiday_rule: next_day}   # Republic Services
+source:
+  local_path: data/salinas/StreetSweeping.geojson
+  build: scripts/build_california.py salinas
+  arcgis:
+    sweeping.geojson: https://services6.arcgis.com/bxsVBCAOuftUsVxD/arcgis/rest/services/Web_App_Routes_2025_051625/FeatureServer/0
+  files:   # Monterey County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06053_edges.zip
+  notes: |
+    Curb lines with day, weeks and hours.
+    Rules: https://www.salinas.gov/Government/Departments/Public-Works/PW-Maintenance-Services/Environmental-Maintenance-Services/Street-Sweeping

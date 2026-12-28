@@ -1,0 +1,18 @@
+name: "Oxnard, CA"
+source_updated: "2026-05"
+center: {lat: 34.1929, lon: -119.1819}
+schema: prebuilt
+bbox: [34.146, -119.249, 34.256, -119.135]
+fgb_path: data/oxnard/StreetSweeping.fgb
+holidays: data/holidays/oxnard.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # City of Oxnard Environmental Resources
+source:
+  local_path: data/oxnard/StreetSweeping.geojson
+  build: scripts/build_california.py oxnard
+  arcgis:
+    sweeping.geojson: https://services3.arcgis.com/PWexKTkN39Lf339y/arcgis/rest/services/StreetSweepingRoutesWithoutSigns/FeatureServer/0
+  files:   # Ventura County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06111_edges.zip
+  notes: |
+    Curb lines with day, weeks and hours.
+    Rules: https://www.oxnard.gov/public-works/environmental-resources/trash-pickup

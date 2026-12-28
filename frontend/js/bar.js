@@ -1,6 +1,6 @@
 // ── Bar at the screen's foot: the car, "Park here" and the menu; placing: the sides ──
 const bar = document.getElementById('bar'), carMenu = document.getElementById('car-menu');
-const _URG_RANK = ['today', 'tomorrow', 'check', 'safe'];
+const _URG_RANK = ['today', 'tomorrow', 'nodata', 'safe'];
 let _barKey = '';
 
 function mostUrgentCar() {
@@ -10,7 +10,7 @@ function mostUrgentCar() {
 
 function _restBarHTML() {
   const car = mostUrgentCar(), open = _shown() !== 'hidden';
-  const u = car && (sweepUrgency(car) || (loadFailed.has(car.id) ? 'check' : null));
+  const u = car && (sweepUrgency(car) || (loadFailed.has(car.id) ? 'nodata' : null));
   const words = u ? carWords(car) || { short: loadFailed.has(car.id) ? 'Couldn’t check' : URGENCY[u].short } : { short: 'Loading…' };
   const far = !car && (!map || map.getZoom() < STREET_READ_ZOOM || !_region);  // no covered street in view, nothing saved
   return (car ? `<button class="bar-car" data-act="car" style="--car-color:${esc(carColor(car))}"><span class="ce-dot">${icon('car')}</span>`

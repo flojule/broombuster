@@ -1,0 +1,18 @@
+name: "Corona, CA"
+source_updated: "2026-09"
+center: {lat: 33.8653, lon: -117.5661}
+schema: prebuilt
+bbox: [33.799, -117.675, 33.918, -117.482]
+fgb_path: data/corona/StreetSweeping.fgb
+holidays: data/holidays/corona.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # WM (Waste Management)
+source:
+  local_path: data/corona/StreetSweeping.geojson
+  build: scripts/build_california.py corona
+  arcgis:
+    zones.geojson: https://gis.coronaca.gov/server/rest/services/PropertyInformation/Street_Sweeping_Dates/FeatureServer/4
+  files:   # Riverside County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06065_edges.zip
+  notes: |
+    Areas swept every other week; the layer gives dates to February 2027, continued every 14 days.
+    Rules: https://www.coronaca.gov/departments/maintenance-services

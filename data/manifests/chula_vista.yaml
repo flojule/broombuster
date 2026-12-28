@@ -1,0 +1,18 @@
+name: "Chula Vista, CA"
+source_updated: "2026-06"
+center: {lat: 32.6309, lon: -117.0130}
+schema: prebuilt
+bbox: [32.576, -117.117, 32.687, -116.926]
+fgb_path: data/chula_vista/StreetSweeping.fgb
+holidays: data/holidays/chula_vista.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # Republic Services
+source:
+  local_path: data/chula_vista/StreetSweeping.geojson
+  build: scripts/build_california.py chula_vista
+  arcgis:
+    zones.geojson: https://services2.arcgis.com/2nV1ORz8qFa0iiF2/arcgis/rest/services/Chula_Vista_Street_Sweeping_Area_Data/FeatureServer/12
+  files:   # San Diego County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06073_edges.zip
+  notes: |
+    Zones swept every other month; 7 AM-4 PM (city page).
+    Rules: https://www.chulavistaca.gov/departments/public-works/services/street-sweeping

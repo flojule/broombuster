@@ -1,11 +1,6 @@
 // ── Calendar tab: the target's street days, cars' sweeps, homes' pickups, holidays ──
 const { addDays: _ymdAdd, dayKey: _ymdKey, dayLabel: _dayLabel, WEEKDAYS } = BroomUrgency;
-// Whether week rows start on Sunday (the region's custom).
-function _sunday() {
-  const c = map?.getCenter(), key = _tilesRegion || _region || (c && nearestRegion(c.lat, c.lng));
-  return BroomUrgency.sundayFirst(regions[key]?.tz);
-}
-const _col = p => BroomUrgency.weekColumn(p, _sunday());
+const _col = BroomUrgency.weekColumn;
 const _MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July',
                  'August', 'September', 'October', 'November', 'December'];
 
@@ -53,8 +48,8 @@ function holidayDayMap(scheds, daytime = false) {
 
 // A car's sweep days: its side's, else both, named.
 function _carDays(car, start, end) {
-  const s = carSchedules[car.id], side = carSide(car);
-  return sweepDayMap([side === 'odd' ? [] : s.schedule_even, side === 'even' ? [] : s.schedule_odd], start, end, schedSkip(s), side ? null : s.side_labels || ['Even', 'Odd']);
+  const s = carSchedules[car.id];
+  return sweepDayMap(carRows(car), start, end, schedSkip(s), carSide(car) ? null : s.side_labels || ['Even', 'Odd']);
 }
 
 // The calendar's day maps for [start, end]: the street, each car, each home, holidays.
@@ -121,7 +116,7 @@ function _streetCls(layers, k, today) {
 const CAL_WEEKS = 70;
 const CAL_MORE = 8;
 function _calRange(today) {
-  const start = BroomUrgency.weekStart(_ymdAdd(today, -56), _sunday());
+  const start = BroomUrgency.weekStart(_ymdAdd(today, -56));
   return { start, end: _ymdAdd(start, CAL_WEEKS * 7 - 1) };
 }
 function _dayIdx(range, p) {
@@ -159,9 +154,8 @@ function _cellsHTML(layers, range, sel, today, w0, w1) {
   return cells;
 }
 function calendarHTML(layers, range, sel, today, weeks) {
-  const wds = BroomUrgency.weekdayOrder(_sunday()).map(i => WEEKDAYS[i][0]);
   return `<div class="cal-street"><b>${esc(_ptrSched?.street || '')}</b>${layers.sides.filter(s => s.tag).map(s => `<span><i class="side-key side-${s.hue}"></i>${esc(s.tag)}</span>`).join('')}</div>`
-       + `<div class="cal-wds" aria-hidden="true">${wds.map(w => `<span>${w}</span>`).join('')}</div>`
+       + `<div class="cal-wds" aria-hidden="true">${[...'SMTWTFS'].map(w => `<span>${w}</span>`).join('')}</div>`
        + `<div class="cal-scroll"><div class="cal-grid">${_cellsHTML(layers, range, sel, today, 0, weeks)}</div></div>`
        + `<div class="cal-detail" tabindex="0" role="region" aria-label="Day details" aria-live="polite">${_detailHTML(layers, sel)}</div>`;
 }
@@ -250,7 +244,7 @@ function renderTargetInfo(f, live = false) {
   const carSig = cars.map((c, i) => `${c.id}:${c.name}:${i}:${carSide(c) || ''}:${sweepUrgency(c)}:${carSchedules[c.id] ? _schedId(carSchedules[c.id]) : 0}`).join(',');
   const homeSig = homes.map(h => `${h.id}:${itemName(h)}:${homeSchedules[h.id] ? _schedId(homeSchedules[h.id]) : 0}`).join(',');
   const key = [_ptrSched ? `${props.city}:${props.street}:${props.sched}:${_ptrSched.secs.map(s => s.tag)}:${_ptrUrg}:${_ptrTonight}` : '',
-               carSig, homeSig, todayK, _sunday()].join('|');
+               carSig, homeSig, todayK].join('|');
   if (key === _calKey) return;
   _calKey = key;
 

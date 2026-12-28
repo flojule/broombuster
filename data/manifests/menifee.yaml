@@ -1,0 +1,18 @@
+name: "Menifee, CA"
+source_updated: "2026-12"
+center: {lat: 33.6926, lon: -117.1807}
+schema: prebuilt
+bbox: [33.602, -117.259, 33.762, -117.117]
+fgb_path: data/menifee/StreetSweeping.fgb
+holidays: data/holidays/menifee.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # WM (Waste Management)
+source:
+  local_path: data/menifee/StreetSweeping.geojson
+  build: scripts/build_california.py menifee
+  arcgis:
+    sweeping.geojson: https://services.arcgis.com/RjTKod25O4b8SbZx/arcgis/rest/services/StreetSweeping_Dec2025/FeatureServer/1
+  files:   # Riverside County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06065_edges.zip
+  notes: |
+    Centerlines with day and weeks; the city counts full weeks of the month.
+    Rules: https://www.cityofmenifee.us/1122/Street-Sweeping-Program

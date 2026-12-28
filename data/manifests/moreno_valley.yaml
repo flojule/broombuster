@@ -1,0 +1,19 @@
+name: "Moreno Valley, CA"
+source_updated: "2024-11"
+center: {lat: 33.9265, lon: -117.2268}
+schema: prebuilt
+bbox: [33.858, -117.298, 33.985, -117.143]
+fgb_path: data/moreno_valley/StreetSweeping.fgb
+holidays: data/holidays/moreno_valley.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # WM (Waste Management)
+source:
+  local_path: data/moreno_valley/StreetSweeping.geojson
+  build: scripts/build_california.py moreno_valley
+  arcgis:
+    zones.geojson: https://services2.arcgis.com/WgPlP3PNKC8Glejs/arcgis/rest/services/Street_Sweep_Bounds/FeatureServer/0
+    calendar.geojson: https://services2.arcgis.com/WgPlP3PNKC8Glejs/arcgis/rest/services/Street_Sweep_Calendar_Data_View/FeatureServer/0
+  files:   # Riverside County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06065_edges.zip
+  notes: |
+    Zones by color and weekday, dates per color in the calendar table.
+    Rules: https://moval.gov/departments/public_works/department-faq.html

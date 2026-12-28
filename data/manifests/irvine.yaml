@@ -1,0 +1,18 @@
+name: "Irvine, CA"
+source_updated: "2025-12"
+center: {lat: 33.6877, lon: -117.7775}
+schema: prebuilt
+bbox: [33.623, -117.869, 33.745, -117.689]
+fgb_path: data/irvine/StreetSweeping.fgb
+holidays: data/holidays/irvine.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # WM
+source:
+  local_path: data/irvine/StreetSweeping.geojson
+  build: scripts/build_california.py irvine
+  arcgis:
+    sweeping.geojson: https://services2.arcgis.com/3mkVbLdbLBFHrfbK/arcgis/rest/services/StreetSweepingCenterlines_2025/FeatureServer/210
+  files:   # Orange County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06059_edges.zip
+  notes: |
+    City day sweeps and contractor night sweeps per centerline. Few streets appear posted; which ones is not published.
+    Rules: https://cityofirvine.gov/public-works-sustainability-department/street-sweeping

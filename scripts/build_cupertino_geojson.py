@@ -16,7 +16,6 @@ from pathlib import Path
 import citykit
 import geopandas
 import pandas as pd
-import pdf_city
 
 from broombuster.config import REPO_ROOT
 
@@ -36,7 +35,7 @@ def build(signed, zones, lines) -> geopandas.GeoDataFrame:
     ]  # fmt: skip
     out = pd.concat(parts, ignore_index=True)
     citykit.set_sides(out, out["_entry"])
-    out["STREET_NAME"] = out["STREET_NAME"].map(pdf_city.street_label)
+    out["STREET_NAME"] = out["STREET_NAME"].map(citykit.street_label)
     cols = ["STREET_NAME", "L_F_ADD", "L_T_ADD", "R_F_ADD", "R_T_ADD", "geometry"]
     keep = cols + [f"{p}_{s}" for p in ("DAY", "DESC", "TIME") for s in ("EVEN", "ODD")]
     return geopandas.GeoDataFrame(out[keep], crs="EPSG:4326")
@@ -45,12 +44,10 @@ def build(signed, zones, lines) -> geopandas.GeoDataFrame:
 def main():
     data_dir = Path(REPO_ROOT) / "data" / "cupertino"
     paths = [data_dir / f"{n}.geojson" for n in ("signed", "zones", "centerlines")]
-    if not all(p.exists() for p in paths):
-        raise FileNotFoundError(f"inputs missing in {data_dir}; run rebuild_city_data.py cupertino")
     signed, zones = (geopandas.read_file(p) for p in paths[:2])
     lines = citykit.centerlines(paths[2], "santa_clara")
     print(f"  {len(signed)} signed segments, {len(zones)} zones, {len(lines)} county blocks")
-    pdf_city.write(build(signed, zones, lines), data_dir / "StreetSweeping.geojson")
+    citykit.write(build(signed, zones, lines), data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

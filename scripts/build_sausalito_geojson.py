@@ -16,7 +16,6 @@ from pathlib import Path
 
 import citykit
 import geopandas
-import pdf_city
 import requests
 
 from broombuster import normalize
@@ -111,7 +110,7 @@ def main():
     if len(table) < 100:
         raise SystemExit(f"{PAGE}: found {len(table)} rows; has the page changed?")
     lines = citykit.centerlines(data_dir / "centerlines.geojson", "marin")
-    pdf_city.write(join(table, lines), data_dir / "StreetSweeping.geojson")
+    citykit.write(join(table, lines), data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

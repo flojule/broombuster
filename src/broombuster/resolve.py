@@ -218,11 +218,8 @@ def side_labels(resolved: ResolvedCar | None) -> tuple[str, str]:
 
 def nearby_street(gdf_3857, lat: float, lon: float) -> tuple[str, float] | None:
     """(name, meters) of the nearest street within NEARBY_STREET_M (past CAR_MAX_DISTANCE_M)."""
-    try:
-        r = resolve_car_segment(gdf_3857, lat, lon, max_distance_m=NEARBY_STREET_M)
-    except NoSegmentNearby:
-        return None
-    return (r.label, r.distance_m) if r.label and not r.is_polygon else None
+    r = nearest_segment(gdf_3857, lat, lon, NEARBY_STREET_M)
+    return (r.label, r.distance_m) if r and r.label and not r.is_polygon else None
 
 
 def even_on_left(row) -> bool | None:

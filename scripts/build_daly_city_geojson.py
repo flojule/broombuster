@@ -18,7 +18,6 @@ from pathlib import Path
 import citykit
 import geopandas
 import pandas as pd
-import pdf_city
 from shapely.ops import nearest_points
 
 from broombuster import normalize
@@ -35,8 +34,6 @@ _THRU_RE = re.compile(rf"\b({'|'.join(_WEEK)})\s+(?:through|thru)\s+({'|'.join(_
 _NONE_RE = re.compile(r"^(?:n/?a|we don.?t sweep|city of .+)?$", re.I)  # side not swept here
 _TO_RE = re.compile(r"\s+(?:to|and)\s+", re.I)
 _END_RE = re.compile(r"\b(end|limits?|border)\b", re.I)
-_UNPLACED = (citykit.UNKNOWN, citykit.UNKNOWN_DESC, None)  # street in parts, block in none
-_UTM = "EPSG:26910"
 # Page spellings -> the county's (the street signs')
 _SPELLING = {"ACTION": "ACTON", "BAYRIDGE": "BAY RIDGE", "CARLETON": "CARLTON",
              "GUTTENBURG": "GUTTENBERG", "ROSYLN": "ROSLYN", "SOUTHHILL": "SOUTH HILL",
@@ -180,9 +177,10 @@ def _part_of(blocks, parts, lines) -> list:
 
 def _entries(grp: pd.DataFrame, pick, base) -> list[dict]:
     """A block's schedules: its part's, a side the part leaves empty from the whole street,
-    plus the whole street's own row when that lists both sides ("Both Sides - Monday")."""
+    plus the whole street's own row when that lists both sides ("Both Sides - Monday"); a
+    block in no part gets every part's."""
     if pick is None or pick == base:
-        return [{"EVEN": _UNPLACED, "ODD": _UNPLACED} if base is None else grp.iloc[base]]
+        return [grp.iloc[i] for i in (range(len(grp)) if base is None else [base])]
     part = grp.iloc[pick]
     if base is None:
         return [part]
@@ -194,7 +192,7 @@ def _entries(grp: pd.DataFrame, pick, base) -> list[dict]:
 
 def join(rows: list[dict], lines: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
     """Standard-schema rows: county blocks of each listed street, its part's schedule."""
-    lines = lines.to_crs(_UTM)
+    lines = lines.to_crs(citykit.UTM)
     typed = lines["STREET_NAME"].map(normalize.street_name_typed)
     page = pd.DataFrame(rows)
     page["key"] = page["name"].map(normalize.street_name_typed)  # "3RD. AVENUE" is 3RD AVE
@@ -218,20 +216,18 @@ def join(rows: list[dict], lines: geopandas.GeoDataFrame) -> geopandas.GeoDataFr
                 out.append(rec)
     if missing:
         print(f"  ⚠  {len(missing)} listed streets have no county centerline: {missing}")
-    gdf = geopandas.GeoDataFrame(out, geometry="geometry", crs=_UTM).to_crs("EPSG:4326")
-    gdf["STREET_NAME"] = gdf["STREET_NAME"].map(pdf_city.street_label)
+    gdf = geopandas.GeoDataFrame(out, geometry="geometry", crs=citykit.UTM).to_crs("EPSG:4326")
+    gdf["STREET_NAME"] = gdf["STREET_NAME"].map(citykit.street_label)
     return gdf
 
 
 def main():
     data_dir = Path(REPO_ROOT) / "data" / "daly_city"
     inputs = [data_dir / "schedule.html", data_dir / "centerlines.geojson"]
-    if not all(p.exists() for p in inputs):
-        raise FileNotFoundError(f"inputs missing in {data_dir}; run rebuild_city_data.py daly_city")
     rows = rows_from(inputs[0].read_text(encoding="utf-8", errors="replace"))
     print(f"  {len(rows)} street parts on the schedule page")
     lines = citykit.centerlines(inputs[1], "san_mateo")
-    pdf_city.write(join(rows, lines), data_dir / "StreetSweeping.geojson")
+    citykit.write(join(rows, lines), data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

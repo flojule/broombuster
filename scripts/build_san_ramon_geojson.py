@@ -14,7 +14,6 @@ from pathlib import Path
 
 import citykit
 import geopandas
-import pdf_city
 
 from broombuster.config import REPO_ROOT
 
@@ -29,12 +28,10 @@ def build(zones, lines):
 
 def main():
     zones_path, edges = _DIR / "zones.geojson", _DIR / "tl_2026_06013_edges.zip"
-    if not (zones_path.exists() and edges.exists()):
-        raise FileNotFoundError(f"inputs missing in {_DIR}; run rebuild_city_data.py san_ramon")
     zones = geopandas.read_file(zones_path)
     print(f"  {len(zones)} zones")
-    out = build(zones, citykit.centerlines(edges, "contra_costa"))
-    pdf_city.write(out, _DIR / "StreetSweeping.geojson")
+    out = build(zones, citykit.centerlines(edges, "tiger"))
+    citykit.write(out, _DIR / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

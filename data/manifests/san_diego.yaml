@@ -1,0 +1,16 @@
+name: "San Diego, CA"
+source_updated: "2026-05"
+center: {lat: 32.7850, lon: -117.1345}
+schema: prebuilt
+bbox: [32.54, -117.283, 33.057, -116.926]
+fgb_path: data/san_diego/StreetSweeping.fgb
+holidays: data/holidays/san_diego.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # City of San Diego Environmental Services
+source:
+  local_path: data/san_diego/StreetSweeping.geojson
+  build: scripts/build_california.py san_diego
+  files:
+    - https://seshat.datasd.org/gis_street_sweeping/street_sweeping_datasd.geojson
+  notes: |
+    City blocks (public data) with a schedule text; "Posted" streets are ticketed.
+    Rules: https://www.sandiego.gov/parking/enforcement/holidays

@@ -1,0 +1,18 @@
+name: "Anaheim, CA"
+source_updated: "2026-12"
+center: {lat: 33.8370, lon: -117.9095}
+schema: prebuilt
+bbox: [33.787, -118.019, 33.878, -117.717]
+fgb_path: data/anaheim/StreetSweeping.fgb
+holidays: data/holidays/anaheim.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # Republic Services
+source:
+  local_path: data/anaheim/StreetSweeping.geojson
+  build: scripts/build_california.py anaheim
+  arcgis:
+    zones.geojson: https://gis.anaheim.net/map/rest/services/OpenData2/FeatureServer/14
+  files:   # Orange County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06059_edges.zip
+  notes: |
+    Zones "TUESDAY PM"; AM is 8 AM-noon and PM noon-4 PM (city page).
+    Rules: https://www.anaheim.net/480/Street-Sweeping

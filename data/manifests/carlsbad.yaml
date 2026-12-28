@@ -1,0 +1,18 @@
+name: "Carlsbad, CA"
+source_updated: "2020-05"
+center: {lat: 33.1190, lon: -117.2897}
+schema: prebuilt
+bbox: [33.059, -117.359, 33.184, -117.214]
+fgb_path: data/carlsbad/StreetSweeping.fgb
+holidays: data/holidays/carlsbad.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # Republic Services
+source:
+  local_path: data/carlsbad/StreetSweeping.geojson
+  build: scripts/build_california.py carlsbad
+  arcgis:
+    sweeping.geojson: https://services1.arcgis.com/rvD4Y1nm1VbVDxJv/arcgis/rest/services/RoadCleaningSchedule/FeatureServer/0
+  files:   # San Diego County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06073_edges.zip
+  notes: |
+    Centerlines (2020) with day, weeks and posted hours.
+    Rules: https://www.carlsbadca.gov/residents/holiday-hours

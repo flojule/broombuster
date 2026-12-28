@@ -178,13 +178,10 @@ def _stored_prefs(db: sqlite3.Connection, account_id: str) -> dict:
 
 
 # -- Sessions
-def _secure(base: str) -> bool:
-    return base.startswith("https://")
-
-
 def _set_cookie(resp: Response, name: str, value: str, max_age: int, base: str, path: str) -> None:
+    secure = base.startswith("https://")
     resp.set_cookie(
-        name, value, max_age=max_age, path=path, httponly=True, secure=_secure(base), samesite="lax"
+        name, value, max_age=max_age, path=path, httponly=True, secure=secure, samesite="lax"
     )
 
 

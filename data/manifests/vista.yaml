@@ -1,0 +1,18 @@
+name: "Vista, CA"
+source_updated: "2024-12"
+center: {lat: 33.1974, lon: -117.2403}
+schema: prebuilt
+bbox: [33.13, -117.29, 33.24, -117.191]
+fgb_path: data/vista/StreetSweeping.fgb
+holidays: data/holidays/vista.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # EDCO
+source:
+  local_path: data/vista/StreetSweeping.geojson
+  build: scripts/build_california.py vista
+  arcgis:
+    zones.geojson: https://gis.vista.gov/arcgis/rest/services/PortalView/StreetSweeping/MapServer/122
+  files:   # San Diego County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06073_edges.zip
+  notes: |
+    Zones with weeks, day and hours.
+    Rules: https://www.vista.gov/departments/public-works/faq-s

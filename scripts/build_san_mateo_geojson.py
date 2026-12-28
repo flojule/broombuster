@@ -8,7 +8,7 @@ Input:  data/san_mateo/parcels.geojson      per parcel: address, sweep day, week
 
 Each block side takes the most common schedule of the parcels on it (street, house number
 in range, same parity). The city does not say which sides go unticketed: every side keeps
-its code. Bi-weekly Saturday sweeps have no published start date (POSTED, with hours).
+its code. Bi-weekly Saturday sweeps have no published start date: every Saturday.
 """
 
 from pathlib import Path
@@ -16,7 +16,6 @@ from pathlib import Path
 import citykit
 import geopandas
 import pandas as pd
-import pdf_city
 
 from broombuster import normalize
 from broombuster.config import REPO_ROOT
@@ -40,7 +39,7 @@ def street_key(name: str) -> str:
     toks = [t.lstrip("0") or t for t in name.upper().split()]
     if len(toks) > 1 and toks[-1] in ("N", "S", "E", "W"):
         toks = [toks[-1], *toks[:-1]]
-    return normalize.street_name(pdf_city.street_label(" ".join(toks)))
+    return normalize.street_name(citykit.street_label(" ".join(toks)))
 
 
 def points(parcels: pd.DataFrame) -> pd.DataFrame:
@@ -57,18 +56,16 @@ def points(parcels: pd.DataFrame) -> pd.DataFrame:
 def build(parcels: pd.DataFrame, lines: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
     """Standard-schema rows: county blocks with a schedule on at least one side."""
     out = citykit.address_blocks(lines, points(parcels), side_entry)
-    out["STREET_NAME"] = out["STREET_NAME"].map(pdf_city.street_label)
+    out["STREET_NAME"] = out["STREET_NAME"].map(citykit.street_label)
     return out
 
 
 def main():
     data_dir = Path(REPO_ROOT) / "data" / "san_mateo"
     inputs = [data_dir / "parcels.geojson", data_dir / "centerlines.geojson"]
-    if not all(p.exists() for p in inputs):
-        raise FileNotFoundError(f"inputs missing in {data_dir}; run rebuild_city_data.py san_mateo")
     parcels = geopandas.read_file(inputs[0])
     lines = citykit.centerlines(inputs[1], "san_mateo")
-    pdf_city.write(build(parcels, lines), data_dir / "StreetSweeping.geojson")
+    citykit.write(build(parcels, lines), data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Validate sweeping and parking data against street signs in Street View.
 
-    python scripts/validate_streetview.py sample CITY LAYER [--n 400] [--seed 1]
+    python scripts/validate_streetview.py sample CITY LAYER [--n 200] [--seed 1]
     python scripts/validate_streetview.py capture CITY LAYER [--first 0] [--count 40]
     python scripts/validate_streetview.py zoom IMAGE U0 U1 V0 V1
     python scripts/validate_streetview.py score CITY LAYER
@@ -76,7 +76,7 @@ def _stratum(code, time) -> str:
     w = schedule.time_window(time)
     if w and w[0] < 6 * 60:
         return "night"
-    r = schedule._rule(code)
+    r = schedule.rule(code)
     return "weekly" if r and (r[0] != "weekly" or r[2] is None) else "monthly"
 
 
@@ -534,7 +534,7 @@ def _expected_rules(entries) -> set:
     """{(weekday, week|0, start, end)} of a schedule; week 0 = every week."""
     out = set()
     for code, _desc, time in entries or []:
-        r = schedule._rule(code)
+        r = schedule.rule(code)
         if not r or r[0] != "weekly":
             continue
         w = schedule.time_window(time) or (None, None)
@@ -591,7 +591,7 @@ def _verdict_sweeping(rec, meta, reading, since) -> tuple[str, str]:
     entries = rec["expected"][view]["sweeping"] or []
     exp = _expected_rules(entries)
     undated = [schedule.time_window(t) for c, _, t in entries if c in analysis.UNDATED_CODES]
-    if read and undated and not exp:  # the app gives the hours and sends the driver to the sign
+    if read and undated and not exp:  # the app gives the hours, not the day
         got = {(_minutes(s.get("start")), _minutes(s.get("end")) % 1440) for s in read}
         want = {(w[0], w[1] % 1440) for w in undated if w}
         if got == want:

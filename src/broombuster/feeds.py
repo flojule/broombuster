@@ -216,7 +216,7 @@ def _511_work_zones(now: datetime.datetime):
     return out
 
 
-_CLOSURE_SOURCES = {"bay_area": (_sf_closures, _oakland_closures, _511_work_zones), "chicago": ()}
+_CLOSURE_SOURCES = {"bay_area": (_sf_closures, _oakland_closures, _511_work_zones)}
 
 
 def _safe(src, now: datetime.datetime):
@@ -296,13 +296,12 @@ def refresh(region_key: str, now: datetime.datetime | None = None) -> bool:
 def _refresh_loop(stop: threading.Event) -> None:
     while True:
         ok = True
-        for rk, srcs in _CLOSURE_SOURCES.items():
-            if srcs:
-                try:
-                    ok = refresh(rk) and ok
-                except Exception:
-                    log.exception("closures refresh of %s failed", rk)
-                    ok = False
+        for rk in _CLOSURE_SOURCES:
+            try:
+                ok = refresh(rk) and ok
+            except Exception:
+                log.exception("closures refresh of %s failed", rk)
+                ok = False
         if stop.wait(REFRESH_S if ok else RETRY_S):
             return
 

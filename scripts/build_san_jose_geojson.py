@@ -19,7 +19,6 @@ from pathlib import Path
 import citykit
 import geopandas
 import pandas as pd
-import pdf_city
 import shapely
 
 from broombuster import normalize
@@ -121,7 +120,7 @@ def join(routes: pd.DataFrame, streets: geopandas.GeoDataFrame) -> geopandas.Geo
             continue
         cid = pd.to_numeric(r["CENTERLINEID"], errors="coerce")
         line = st.loc[int(cid)] if pd.notna(cid) and int(cid) in st.index else None
-        rec = {"geometry": r.geometry, "STREET_NAME": pdf_city.street_label(r["ROADNAME"])}
+        rec = {"geometry": r.geometry, "STREET_NAME": citykit.street_label(r["ROADNAME"])}
         rec |= dict.fromkeys(_RANGES)
         if line is not None:
             rec["geometry"] = line.geometry
@@ -155,15 +154,13 @@ def main():
     data_dir = Path(REPO_ROOT) / "data" / "san_jose"
     names = ("residential", "major", "streets")
     paths = [data_dir / f"{n}.geojson" for n in names]
-    if not all(p.exists() for p in paths):
-        raise FileNotFoundError(f"inputs missing in {data_dir}; run rebuild_city_data.py san_jose")
     res, major, streets = (geopandas.read_file(p) for p in paths)
     res["_entry"] = res.apply(residential_entry, axis=1)
     major["_entry"] = major.apply(major_entry, axis=1)
     major["_sides"] = major.apply(side_entries, axis=1)
     print(f"  {len(res)} residential and {len(major)} major-road route rows")
     routes = pd.concat([res, major], ignore_index=True)
-    pdf_city.write(join(routes, streets), data_dir / "StreetSweeping.geojson")
+    citykit.write(join(routes, streets), data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

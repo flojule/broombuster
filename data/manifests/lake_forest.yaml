@@ -1,0 +1,18 @@
+name: "Lake Forest, CA"
+source_updated: "2025-12"
+center: {lat: 33.6485, lon: -117.6831}
+schema: prebuilt
+bbox: [33.606, -117.722, 33.694, -117.62]
+fgb_path: data/lake_forest/StreetSweeping.fgb
+holidays: data/holidays/lake_forest.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # CR&R
+source:
+  local_path: data/lake_forest/StreetSweeping.geojson
+  build: scripts/build_california.py lake_forest
+  arcgis:
+    sweeping.geojson: https://services.arcgis.com/ZNy8hnJqYHIKCiV1/arcgis/rest/services/Street_Sweeping_Public_View_Layer/FeatureServer/0
+  files:   # Orange County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06059_edges.zip
+  notes: |
+    Lines with day, weeks and hours; a line without weeks is swept weekly (city page).
+    Rules: https://lakeforestca.gov/departments/public_works/maintenance/street_sweeping.php

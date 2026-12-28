@@ -17,7 +17,6 @@ from pathlib import Path
 import citykit
 import geopandas
 import pandas as pd
-import pdf_city
 
 from broombuster import normalize
 from broombuster.config import REPO_ROOT
@@ -56,18 +55,16 @@ def points(parcels: pd.DataFrame) -> pd.DataFrame:
 def build(parcels: pd.DataFrame, lines: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
     """Standard-schema rows: county blocks with a schedule on at least one side."""
     out = citykit.address_blocks(lines, points(parcels), side_entry)
-    out["STREET_NAME"] = out["STREET_NAME"].map(pdf_city.street_label)
+    out["STREET_NAME"] = out["STREET_NAME"].map(citykit.street_label)
     return out
 
 
 def main():
     data_dir = Path(REPO_ROOT) / "data" / "millbrae"
     inputs = [data_dir / "parcels.geojson", data_dir / "centerlines.geojson"]
-    if not all(p.exists() for p in inputs):
-        raise FileNotFoundError(f"inputs missing in {data_dir}; run rebuild_city_data.py millbrae")
     parcels = geopandas.read_file(inputs[0])
     lines = citykit.centerlines(inputs[1], "san_mateo")
-    pdf_city.write(build(parcels, lines), data_dir / "StreetSweeping.geojson")
+    citykit.write(build(parcels, lines), data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,18 @@
+name: "Dana Point, CA"
+source_updated: "2024-10"
+center: {lat: 33.4692, lon: -117.6918}
+schema: prebuilt
+bbox: [33.44, -117.732, 33.499, -117.644]
+fgb_path: data/dana_point/StreetSweeping.fgb
+holidays: data/holidays/dana_point.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # CR&R
+source:
+  local_path: data/dana_point/StreetSweeping.geojson
+  build: scripts/build_california.py dana_point
+  arcgis:
+    sweeping.geojson: https://services7.arcgis.com/mRLEu9cKL0xMY05m/arcgis/rest/services/DP_Streetsweep/FeatureServer/0
+  files:   # Orange County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06059_edges.zip
+  notes: |
+    Curb lines with day and hours; "ARTERIAL" gives no hours.
+    Rules: https://www.danapoint.org/City-Government/Public-Works-Engineering/Street-Sweeping

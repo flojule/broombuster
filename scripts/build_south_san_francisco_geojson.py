@@ -6,7 +6,7 @@ Build data/south_san_francisco/StreetSweeping.geojson from the city's sweeping l
 Input:  data/south_san_francisco/schedule.geojson  blocks: sweep day and weeks, posted No Parking
 
 Sweeping itself is not posted (NT); a block with posted No Parking (NoParkDay, NoParkTime)
-takes the sign. "Monday-Tuesday" signs give one day per side, sides not on file (POSTED).
+takes the sign. "Monday-Tuesday" signs give one day per side, sides not on file: both days.
 """
 
 from pathlib import Path
@@ -14,7 +14,6 @@ from pathlib import Path
 import citykit
 import geopandas
 import pandas as pd
-import pdf_city
 
 from broombuster import normalize
 from broombuster.config import REPO_ROOT
@@ -25,8 +24,7 @@ def entry(row) -> tuple:
     sign, hours = normalize.clean_text(row["NoParkDay"]), row["NoParkTime"]
     if sign:
         if "-" in sign:
-            days = " on one side, ".join(d.strip()[:3] for d in sign.split("-"))
-            return citykit.UNKNOWN, f"{days} on the other", citykit.time_text(hours)
+            return citykit.side_entry(sign.replace("-", " & "), hours)  # one day per side
         if sign.upper() == "EVERYDAY":
             return "E", "Every day", citykit.time_text(hours)
         return citykit.side_entry(sign, hours)
@@ -45,7 +43,7 @@ def build(src: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
         code, desc, time = entry(r)
         if not code:
             continue
-        rec = {"geometry": r.geometry, "STREET_NAME": pdf_city.street_label(r["FULL_NAME"])}
+        rec = {"geometry": r.geometry, "STREET_NAME": citykit.street_label(r["FULL_NAME"])}
         for col, s in zip(
             ("L_F_ADD", "L_T_ADD", "R_F_ADD", "R_T_ADD"),
             ("FR_ADD_L", "TO_ADD_L", "FR_ADD_R", "TO_ADD_R"),
@@ -62,9 +60,7 @@ def build(src: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
 def main():
     data_dir = Path(REPO_ROOT) / "data" / "south_san_francisco"
     src = data_dir / "schedule.geojson"
-    if not src.exists():
-        raise FileNotFoundError(f"{src} missing; run rebuild_city_data.py south_san_francisco")
-    pdf_city.write(build(geopandas.read_file(src)), data_dir / "StreetSweeping.geojson")
+    citykit.write(build(geopandas.read_file(src)), data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

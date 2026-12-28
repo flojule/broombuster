@@ -1,0 +1,20 @@
+name: "Riverside, CA"
+source_updated: "2026-09"
+center: {lat: 33.9367, lon: -117.3927}
+schema: prebuilt
+bbox: [33.871, -117.525, 34.021, -117.277]
+fgb_path: data/riverside/StreetSweeping.fgb
+holidays: data/holidays/riverside.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # City of Riverside Public Works; Athens Services on some routes
+source:
+  local_path: data/riverside/StreetSweeping.geojson
+  build: scripts/build_california.py riverside
+  arcgis:
+    zones.geojson: https://services.arcgis.com/Fu2oOWg1Aw7azh41/arcgis/rest/services/Street_Sweeping_Zones/FeatureServer/0
+  files:   # Riverside County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06065_edges.zip
+  notes: |
+    Zones with a weekday and a route number: odd routes 1st & 3rd weeks, even ones 2nd & 4th, as on the city's map
+    (https://riversideca.gov/publicworks/sites/riversideca.gov.publicworks/files/Street%20Sweeping%20Schedule.pdf).
+    A / P routes: 7:30-11:30 AM / 11:30 AM-3:30 PM (city page).
+    Rules: https://riversideca.gov/publicworks/streets/street-sweeping/street-sweeping-calendar

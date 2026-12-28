@@ -101,7 +101,7 @@ def _address(loc: Located, lat: float, lon: float, *, network: bool) -> tuple[st
 
     Zones read "Zone: <name>, <city>"; streets get a Nominatim house number when
     it matches the resolved street. network=False uses cached house numbers only,
-    and `pending` says whether GET /address could still add one.
+    and `pending` says whether GET /api/address could still add one.
     """
     resolved = loc.resolved
     if resolved is None or not resolved.label:

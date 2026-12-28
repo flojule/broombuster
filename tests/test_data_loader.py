@@ -101,10 +101,11 @@ def test_chicago_dates_cover_this_season():
     assert today.year in years, f"Chicago sweep dates end in {max(years)}: rebuild the data"
 
 
-def test_region_frames_tag_each_city(bay_area_gdf, socal_gdf, chicago_gdf):
+def test_region_frames_tag_each_city(bay_area_gdf, socal_gdf, central_ca_gdf, chicago_gdf):
     for gdf, region in (
         (bay_area_gdf, "bay_area"),
         (socal_gdf, "socal"),
+        (central_ca_gdf, "central_ca"),
         (chicago_gdf, "chicago"),
     ):
         _assert_schema(gdf, region)

@@ -1,10 +1,9 @@
-"""Shared steps of the city build scripts (scripts/build_*_geojson.py): schedule text to
-sweep codes, county centerlines in the standard columns, zones laid onto blocks, and the
-side entries the standard schema stores.
+"""Shared steps of the city build scripts (scripts/build_*.py): schedule text to sweep codes,
+street names, county centerlines in the standard columns, zones laid onto blocks, the side
+entries the standard schema stores, and writing the GeoJSON data_loader.build_city_fgb reads.
 
 Codes: data/README.md. A side nobody is ticketed on gets COURTESY ("NT") with the
-schedule in words; a side whose schedule the source does not give gets UNKNOWN
-("POSTED": the driver reads the sign).
+schedule in words; a side whose day the source does not give gets UNKNOWN ("POSTED").
 """
 
 from __future__ import annotations
@@ -12,16 +11,19 @@ from __future__ import annotations
 import datetime
 import re
 import zoneinfo
+from collections.abc import Iterable, Iterator
+from pathlib import Path
 
 import geopandas
 import pandas as pd
-import pdf_city
+import pdfplumber
 
 from broombuster import normalize, schedule
 
+UTM = "EPSG:26910"  # UTM 10N, the Bay Area
 COURTESY = "NT"  # swept, nobody ticketed: the description is shown, never urgent
-UNKNOWN = "POSTED"  # analysis.UNDATED_CODES: the day only the posted sign gives
-UNKNOWN_DESC = "Schedule not published: check the posted sign"
+UNKNOWN = "POSTED"  # analysis.UNDATED_CODES: no source gives the day
+UNKNOWN_DESC = "Day not published"
 
 _DAY_WORDS = (
     ("SU", r"sun(?:day)?s?"),
@@ -85,7 +87,8 @@ def time_text(raw) -> str | None:
 
 def side_entry(text, time=None, *, enforced=True) -> tuple[str | None, str | None, str | None]:
     """(code, desc, time) of one side from schedule words; (None, None, None) when not
-    swept. An unreadable schedule is UNKNOWN; an unenforced one is COURTESY."""
+    swept. An unreadable schedule is UNKNOWN; one every other week counts every week; an
+    unenforced one is COURTESY."""
     if not normalize.clean_text(text):
         return None, None, None
     hit = code_from_text(text)
@@ -93,6 +96,8 @@ def side_entry(text, time=None, *, enforced=True) -> tuple[str | None, str | Non
     if not enforced:
         words = hit[1] if hit else normalize.clean_text(text)
         return COURTESY, f"{words}{f', {t}' if t else ''}, no tickets", None
+    if hit is None and _ALT_RE.search(text) and (days := code_from_text(_ALT_RE.sub(" ", text))):
+        return days[0], f"{days[1]} (every other week, which is not published)", t
     if hit is None:
         return UNKNOWN, UNKNOWN_DESC, t
     return hit[0], hit[1], t
@@ -119,6 +124,13 @@ def month_dates(text, year: int, month: int) -> list[datetime.date]:
                 out.append(day)
             day += datetime.timedelta(1)
     return sorted(out)
+
+
+def month_by_month(words, years=None) -> list[datetime.date]:
+    """month_dates of words(year, month) over the months of `years` (default sweep_years); a
+    month without words has none."""
+    months = [(y, m) for y in years or sweep_years() for m in range(1, 13)]
+    return [d for y, m in months if (w := words(y, m)) for d in month_dates(w, y, m)]
 
 
 def cycle_dates(first: datetime.date, weeks: int, years) -> list[datetime.date]:
@@ -148,7 +160,6 @@ def dates_code(days, off=frozenset()) -> str:
     return "DATES:" + ",".join(d.isoformat() for d in sorted(out))
 
 
-_CODE_RE = re.compile(r"^((?:TH|SU|M|T|W|F|S)+)(E|[1-5]+)$")
 _NOTE_RE = re.compile(r"\s*\(([^)]*)\)")
 
 
@@ -162,22 +173,21 @@ def courtesy_entry(texts, note=None) -> tuple[str | None, str | None, None]:
         found = _NOTE_RE.search(text)
         bare = code_from_text(_NOTE_RE.sub("", text)) if found else None
         hit = code_from_text(text)
-        m = _CODE_RE.match(hit[0]) if hit else None
         if bare:
             kept.append(f"{bare[1]} ({found[1].strip()})")
-        elif m:
-            ords = set(range(1, 6)) if m[2] == "E" else {int(d) for d in m[2]}
-            for day in re.findall(r"TH|SU|M|T|W|F|S", m[1]):
-                weeks.setdefault(day, set()).update(ords)
+        elif hit:
+            _, days, ords = schedule.rule(hit[0])
+            for day in days:
+                weeks.setdefault(day, set()).update(ords or range(1, 6))
         else:
             kept.append(normalize.clean_text(text))
-    groups: dict[frozenset, list[str]] = {}
-    for day in sorted(weeks, key=_ORDER.index):
+    groups: dict[frozenset, list[int]] = {}
+    for day in sorted(weeks):
         ords = weeks[day] if not weeks[day] >= {1, 2, 3, 4} else {1, 2, 3, 4, 5}
         groups.setdefault(frozenset(ords), []).append(day)
     parts = []
     for ords, days in groups.items():
-        dayword = ", ".join(normalize.WEEKDAYS[_ORDER.index(d)] for d in days)
+        dayword = ", ".join(normalize.WEEKDAYS[d] for d in days)
         if len(ords) == 5:
             parts.append(f"Every {dayword}")
         else:
@@ -206,10 +216,9 @@ COUNTY_CENTERLINES = {
         "name": "FullName",
         "ranges": ("FromLeft", "ToLeft", "FromRight", "ToRight"),
     },
-    # Census TIGER/Line EDGES (public domain), in the manifest's source.files; the county's
-    # own CCC_Streets layer derives from licensed TomTom Dynamap data.
-    "contra_costa": {
-        "url": "https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06013_edges.zip",
+    # Census TIGER/Line EDGES (public domain), one zip per county, in the manifest's source.files.
+    "tiger": {
+        "url": "https://www2.census.gov/geo/tiger/TIGER2026/EDGES",
         "read_where": "MTFCC IN ('S1200', 'S1400', 'S1730')",  # streets, no freeways or paths
         "name": "FULLNAME",
         "ranges": ("LFROMADD", "LTOADD", "RFROMADD", "RTOADD"),
@@ -239,11 +248,11 @@ COUNTY_CENTERLINES = {
 }
 
 
-def centerlines(path, county: str) -> geopandas.GeoDataFrame:
+def centerlines(path, county: str, bbox=None) -> geopandas.GeoDataFrame:
     """A county centerline file as standard_lines plus STREET_KEY; lines without a name are
-    dropped."""
+    dropped; `bbox` (EPSG:4326) reads a part."""
     spec = COUNTY_CENTERLINES[county]
-    raw = geopandas.read_file(path, where=spec.get("read_where"))
+    raw = geopandas.read_file(path, where=spec.get("read_where"), bbox=bbox)
     out = standard_lines(raw, raw[spec["name"]], spec["ranges"])
     out["STREET_KEY"] = out["STREET_NAME"].map(normalize.street_name)
     return out[(out["STREET_NAME"] != "") & out.geometry.notna()].reset_index(drop=True)
@@ -281,9 +290,8 @@ def zones_to_blocks(
 ) -> geopandas.GeoDataFrame:
     """Each line with the columns of the zone holding most of its length (at least
     min_share of it); lines in no zone are dropped. Both EPSG:4326."""
-    utm = "EPSG:26910"
-    ln = lines.to_crs(utm).reset_index(drop=True)
-    zn = zones.to_crs(utm).reset_index(drop=True)
+    ln = lines.to_crs(UTM).reset_index(drop=True)
+    zn = zones.to_crs(UTM).reset_index(drop=True)
     zn["geometry"] = zn.geometry.make_valid()
     ln["_line"] = ln.index
     ln["_len"] = ln.geometry.length
@@ -304,7 +312,7 @@ def routes_to_blocks(
 ) -> geopandas.GeoDataFrame:
     """zones_to_blocks for route lines: each line with the columns of the route it runs
     along (at least min_share of its length within width_m of the route)."""
-    utm = routes.to_crs("EPSG:26910")
+    utm = routes.to_crs(UTM)
     zones = utm.set_geometry(utm.geometry.buffer(width_m)).to_crs("EPSG:4326")
     return zones_to_blocks(lines, zones, min_share)
 
@@ -336,7 +344,7 @@ def street_key(name: str) -> str:
     """A looser STREET_KEY for joining a city's names to county ones: abbreviations
     expanded, type dropped, ordinals and SAINT unified, no spaces or punctuation
     ("SAINT ANDREWS ST" and "St. Andrews Street" -> "STANDREWS")."""
-    toks = normalize.street_name(pdf_city.street_label(str(name))).split()
+    toks = normalize.street_name(street_label(str(name))).split()
     if len(toks) > 1 and toks[-1] in ("TE", "TERRACE"):
         toks = toks[:-1]
     return re.sub(r"[^A-Z0-9]", "", "".join(_KEY_WORDS.get(t, t) for t in toks))
@@ -350,9 +358,8 @@ def blocks_along(
 ) -> list[tuple]:
     """(line index, route index) pairs where the route runs along the line: within near_m
     of at least min_share of its length (a crossing street covers a few meters only)."""
-    utm = "EPSG:26910"
-    ln = lines.to_crs(utm).geometry
-    buf = routes.to_crs(utm).geometry.buffer(near_m)
+    ln = lines.to_crs(UTM).geometry
+    buf = routes.to_crs(UTM).geometry.buffer(near_m)
     near = geopandas.sjoin(
         geopandas.GeoDataFrame(geometry=ln), geopandas.GeoDataFrame(geometry=buf)
     )
@@ -374,9 +381,7 @@ def lines_along(
     within buffer_m of it), with the segment's columns and `_src`, its index in `lines`.
     With `name` (the segments' street-name column) only where both names share their first
     word after a direction ("N PARK VICTORIA DR" and "PARK VICTORIA DR"). Both EPSG:4326."""
-    zones = segs.to_crs("EPSG:26910")
-    zones["geometry"] = zones.geometry.buffer(buffer_m)
-    out = zones_to_blocks(lines.assign(_src=lines.index), zones.to_crs("EPSG:4326"), min_share)
+    out = routes_to_blocks(lines.assign(_src=lines.index), segs, buffer_m, min_share)
     if name:
         out = out[out[name].map(_first_word) == out["STREET_NAME"].map(_first_word)]
     return out.reset_index(drop=True)
@@ -491,3 +496,31 @@ def parity_sides(row) -> dict[str, str]:
         if nums and len({n % 2 for n in nums}) == 1:
             out[side] = "EVEN" if nums[0] % 2 == 0 else "ODD"
     return out
+
+
+# City GIS street-type abbreviations -> the usual ones (last word of a name).
+_TYPE_FIX = {"AV": "AVE", "WY": "WAY", "PW": "PKWY", "LA": "LN", "BL": "BLVD", "TR": "TER"}
+_TYPE_FIX |= {"CR": "CRES", "CS": "CRES", "CI": "CIR"}
+
+
+def street_label(name: str) -> str:
+    """Upper-case name with its type abbreviation normalized: "DWIGHT WY" -> "DWIGHT WAY"."""
+    toks = name.upper().split()
+    if len(toks) > 1:
+        toks[-1] = _TYPE_FIX.get(toks[-1], toks[-1])
+    return " ".join(toks)
+
+
+def pdf_lines(paths: Iterable[Path]) -> Iterator[str]:
+    """Every stripped text line of every page of the given PDFs."""
+    for path in paths:
+        with pdfplumber.open(path) as pdf:
+            for page in pdf.pages:
+                for line in (page.extract_text() or "").splitlines():
+                    yield line.strip()
+
+
+def write(gdf: geopandas.GeoDataFrame, path: Path) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    gdf.to_file(path, driver="GeoJSON")
+    print(f"  {len(gdf)} segments → {path}")

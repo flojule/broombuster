@@ -1,0 +1,18 @@
+name: "Visalia, CA"
+source_updated: "2025-08"
+center: {lat: 36.3291, lon: -119.3081}
+schema: prebuilt
+bbox: [36.268, -119.416, 36.372, -119.232]
+fgb_path: data/visalia/StreetSweeping.fgb
+holidays: data/holidays/visalia.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # City of Visalia Solid Waste
+source:
+  local_path: data/visalia/StreetSweeping.geojson
+  build: scripts/build_california.py visalia
+  arcgis:
+    zones.geojson: https://services7.arcgis.com/q3SI94vj8qWDxwBr/arcgis/rest/services/Public_Street_Sweeping_Routes/FeatureServer/0
+  files:   # Tulare County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06107_edges.zip
+  notes: |
+    Zones, one weekday a month; hours not published. Tickets only where posted; which streets is not published.
+    Rules: https://www.visalia.gov/547/Trash-and-Street-Sweeping-Schedule

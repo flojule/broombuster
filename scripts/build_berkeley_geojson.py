@@ -25,7 +25,6 @@ from pathlib import Path
 
 import citykit
 import geopandas
-import pdf_city
 import rebuild_city_data
 
 from broombuster.config import REPO_ROOT
@@ -89,7 +88,7 @@ def rows_from(lines) -> list[dict]:
         _, street, side, lo, hi, nth, day, ampm = m.groups()
         lo, hi = sorted((int(lo), int(hi or lo)))
         day = day.capitalize()
-        code = pdf_city.WEEKDAY_TOKEN[day] + nth[0]
+        code, _ = citykit.code_from_text(f"{nth} {day}")
         name, kind = name_type(street)
         out.append(
             {
@@ -203,7 +202,7 @@ def join(rows: list[dict], lines: geopandas.GeoDataFrame) -> geopandas.GeoDataFr
             continue
         rec = {
             "geometry": c.geometry,
-            "STREET_NAME": pdf_city.street_label(name),
+            "STREET_NAME": citykit.street_label(name),
             "L_F_ADD": float(c.F_ADDL or 0) or None,
             "L_T_ADD": float(c.T_ADDL or 0) or None,
             "R_F_ADD": float(c.F_ADDR or 0) or None,
@@ -254,7 +253,7 @@ def join(rows: list[dict], lines: geopandas.GeoDataFrame) -> geopandas.GeoDataFr
                 continue
             rec[f"DAY_{col}"], rec[f"DESC_{col}"], rec[f"TIME_{col}"] = entry
         out.append(rec)
-    print(f"  {unknown} enforced sides with no PDF row: {citykit.UNKNOWN} (check the sign)")
+    print(f"  {unknown} enforced sides with no PDF row: {citykit.UNKNOWN}")
     print(f"  {len(seen - used)} PDF rows only on opted-out blocks")
     print(f"  {len(touched - seen)} PDF rows outranked by a narrower or longer row")
     unmatched = [r for r in rows if id(r) not in touched]
@@ -269,15 +268,10 @@ def main():
     data_dir = Path(REPO_ROOT) / "data" / "berkeley"
     pdfs = rebuild_city_data.input_files("berkeley")  # the manifest's PDFs, not every *.pdf here
     centerlines = data_dir / "centerlines.geojson"
-    missing = [p.name for p in [*pdfs, centerlines] if not p.exists()]
-    if not pdfs or missing:
-        raise FileNotFoundError(
-            f"missing {missing or 'source.files'}; run rebuild_city_data.py berkeley"
-        )
-    rows = rows_from(pdf_city.pdf_lines(pdfs))
+    rows = rows_from(citykit.pdf_lines(pdfs))
     print(f"  {len(rows)} rows parsed from {len(pdfs)} PDF(s)")
     gdf = join(rows, geopandas.read_file(centerlines))
-    pdf_city.write(gdf, data_dir / "StreetSweeping.geojson")
+    citykit.write(gdf, data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

@@ -133,13 +133,13 @@
 {"case":{"id":"c158","kind":"verdict","now":{"y":2026,"m":9,"d":30,"min":540},"sched":"[{\"code\":\"TH1\",\"time\":\"\",\"side\":\"even\"}]"},"expect":{"urgency":"tomorrow"}},
 {"case":{"id":"c159","kind":"verdict","now":{"y":2026,"m":9,"d":30,"min":540},"sched":"[{\"code\":\"MS\",\"time\":\"\",\"side\":\"even\"}]"},"expect":{"urgency":"safe"}},
 {"case":{"id":"c201","kind":"side","now":{"y":2026,"m":6,"d":7,"min":720},"entries":[{"code":"M","desc":"","time":"8AM-10AM"},{"code":"F","desc":"","time":"8AM-10AM"},{"code":"T","desc":"","time":"1PM-3PM"},{"code":"TH","desc":"","time":"1PM-3PM"},{"code":"T24","desc":"","time":"6AM-7AM"}]},"expect":{"lines":["Mon, Fri \u00b7 8AM\u201310AM","Tue, Thu \u00b7 1PM\u20133PM","Tue 2nd & 4th \u00b7 6AM\u20137AM"]}},
-{"case":{"id":"c202","kind":"verdict","sched":"[{\"code\": \"POSTED\", \"time\": \"\", \"side\": \"even\"}]","now":{"y":2026,"m":11,"d":16,"min":540}},"expect":{"urgency":"check"}},
-{"case":{"id":"c203","kind":"verdict","sched":"[{\"code\": \"DATES:2025-04-01\", \"time\": \"8AM-10AM\", \"side\": \"even\"}]","now":{"y":2026,"m":11,"d":16,"min":540}},"expect":{"urgency":"check"}},
+{"case":{"id":"c202","kind":"verdict","sched":"[{\"code\": \"POSTED\", \"time\": \"\", \"side\": \"even\"}]","now":{"y":2026,"m":11,"d":16,"min":540}},"expect":{"urgency":"nodata"}},
+{"case":{"id":"c203","kind":"verdict","sched":"[{\"code\": \"DATES:2025-04-01\", \"time\": \"8AM-10AM\", \"side\": \"even\"}]","now":{"y":2026,"m":11,"d":16,"min":540}},"expect":{"urgency":"nodata"}},
 {"case":{"id":"c204","kind":"verdict","sched":"[{\"code\": \"POSTED\", \"time\": \"\", \"side\": \"even\"}, {\"code\": \"ME\", \"time\": \"8AM-10AM\", \"side\": \"even\"}]","now":{"y":2026,"m":11,"d":16,"min":540}},"expect":{"urgency":"today"}},
 {"case":{"id":"c205","kind":"verdict","sched":"[{\"code\": \"POSTED\", \"time\": \"\", \"side\": \"even\"}, {\"code\": \"TE\", \"time\": \"8AM-10AM\", \"side\": \"even\"}]","now":{"y":2026,"m":11,"d":16,"min":540}},"expect":{"urgency":"tomorrow"}},
 {"case":{"id":"c206","kind":"deadline","sched":"[{\"code\": \"TE\", \"time\": \"12AM-2AM\", \"side\": \"even\"}]","now":{"y":2026,"m":11,"d":16,"min":1200}},"expect":{"deadline":{"state":"by","at":"midnight"}}},
 {"case":{"id":"c207","kind":"deadline","sched":"[{\"code\": \"TE\", \"time\": \"8AM-10AM\", \"side\": \"even\"}]","now":{"y":2026,"m":11,"d":16,"min":540}},"expect":{"deadline":{"state":"tomorrow","at":"8AM"}}},
 {"case":{"id":"c208","kind":"deadline","sched":"[{\"code\": \"TE\", \"time\": \"\", \"side\": \"even\"}]","now":{"y":2026,"m":11,"d":16,"min":720}},"expect":{"deadline":{"state":"tomorrow","at":null}}},
 {"case":{"id":"c209","kind":"verdict","sched":"[{\"code\": \"DATES:2026-04-07,2026-11-10\", \"time\": \"\", \"side\": \"even\"}]","now":{"y":2027,"m":2,"d":1,"min":600}},"expect":{"urgency":"safe"}},
-{"case":{"id":"c210","kind":"verdict","sched":"[{\"code\": \"DATES:2026-04-07,2026-11-10\", \"time\": \"\", \"side\": \"even\"}]","now":{"y":2027,"m":4,"d":7,"min":600}},"expect":{"urgency":"check"}}
+{"case":{"id":"c210","kind":"verdict","sched":"[{\"code\": \"DATES:2026-04-07,2026-11-10\", \"time\": \"\", \"side\": \"even\"}]","now":{"y":2027,"m":4,"d":7,"min":600}},"expect":{"urgency":"nodata"}}
 ]

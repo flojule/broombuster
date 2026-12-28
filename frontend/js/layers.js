@@ -73,7 +73,7 @@ function _nearestMarker(fs, p) {
 }
 // The marker within 14 px of a tap, as [lon, lat], else null.
 function markerTapped(p) { return _nearestMarker(queryNear(p, 14, _markerLayerIds()), p)?.geometry.coordinates || null; }
-// The marker at the target as a card rule ({theme, label, rule, city, color}), or none.
+// The marker at the target as a card rule ({theme, label, rule, color}), or none.
 function overlayMarkersAtTarget() {
   if (!map) return [];
   const hits = targetHits(), f = _nearestMarker(hits.box, hits.p);
@@ -178,10 +178,10 @@ function syncOverlays() {
 
 // The legend folds under its own row (remembered).
 let _legendOpen = _read('bb_legend') !== '0';
-// The street colors as the map draws them: swatch thickness as the map's, Check sign dashed.
+// The street colors as the map draws them: swatch thickness as the map's.
 function _legendHTML() {
-  const items = [['today', 'Today', 3], ['tomorrow', 'Tomorrow', 2], ['safe', 'Clear', 1], ['check', 'Check sign', 1], ['none', 'No sweeping', 0]]
-    .map(([u, name, w]) => `<li><i class="lg lg-${w} lg-${u}"></i>${name}</li>`).join('');
+  const items = [['today', 3], ['tomorrow', 2], ['safe', 1], ['none', 0]]
+    .map(([u, w]) => `<li><i class="lg lg-${w} lg-${u}"></i>${URGENCY[u].short}</li>`).join('');
   return `<button class="ctx-item lyr-legend-btn" aria-expanded="${_legendOpen}" aria-controls="lyr-legend">`
        + `Legend<svg class="ic lyr-chev" aria-hidden="true"><use href="#i-chevron-right"/></svg></button>`
        + `<div class="lyr-legend" id="lyr-legend"${_legendOpen ? '' : ' hidden'}><b>Streets</b><ul class="legend">${items}</ul>`

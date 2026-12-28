@@ -1,0 +1,40 @@
+# Sweeping: none on the holidays of the city's 2026 calendar (a Saturday one is observed the Friday before,
+# a Sunday one the Monday after); 2027 follows the same rule. Mondays are never swept, so the city's
+# Cesar Chavez Day (Monday, March 30, 2026) is left out.
+# Trash (City of Riverside Public Works; Athens Services on some routes): a holiday moves the rest of the week one day later;
+# read from search excerpts.
+source: https://riversideca.gov/publicworks/streets/street-sweeping/street-sweeping-calendar
+last_verified: 2026-12-28
+holidays:
+  - {date: 2026-01-01, name: New Year's Day, suspends: [sweeping, trash]}
+  - {date: 2026-01-19, name: Martin Luther King Jr. Day, suspends: [sweeping, trash]}
+  - {date: 2026-02-12, name: Lincoln's Birthday, suspends: [trash]}
+  - {date: 2026-02-16, name: Presidents' Day, suspends: [sweeping, trash]}
+  - {date: 2026-03-31, name: Cesar Chavez Day, suspends: [trash]}
+  - {date: 2026-05-25, name: Memorial Day, suspends: [sweeping, trash]}
+  - {date: 2026-06-19, name: Juneteenth, suspends: [sweeping, trash]}
+  - {date: 2026-07-03, name: Independence Day (observed), suspends: [sweeping]}
+  - {date: 2026-07-04, name: Independence Day, suspends: [sweeping, trash]}
+  - {date: 2026-09-07, name: Labor Day, suspends: [sweeping, trash]}
+  - {date: 2026-10-12, name: Columbus Day, suspends: [sweeping, trash]}
+  - {date: 2026-11-11, name: Veterans Day, suspends: [sweeping, trash]}
+  - {date: 2026-11-26, name: Thanksgiving Day, suspends: [sweeping, trash]}
+  - {date: 2026-11-27, name: Day after Thanksgiving, suspends: [sweeping]}
+  - {date: 2026-12-25, name: Christmas Day, suspends: [sweeping, trash]}
+  - {date: 2027-01-01, name: New Year's Day, suspends: [sweeping, trash]}
+  - {date: 2027-01-18, name: Martin Luther King Jr. Day, suspends: [sweeping, trash]}
+  - {date: 2027-02-12, name: Lincoln's Birthday, suspends: [trash]}
+  - {date: 2027-02-15, name: Presidents' Day, suspends: [sweeping, trash]}
+  - {date: 2027-03-31, name: Cesar Chavez Day, suspends: [trash]}
+  - {date: 2027-05-31, name: Memorial Day, suspends: [sweeping, trash]}
+  - {date: 2027-06-18, name: Juneteenth (observed), suspends: [sweeping]}
+  - {date: 2027-06-19, name: Juneteenth, suspends: [sweeping, trash]}
+  - {date: 2027-07-04, name: Independence Day, suspends: [sweeping, trash]}
+  - {date: 2027-07-05, name: Independence Day (observed), suspends: [sweeping]}
+  - {date: 2027-09-06, name: Labor Day, suspends: [sweeping, trash]}
+  - {date: 2027-10-11, name: Columbus Day, suspends: [sweeping, trash]}
+  - {date: 2027-11-11, name: Veterans Day, suspends: [sweeping, trash]}
+  - {date: 2027-11-25, name: Thanksgiving Day, suspends: [sweeping, trash]}
+  - {date: 2027-11-26, name: Day after Thanksgiving, suspends: [sweeping]}
+  - {date: 2027-12-24, name: Christmas Day (observed), suspends: [sweeping]}
+  - {date: 2027-12-25, name: Christmas Day, suspends: [sweeping, trash]}
