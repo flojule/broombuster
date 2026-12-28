@@ -69,7 +69,7 @@ Street View validated ([validation](../docs/validation.md)): Oakland, San Franci
 | Los Angeles (city) | city posted routes (ArcGIS): two days a route, weeks 1 & 3 or 2 & 4, hours | Los Angeles County centerlines (ArcGIS) | every route: `POSTED` (side of each day not given); downtown weekly routes have their days |
 | Long Beach | city sweeping zones (ArcGIS): two days, hours | Los Angeles County centerlines (ArcGIS) | every zone: `POSTED` where two days are given; weekly (assumed) |
 | Burbank | city day zones and commercial hours zones (ArcGIS) | Los Angeles County centerlines (ArcGIS) | every zone: `POSTED` (two days, no side); where the two layers differ, the days of both |
-| Glendale | city sweeping lines (ArcGIS): day, hours | Los Angeles County centerlines (ArcGIS) | every line; weekly (assumed) |
+| Glendale | city sweeping lines (ArcGIS): day, hours | Los Angeles County centerlines (ArcGIS) | every line; weekly (assumed); no day given -> `POSTED` |
 | Santa Monica | city sweeping lines (ArcGIS): day, hours without AM / PM | Los Angeles County centerlines (ArcGIS) | every line; a start of 7 to 12 is read as daytime (assumed), others left to the sign |
 | Lancaster | city residential and arterial lines (ArcGIS): weeks, day, hours | Los Angeles County centerlines (ArcGIS) | every line |
 | Palmdale | city zones with their dates (ArcGIS), read as the 2025 calendar (assumed: the layer names no year) | Los Angeles County centerlines (ArcGIS) | every zone; hours not published |

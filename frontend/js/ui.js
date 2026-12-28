@@ -371,6 +371,17 @@ document.getElementById('btn-zoom-in').addEventListener('click', () => map?.zoom
 document.getElementById('btn-zoom-out').addEventListener('click', () => map?.zoomOut());
 const btnView = document.getElementById('btn-view'), btnNorth = document.getElementById('btn-north');
 
+// ── The covered cities for keyboards and screen readers: a list shown when focused ──
+const _cityJump = document.getElementById('city-jump');
+async function fillCityJump() {
+  const { features } = await (await fetch(document.getElementById('coverage').href)).json();
+  const cities = features.filter(f => f.properties.name).sort((a, b) => a.properties.name.localeCompare(b.properties.name));
+  _cityJump.append(...cities.map(f => new Option(f.properties.name, f.geometry.coordinates.join())));
+}
+_cityJump.addEventListener('change', () => {
+  if (_cityJump.value) map?.flyTo({ center: _cityJump.value.split(',').map(Number), zoom: STREET_READ_ZOOM });
+});
+
 // ── "Not covered" under the target ────────────────────────────────────────────
 const mapHint = document.getElementById('map-hint');
 // No swept street in view once its tiles loaded (a region's circle takes in uncovered towns).

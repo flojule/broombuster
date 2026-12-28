@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 from shapely.geometry import LineString, MultiLineString, box
 
-from broombuster import holidays, normalize, schedule, schemas
+from broombuster import holidays, normalize, resolve, schedule, schemas
 
 pytest.importorskip("pdfplumber")  # the `scripts` extra
 
@@ -797,6 +797,36 @@ def test_la_centerline_entry_fills_only_a_side_without_a_curb_line():
 )
 def test_la_hours_without_am_pm(raw, want):
     assert la_county.hours(raw) == want
+
+
+def test_la_noon_reads_with_and_without_twelve():
+    assert la_county.entry("Every Mon", "10 a.m.-Noon")[2] == "10AM–12PM"
+    assert la_county.entry("Every Mon", "10 AM-12 NOON")[2] == "10AM–12PM"
+
+
+def test_la_same_parity_on_both_sides_keeps_each_side_its_own_day():
+    """Fraser Ave: odd ranges on both sides; the car on the right reads the right side."""
+    lines = _utm_blocks(_at((0, 0), (100, 0)))
+    ranges = {"L_F_ADD": 10301, "L_T_ADD": 10399, "R_F_ADD": 10201, "R_T_ADD": 10299}
+    out = la_county.rows(
+        lines.assign(**ranges), {0: {"L": [("FE", "", None)], "R": [("ME", "", None)]}}
+    )
+    row = out.iloc[0]
+    left, right = (resolve._side_parity(row, side) for side in (True, False))
+    assert (row[f"DAY_{left.upper()}"], row[f"DAY_{right.upper()}"]) == ("FE", "ME")
+
+
+def test_la_blocks_in_zones_with_other_hours_name_them_all():
+    lines = _utm_blocks(_at((0, 0), (100, 0)))
+    zone = {"Day_Short": "Tue", "Weeks": "1 & 3"}
+    ring = box(_X - 10, _Y - 50, _X + 110, _Y + 50)
+    zones = geopandas.GeoDataFrame(
+        [{**zone, "Posted_Time": "8 am - 10 am"}, {**zone, "Posted_Time": "10 am - 12 pm"}],
+        geometry=[ring, ring],
+        crs="EPSG:26911",
+    )
+    out = la_county.los_angeles(lines, lambda name: zones)
+    assert out["DESC_EVEN"][0] == "Tue 10AM–12PM (weeks 1 & 3) or Tue 8AM–10AM (weeks 1 & 3)"
 
 
 def test_la_zone_with_two_days_is_check_the_sign():

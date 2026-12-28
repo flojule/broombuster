@@ -71,7 +71,7 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 | F28 | Zoomed in, each side shall show its sign's days and times as plain text beside its curb. | D |
 | F29 | A curb shall be one color: red Today, amber Tomorrow, else a light color that differs between the two sides; the calendar's bars tell the sides apart by the same hues. | D |
 | F30 | For saved cars and homes, the app shall show weather alerts that change where to park (Red Flag, snow, flood). (Should) | D |
-| F31 | Zoomed out past the streets, the map shall name the covered cities, the ones with the most covered streets first, and shade the area of their covered streets; tapping a name zooms to that city. | D |
+| F31 | Zoomed out past the streets, the map shall name the covered cities, the ones with the most covered streets first, and shade the area of their covered streets; tapping a name, or picking it from a list shown on keyboard or screen-reader focus, zooms to that city. | D |
 
 ## 4. UI/UX rules
 

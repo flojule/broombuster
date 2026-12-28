@@ -205,7 +205,8 @@ function nearestRegion(lat, lon, radius = Infinity) {
   const out = (lo, v, hi) => Math.max(lo - v, 0, v - hi);
   let best = null, bestD = radius ** 2;
   for (const [key, r] of Object.entries(regions)) {
-    for (const [s, w, n, e] of r.boxes || []) {
+    const { lat: y, lon: x } = r.center;
+    for (const [s, w, n, e] of r.boxes || [[y, x, y, x]]) {  // none in a copy stored by an older version
       const d = out(s, lat, n) ** 2 + out(w, lon, e) ** 2;
       if (d < bestD) { bestD = d; best = key; }
     }

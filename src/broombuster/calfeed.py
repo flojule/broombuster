@@ -13,6 +13,12 @@ from broombuster import holidays, normalize, schedule, trash
 from broombuster.cities import REGIONS, city_for_point, region_for_point
 
 DAYS = 365
+
+
+def _city_guess(lat: float, lon: float) -> str:
+    return city_for_point(lat, lon, region_for_point(lat, lon))
+
+
 TRASH_LOOKUPS = 3  # uncached ReCollect lookups per feed; other homes use cached answers
 PRODID = "-//BroomBuster//Sweeping calendar//EN"
 
@@ -134,10 +140,11 @@ def build(
     now: datetime.datetime | None = None,
     *,
     days: int = DAYS,
+    city_of: Callable[[float, float], str] = _city_guess,
 ) -> str:
     """The feed for an account's prefs ({"cars": [...], "homes": [...]}); `locate`
     resolves a car's position like /check. A car's side is the one its owner picked
-    ("side"), else both."""
+    ("side"), else both. `city_of` gives a home's city (default: guessed from the bboxes)."""
     now = now or datetime.datetime.now(datetime.UTC)
     stamp = _utc(now)
     lines = [
@@ -160,7 +167,7 @@ def build(
         desc = f"{sw.where}, {sw.when}" if sw.when else sw.where
         lines += _event(sw.uid, summary, *span, stamp, sw.alarms, desc, sw.address)
 
-    for pk in pickups(prefs, now):
+    for pk in pickups(prefs, now, city_of=city_of):
         lines += _event(
             pk.uid,
             f"{pk.label} · trash day: {', '.join(pk.streams).lower()}",
@@ -263,16 +270,23 @@ class Pickup(NamedTuple):
     address: str
 
 
-def pickups(prefs: dict, now: datetime.datetime, *, lookups: int = TRASH_LOOKUPS):
+def pickups(
+    prefs: dict,
+    now: datetime.datetime,
+    *,
+    lookups: int = TRASH_LOOKUPS,
+    city_of: Callable[[float, float], str] = _city_guess,
+):
     """The trash pickups at an account's homes, by day, in each home's city clock.
-    At most `lookups` uncached ReCollect lookups; other homes use cached answers."""
+    `city_of` gives a home's city. At most `lookups` uncached ReCollect lookups; other
+    homes use cached answers."""
     homes = prefs.get("homes") or []
     for i, home in enumerate(homes):
         region = region_for_point(home["lat"], home["lon"])
         if region is None:
             continue
         tz = ZoneInfo(REGIONS[region]["tz"])
-        city = city_for_point(home["lat"], home["lon"], region)
+        city = city_of(home["lat"], home["lon"])
         today = now.astimezone(tz).date()
         args = (city, home.get("address") or "", today, home.get("collection_day"))
         picks = trash.pickups(*args, network=False)

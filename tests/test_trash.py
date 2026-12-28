@@ -144,3 +144,10 @@ def test_check_home_weekly_city(app_client):
     assert data["city"] == "berkeley" and data["trash_kind"] == "weekly"
     (dates,) = data["pickups"].values()
     assert all(d >= "2026" for d in dates) and len(dates) >= 7
+
+
+def test_home_takes_the_trash_holidays_of_its_street_s_city(app_client):
+    """Palms, Los Angeles, lies in Culver City's bbox; the home is on no Culver City street."""
+    where = {"lat": 34.0195, "lon": -118.41, "region": "socal", "address": "x"}
+    r = app_client.post("/api/check-home", json={**where, "collection_day": 3}).json()
+    assert r["city"] == "los_angeles"

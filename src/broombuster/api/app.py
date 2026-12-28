@@ -52,7 +52,7 @@ async def lifespan(app: FastAPI):
     if auth.check_config():
         auth.init_db()
         push.public_key()  # made now if missing, not in a request
-        stops.append(push.start(_car_spot))
+        stops.append(push.start(_car_spot, city_of=_home_city))
     if config.live_feeds_enabled():
         stops.append(feeds.start_refresh())
     yield
@@ -239,7 +239,7 @@ def check_home(req: CheckHomeRequest):
     region = _region(req.region, req.lat, req.lon)
     address = req.address or gps.reverse_address(req.lat, req.lon) or ""
     today = datetime.now(ZoneInfo(REGIONS[region]["tz"])).date()
-    city = city_for_point(req.lat, req.lon, region)
+    city = _locate(req.lat, req.lon, region).city_key
     return {
         "region": region,
         "city": city,
@@ -303,6 +303,10 @@ def _car_spot(lat: float, lon: float) -> calfeed.CarSpot | None:
     )
 
 
+def _home_city(lat: float, lon: float) -> str:
+    return _locate(lat, lon, None).city_key
+
+
 @api.get("/calendar/{token}.ics")
 def calendar_feed(token: str):
     """An account's calendar subscription (the token from POST /api/me/calendar)."""
@@ -310,7 +314,7 @@ def calendar_feed(token: str):
     if prefs is None:
         raise HTTPException(404, "Unknown or revoked calendar link.")
     return Response(
-        calfeed.build(prefs, _car_spot),
+        calfeed.build(prefs, _car_spot, city_of=_home_city),
         media_type="text/calendar; charset=utf-8",
         headers={"Cache-Control": "private, max-age=900"},
     )

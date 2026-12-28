@@ -48,7 +48,7 @@ def entry(words, time=None, *, enforced=True):
     """citykit.side_entry; hours that do not read, are empty or run past 8 AM the next day
     (typos in the source) are left to the sign."""
     time = re.sub(r"\b([ap])\.m\.", r"\1m", str(time or ""), flags=re.I)
-    time = re.sub(r"\s*NOON", "PM", time, flags=re.I)
+    time = re.sub(r"\b12\s*NOON", "12PM", time, flags=re.I)
     time = re.sub(r"\b(\d+)\.(\d\d)", r"\1:\2", time)
     code, desc, t = citykit.side_entry(words, time, enforced=enforced)
     win = schedule.time_window(t)
@@ -79,6 +79,11 @@ def see_sign(text: str) -> str:
 def day_words(text) -> list[str]:
     """Weekdays named in `text`, in order: "Tuesday/Wednesday" -> ["Tue", "Wed"]."""
     return [_DAYS[d.upper()] for d in re.findall("|".join(_DAYS), str(text), re.I)]
+
+
+def no_day(time=None, words=citykit.UNKNOWN_DESC):
+    """Swept, on a day the source does not give: check the sign."""
+    return citykit.UNKNOWN, words, entry("Every Mon", time)[2]
 
 
 def either(days, time=None, note=""):
@@ -212,6 +217,8 @@ def rows(lines, sides: dict) -> geopandas.GeoDataFrame:
         parity = citykit.parity_sides(rec)
         if len(parity) == 1 or len(set(parity.values())) == 1:
             s, p = next(iter(parity.items()))
+            other = "LR"[s == "L"]  # its own range would contradict its side
+            rec[f"{other}_F_ADD"] = rec[f"{other}_T_ADD"] = None
             parity = {s: p, "LR"[s == "L"]: "ODD" if p == "EVEN" else "EVEN"}
         if not parity:
             parity = {"L": "EVEN", "R": "ODD"}
@@ -263,13 +270,16 @@ def la_county(lines, read):
         freq = str(r["FREQUENCY"] or "").upper()
         time = str(r["TIME"] or "").strip()
         days = day_words(r["SCHEDULE"])
-        if not days or "AS NEEDED" in freq:
-            return either(["Swept as needed"]) if posted and days else _NOT_SWEPT
-        weeks = "2nd & 4th" if "WEEK 2 AND WEEK 4" in freq else "Every"
         if start := re.fullmatch(r"(\d+):\s?00 ([AP]M)", time):
             time = see_sign(f"From {start[1]}{start[2]}")
+        elif "ALL DAY" in time.upper():
+            time = None
         elif not schedule.time_window(citykit.time_text(time)):
-            time = None if "ALL DAY" in time.upper() else HOURS_ON_SIGN
+            time = HOURS_ON_SIGN
+        if not days or "AS NEEDED" in freq:
+            often = {"AS NEEDED": "Swept as needed", "MONTHLY": "Swept monthly, day not published"}
+            return no_day(time, often.get(freq, citykit.UNKNOWN_DESC)) if posted else _NOT_SWEPT
+        weeks = "2nd & 4th" if "WEEK 2 AND WEEK 4" in freq else "Every"
         return entry(f"{weeks} {' & '.join(days)}", time, enforced=posted)
 
     entries = [of(r) for _, r in segs.iterrows()]
@@ -289,21 +299,21 @@ def la_county(lines, read):
 
 def los_angeles(lines, read):
     def of(zones):
-        by_day = {}
+        when: dict = {}  # (hours, weeks) -> days
         for _, z in zones.iterrows():
-            for d in day_words(z["Day_Short"]):
-                by_day.setdefault(d, (z["Posted_Time"], z["Weeks"]))
-        days = sorted(by_day, key=list(_DAYS.values()).index)
-        if all(w == "Weekly" for _, w in by_day.values()):
-            return entry(f"Every {' & '.join(days)}", by_day[days[0]][0])
-        groups = {}
-        for d in days:
-            groups.setdefault(by_day[d], []).append(d)
-        if len(groups) == 1:
-            time, weeks = by_day[days[0]]
+            days = when.setdefault((citykit.time_text(z["Posted_Time"]), z["Weeks"]), set())
+            days.update(day_words(z["Day_Short"]))
+        order = list(_DAYS.values()).index
+        when = {k: sorted(ds, key=order) for k, ds in when.items()}
+        (time, weeks), days = next(iter(when.items()))
+        if len(when) == 1:
+            if weeks == "Weekly":
+                return entry(f"Every {' & '.join(days)}", time)
             return either(days, time, f"weeks {weeks}")
+        each = sorted(when.items(), key=lambda w: (order(w[1][0]), str(w[0])))
         return either([
-            f"{', '.join(ds)} {citykit.time_text(t)} (weeks {w})" for (t, w), ds in groups.items()
+            f"{', '.join(ds)} {t} ({'weekly' if w == 'Weekly' else f'weeks {w}'})"
+            for (t, w), ds in each
         ])  # fmt: skip
 
     return zone_rows(lines, read("routes"), of)
@@ -347,7 +357,9 @@ def glendale(lines, read):
 
     def of(day, t):
         t = re.sub(r"(\d)30(?=[AP]M)", r"\1:30", str(t or "").upper())  # "630AM"
-        return entry(f"Every {day}" if day else None, hours(re.sub(r"^(\d+-\d+)PM$", r"\1", t)))
+        if not day:
+            return no_day(hours(t))
+        return entry(f"Every {day}", hours(re.sub(r"^(\d+-\d+)PM$", r"\1", t)))
 
     return curb_rows(lines, segs, map(of, segs["Day"], segs["Time"]))
 

@@ -52,6 +52,7 @@ function initMap(c) {
     syncView();
     syncCompass();
     attachMapListeners();
+    fillCityJump().catch(e => console.error('[cities]', e));
   });
   map.on('error', (e) => console.error('[MapLibre]', e.error));
 }
