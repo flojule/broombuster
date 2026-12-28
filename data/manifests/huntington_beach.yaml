@@ -1,0 +1,18 @@
+name: "Huntington Beach, CA"
+source_updated: "2026-11"
+center: {lat: 33.6903, lon: -118.0002}
+schema: prebuilt
+bbox: [33.631, -118.08, 33.758, -117.939]
+fgb_path: data/huntington_beach/StreetSweeping.fgb
+holidays: data/holidays/huntington_beach.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # Republic Services
+source:
+  local_path: data/huntington_beach/StreetSweeping.geojson
+  build: scripts/build_california.py huntington_beach
+  arcgis:
+    zones.geojson: https://services2.arcgis.com/KaS5yngHhCOBHXdC/arcgis/rest/services/Street_Sweeping_Schedule/FeatureServer/0
+  files:   # Orange County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06059_edges.zip
+  notes: |
+    Zones with weeks, day and hours.
+    Rules: https://www.huntingtonbeachca.gov/departments/public_works/maintenance.php

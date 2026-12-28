@@ -1,0 +1,18 @@
+name: "Santa Barbara, CA"
+source_updated: "2026-11"
+center: {lat: 34.4237, lon: -119.7171}
+schema: prebuilt
+bbox: [34.395, -119.765, 34.457, -119.639]
+fgb_path: data/santa_barbara/StreetSweeping.fgb
+holidays: data/holidays/santa_barbara.yaml
+trash: {kind: weekly, holiday_rule: next_day}   # MarBorg Industries
+source:
+  local_path: data/santa_barbara/StreetSweeping.geojson
+  build: scripts/build_california.py santa_barbara
+  arcgis:
+    sweeping.geojson: https://services3.arcgis.com/hMpg7vsYb74pEKjX/arcgis/rest/services/Street_Sweeping_2026/FeatureServer/8
+  files:   # Santa Barbara County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06083_edges.zip
+  notes: |
+    Curb lines with the schedule as text.
+    Rules: https://santabarbaraca.gov/StreetSweeping

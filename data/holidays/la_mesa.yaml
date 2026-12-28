@@ -1,0 +1,18 @@
+# Sweeping: the city names no holidays, so none is assumed.
+# Trash (EDCO): a holiday moves the rest of the week one day later.
+# Read from search excerpts of the pages (they refuse automated reading).
+source: https://www.cityoflamesa.gov/221/Street-Sweeping
+last_verified: 2026-12-28
+holidays:
+  - {date: 2026-01-01, name: New Year's Day, suspends: [trash]}
+  - {date: 2026-05-25, name: Memorial Day, suspends: [trash]}
+  - {date: 2026-07-04, name: Independence Day, suspends: [trash]}
+  - {date: 2026-09-07, name: Labor Day, suspends: [trash]}
+  - {date: 2026-11-26, name: Thanksgiving Day, suspends: [trash]}
+  - {date: 2026-12-25, name: Christmas Day, suspends: [trash]}
+  - {date: 2027-01-01, name: New Year's Day, suspends: [trash]}
+  - {date: 2027-05-31, name: Memorial Day, suspends: [trash]}
+  - {date: 2027-07-04, name: Independence Day, suspends: [trash]}
+  - {date: 2027-09-06, name: Labor Day, suspends: [trash]}
+  - {date: 2027-11-25, name: Thanksgiving Day, suspends: [trash]}
+  - {date: 2027-12-25, name: Christmas Day, suspends: [trash]}

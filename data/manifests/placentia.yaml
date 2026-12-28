@@ -1,0 +1,18 @@
+name: "Placentia, CA"
+source_updated: "2026-12"
+center: {lat: 33.8809, lon: -117.8559}
+schema: prebuilt
+bbox: [33.852, -117.887, 33.912, -117.815]
+fgb_path: data/placentia/StreetSweeping.fgb
+holidays: data/holidays/placentia.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # Republic Services
+source:
+  local_path: data/placentia/StreetSweeping.geojson
+  build: scripts/build_california.py placentia
+  arcgis:
+    zones.geojson: https://services1.arcgis.com/3CyDafKD7aN8Dr8M/arcgis/rest/services/StreetSweepingScheduleZones/FeatureServer/0
+  files:   # Orange County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06059_edges.zip
+  notes: |
+    Zones with day and weeks; hours are on the signs.
+    Rules: https://www.placentia.org/854/Street-Sweeping

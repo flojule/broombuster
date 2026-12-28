@@ -1,0 +1,18 @@
+name: "Ventura, CA"
+source_updated: "2026-12"
+center: {lat: 34.2763, lon: -119.2200}
+schema: prebuilt
+bbox: [34.223, -119.368, 34.364, -119.103]
+fgb_path: data/ventura/StreetSweeping.fgb
+holidays: data/holidays/ventura.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # E.J. Harrison & Sons
+source:
+  local_path: data/ventura/StreetSweeping.geojson
+  build: scripts/build_california.py ventura
+  arcgis:
+    sweeping.geojson: https://services.arcgis.com/dBVj4EXO3IdRPOqb/arcgis/rest/services/OpenData_Street_Centerlines/FeatureServer/1
+  files:   # Ventura County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06111_edges.zip
+  notes: |
+    Centerlines with a sweep code, read with the legend of the city map; downtown (DT) and posted areas (PA) give no day.
+    Rules: https://map.cityofventura.net/docs/pw/sweepsched_map.pdf

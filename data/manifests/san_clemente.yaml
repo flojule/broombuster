@@ -1,0 +1,18 @@
+name: "San Clemente, CA"
+source_updated: "2025-11"
+center: {lat: 33.4333, lon: -117.6166}
+schema: prebuilt
+bbox: [33.389, -117.69, 33.514, -117.548]
+fgb_path: data/san_clemente/StreetSweeping.fgb
+holidays: data/holidays/san_clemente.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # CR&R
+source:
+  local_path: data/san_clemente/StreetSweeping.geojson
+  build: scripts/build_california.py san_clemente
+  arcgis:
+    sweeping.geojson: https://services3.arcgis.com/x68DaqVkReQwi0Vd/arcgis/rest/services/SC_Street_Sweeping_Notification_Map_2026_WFL1/FeatureServer/13
+  files:   # Orange County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06059_edges.zip
+  notes: |
+    Centerlines with the schedule as text.
+    Rules: https://san-clemente.org/i-am-a-/resident/street-repairs-sweeping

@@ -1,0 +1,18 @@
+name: "Chino, CA"
+source_updated: "2026-04"
+center: {lat: 34.0141, lon: -117.6738}
+schema: prebuilt
+bbox: [33.951, -117.737, 34.05, -117.61]
+fgb_path: data/chino/StreetSweeping.fgb
+holidays: data/holidays/chino.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # WM (Waste Management)
+source:
+  local_path: data/chino/StreetSweeping.geojson
+  build: scripts/build_california.py chino
+  arcgis:
+    zones.geojson: https://services2.arcgis.com/6f07Mm2LapX6mneF/arcgis/rest/services/StreetSweeping/FeatureServer/10
+  files:   # San Bernardino County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06071_edges.zip
+  notes: |
+    Zones with day and weeks; hours are on the signs.
+    Rules: https://www.cityofchino.org/1692/Street-Sweeping

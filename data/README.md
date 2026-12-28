@@ -86,9 +86,43 @@ Street View validated ([validation](../docs/validation.md)): Oakland, San Franci
 | Covina | city zones (ArcGIS): two days, every other week | Los Angeles County centerlines (ArcGIS) | every zone, every week, both days on both sides (which weeks is only in a yearly calendar) |
 | Monrovia | city street lines (ArcGIS, 2015), with the two days per area the city now names | Los Angeles County centerlines (ArcGIS) | every line, both days on both sides; hours not published |
 | El Segundo | city street lines (ArcGIS, 2021): day, hours | Los Angeles County centerlines (ArcGIS) | every line (enforcement not confirmed) |
+| Anaheim | city zones (ArcGIS): day, AM or PM; hours from the city page | Orange County TIGER/Line EDGES | every zone; weekly |
+| Irvine | city centerlines (ArcGIS): day sweeps and contractor night sweeps | Orange County TIGER/Line EDGES | every line; few streets appear posted, which ones is not published |
+| Huntington Beach | city zones (ArcGIS): weeks, day, hours | Orange County TIGER/Line EDGES | every zone |
+| Orange | city zones (ArcGIS): day | Orange County TIGER/Line EDGES | every zone; weekly (assumed); hours not published |
+| Lake Forest | city centerlines (ArcGIS): weeks, day, hours | Orange County TIGER/Line EDGES | every line; no weeks given: weekly |
+| Buena Park | city zones, noon–3 PM streets and arterials (ArcGIS) | Orange County TIGER/Line EDGES | every zone; arterials follow their own signs -> `POSTED`; private and unposted streets left out |
+| San Clemente | city centerlines (ArcGIS): schedule text | Orange County TIGER/Line EDGES | every line with a schedule |
+| La Habra | city zones (ArcGIS): day, AM or PM; "Alternate Days" zones take the days of the city's signs in them | Orange County TIGER/Line EDGES | every zone, every sign day on both sides |
+| Placentia | city zones (ArcGIS): day, weeks | Orange County TIGER/Line EDGES | every zone; hours not published |
+| Rancho Santa Margarita | city posted streets (ArcGIS): weeks, day, hours | Orange County TIGER/Line EDGES | every line |
+| Brea | city zones (ArcGIS): weeks, day, hours | Orange County TIGER/Line EDGES | every zone |
+| Dana Point | city curb lines (ArcGIS): day, hours | Orange County TIGER/Line EDGES | every line; `ARTERIAL` without hours; no word on which are ticketed (assumed all) |
+| Riverside | city zones (ArcGIS): day; A / P routes read as the two windows of the city page | Riverside County TIGER/Line EDGES | every zone, every week (1st & 3rd or 2nd & 4th is not in the layer) |
+| Moreno Valley | city zones and calendar table (ArcGIS), dates to the end of 2027 | Riverside County TIGER/Line EDGES | every zone; hours not published |
+| Corona | city areas (ArcGIS), every other week | Riverside County TIGER/Line EDGES | every area, every week (the published dates ended in September 2026) |
+| Menifee | city centerlines (ArcGIS): weeks, day; the city counts full weeks (read as Monday to Friday) | Riverside County TIGER/Line EDGES | every line with a day; hours not published |
+| Eastvale | city zones (ArcGIS): weeks, day, hours | Riverside County TIGER/Line EDGES | zones with a day |
+| San Jacinto | city zones (ArcGIS): weeks, day; hours from the city code | Riverside County TIGER/Line EDGES | every zone |
+| San Bernardino | city zones (ArcGIS, 2024): weeks, day | San Bernardino County TIGER/Line EDGES | every zone; the code allows tickets, practice not confirmed; hours not published |
+| Ontario | city sign inventory (ArcGIS): day, AM or PM; the direction a sign faces gives its side | San Bernardino County TIGER/Line EDGES | signed block sides; weekly (assumed) |
+| Chino | city zones (ArcGIS): weeks, day | San Bernardino County TIGER/Line EDGES | every zone; hours not published |
+| San Diego | city open data: schedule text per block, with sides, hours, odd or even months | same dataset | `posted = P`; others NT |
+| Chula Vista | city zones (ArcGIS): every other month; hours from the city page | San Diego County TIGER/Line EDGES | every zone; tickets need posted signs, not mapped by the city |
+| Carlsbad | city centerlines (ArcGIS, 2020): weeks, day, posted hours | San Diego County TIGER/Line EDGES | `HASSWEEPPA = YES`; others NT |
+| Vista | city zones (ArcGIS): weeks, day, hours | San Diego County TIGER/Line EDGES | every zone |
+| San Marcos | city centerlines (ArcGIS): weeks, day | San Diego County TIGER/Line EDGES | "Posted" lines; others NT |
+| La Mesa | city posted areas (ArcGIS): weeks, day, hours, side; other areas | San Diego County TIGER/Line EDGES | posted areas; others NT |
+| Oxnard | city curb lines (ArcGIS): weeks, day, hours | Ventura County TIGER/Line EDGES | every line with a day |
+| Ventura | city centerlines (ArcGIS): sweep code, read with the city map's legend | Ventura County TIGER/Line EDGES | every coded line; downtown and "posted area" codes -> `POSTED`; private and unswept left out; hours not published |
+| Santa Barbara | city curb lines (ArcGIS): schedule text | Santa Barbara County TIGER/Line EDGES | every line but "Not Swept" |
+| Salinas | city curb lines (ArcGIS): weeks, day, hours | Monterey County TIGER/Line EDGES | every line; signs still being installed (city) |
+| Fresno | city residential zones (ArcGIS): one weekday a month; hours from the city page | Fresno County TIGER/Line EDGES | every zone; tickets only where posted, not mapped by the city |
+| Visalia | city zones (ArcGIS): one weekday a month | Tulare County TIGER/Line EDGES | every zone; tickets only where posted, not mapped by the city; hours not published |
 
-Los Angeles County's cities (`scripts/build_la_county.py`): a curb line gives its schedule to the block side it runs
-along, a zone to both sides; two days without a side count on both. Their holidays and tickets come from search excerpts of the city pages.
+Southern and Central California (`scripts/build_la_county.py`, `scripts/build_california.py`, shared code in `scripts/curbkit.py`):
+a curb line gives its schedule to the block side it runs along, a centerline or a zone to both sides; two days without a side count
+on both. Holidays and tickets come from search excerpts of the city pages. TIGER/Line: Census 2026, public domain.
 
 San Mateo County centerlines: County of San Mateo ISD GIS, which cannot vouch for their accuracy.
 

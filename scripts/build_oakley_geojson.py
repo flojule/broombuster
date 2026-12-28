@@ -72,9 +72,7 @@ def main():
         raise FileNotFoundError(f"inputs missing in {_DIR}; run rebuild_city_data.py oakley")
     by_name = schedules(pdf_city.pdf_lines(paths[:1]))
     print(f"  {len(by_name)} streets in the city's list")
-    out = build(
-        by_name, geopandas.read_file(paths[1]), citykit.centerlines(paths[2], "contra_costa")
-    )
+    out = build(by_name, geopandas.read_file(paths[1]), citykit.centerlines(paths[2], "tiger"))
     pdf_city.write(out, _DIR / "StreetSweeping.geojson")
 
 

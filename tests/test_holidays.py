@@ -140,7 +140,7 @@ _EXPECTED = {
     "milpitas": [(_TRASH, ["trash"], "date")],
     "los_gatos": [(_TRASH, ["trash"], "date")],
 }
-# Los Angeles County's cities: sweeping holidays, how they are observed, trash holidays.
+# Southern and Central California: sweeping holidays, how they are observed, trash holidays.
 _PRESIDENTS = ("Presidents' Day", _nth(2, 0, 3))
 _EVE, _NEW_YEAR_EVE = ("Christmas Eve", _on(12, 24)), ("New Year's Eve", _on(12, 31))
 _SIX = [_NEW_YEAR, _MEMORIAL, _JULY_4, _LABOR, _THANKSGIVING, _CHRISTMAS]
@@ -152,9 +152,12 @@ _GLENDALE = [_NEW_YEAR, _PRESIDENTS, _MEMORIAL, _JULY_4, _LABOR, _VETERANS, _THA
 _COLUMBUS = ("Columbus Day", _nth(10, 0, 2))
 _CHAVEZ = ("Cesar Chavez Day", _on(3, 31))
 _LINCOLN = ("Lincoln's Birthday", _on(2, 12))
-_LA_COUNTY = {
+_INDIGENOUS = ("Indigenous Peoples Day", _nth(10, 0, 2))
+_GOOD_FRIDAY = ("Good Friday", lambda y: {2026: _on(4, 3), 2027: _on(3, 26)}[y](y))
+_THREE = [_NEW_YEAR, _THANKSGIVING, _CHRISTMAS]
+_CALIFORNIA = {
     "la_county": ([], "date", _SIX),
-    "los_angeles": ([*_TEN, _JUNETEENTH, ("Indigenous Peoples Day", _nth(10, 0, 2))], "weekday",
+    "los_angeles": ([*_TEN, _JUNETEENTH, _INDIGENOUS], "weekday",
                     [_NEW_YEAR, _LABOR, _THANKSGIVING, _CHRISTMAS]),
     "long_beach": ([*(h for h in _TEN if h != _VETERANS), _JUNETEENTH], "weekday", _XMAS_NEW_YEAR),
     "burbank": ([_MLK, _PRESIDENTS, ("Dolores Huerta Day", _on(3, 31))], "date", []),
@@ -178,10 +181,49 @@ _LA_COUNTY = {
     "covina": ([], "date", _SIX),
     "monrovia": ([], "date", _SIX),
     "el_segundo": ([_NEW_YEAR, _PRESIDENTS, _JULY_4, _THANKSGIVING], "date", _SIX),
+        "anaheim": ([*_TEN, _CHAVEZ, _JUNETEENTH, _INDIGENOUS], "both", _SIX),
+        "irvine": ([_NEW_YEAR, _JULY_4, _THANKSGIVING, _EVE, _CHRISTMAS], "both", _SIX),
+        "huntington_beach": ([*_SIX, _PRESIDENTS, _DAY_AFTER], "date", _SIX),
+        "orange": (_SIX, "date", _SIX),
+        "lake_forest": (_SIX, "date", _SIX),
+        "buena_park": (_SIX, "date", _SIX),
+        "san_clemente": ([], "date", _SIX),
+        "la_habra": (_SIX, "date", _SIX),
+        "placentia": ([*_SIX, _MLK, _PRESIDENTS, _DAY_AFTER, _EVE], "date", [_NEW_YEAR, _MEMORIAL,
+        _CHRISTMAS]),
+        "rancho_santa_margarita": ([], "date", _SIX),
+        "brea": ([*_SIX, _MLK, _PRESIDENTS, _DAY_AFTER], "date", _SIX),
+        "dana_point": ([], "date", _SIX),
+        "riverside": ([], "date", [*_SIX, _MLK, _LINCOLN, _PRESIDENTS, _CHAVEZ, _JUNETEENTH,
+        _COLUMBUS, _VETERANS]),
+        "moreno_valley": ([], "date", _SIX),
+        "corona": ([], "date", _SIX),
+        "menifee": ([], "date", _SIX),
+        "eastvale": ([*_SIX, _PRESIDENTS], "date", _SIX),
+        "san_jacinto": ([*_SIX, _MLK, _PRESIDENTS, _JUNETEENTH, _COLUMBUS, _VETERANS], "date",
+        _SIX),
+        "san_bernardino": ([], "date", _SIX),
+        "ontario": ([*_SIX, _PRESIDENTS, _VETERANS], "date", [*_SIX, _PRESIDENTS, _VETERANS]),
+        "chino": ([*_SIX, _GOOD_FRIDAY], "date", _SIX),
+        "san_diego": ([*_SIX, _MLK, _PRESIDENTS, _CHAVEZ, _JUNETEENTH, _VETERANS], "date", _SIX),
+        "chula_vista": ([], "date", _SIX),
+        "carlsbad": ([*_TEN, _INDIGENOUS], "both", _THREE),
+        "vista": ([_NEW_YEAR, _MEMORIAL, _VETERANS, _THANKSGIVING, _DAY_AFTER, _CHRISTMAS], "date",
+        _SIX),
+        "san_marcos": ([], "date", _SIX),
+        "la_mesa": ([], "date", _SIX),
+        "oxnard": ([*_TEN, _CHAVEZ], "both", [_NEW_YEAR, _MLK, _PRESIDENTS, _CHAVEZ, _MEMORIAL,
+        _LABOR, _VETERANS, _THANKSGIVING]),
+        "ventura": ([_NEW_YEAR, _MEMORIAL, _LABOR, _THANKSGIVING], "date", _SIX),
+        "santa_barbara": ([*_TEN, _CHAVEZ, _JUNETEENTH], "both", [_NEW_YEAR, _MEMORIAL,
+        _THANKSGIVING, _CHRISTMAS]),
+        "salinas": ([], "date", [_NEW_YEAR, _JULY_4, _THANKSGIVING, _CHRISTMAS]),
+        "fresno": ([], "date", _THREE),
+        "visalia": ([], "date", [_LABOR, _THANKSGIVING]),
 }  # fmt: skip
 _EXPECTED |= {
     city: [(sweeping, ["sweeping"], observed), (trash, ["trash"], "date")]
-    for city, (sweeping, observed, trash) in _LA_COUNTY.items()
+    for city, (sweeping, observed, trash) in _CALIFORNIA.items()
 }
 _SF_DAYTIME_YEARS = {2026}  # SFMTA has not published 2027's daytime-only holidays
 _ALSO_SUSPENDED = {("san_francisco", datetime.date(2026, 1, 1)): "trash"}  # Recology moved pickups
@@ -262,8 +304,8 @@ def test_for_region_is_the_client_copy():
 
 
 @pytest.fixture(scope="module")
-def data_codes(bay_area_gdf, socal_gdf, chicago_gdf):
-    rows = pd.concat([bay_area_gdf, socal_gdf, chicago_gdf], ignore_index=True)
+def data_codes(bay_area_gdf, socal_gdf, central_ca_gdf, chicago_gdf):
+    rows = pd.concat([bay_area_gdf, socal_gdf, central_ca_gdf, chicago_gdf], ignore_index=True)
     codes = pd.concat([rows["DAY_EVEN"], rows["DAY_ODD"]]).dropna().unique()
     return sorted(c for c in codes if normalize.is_text(c) and not analysis.is_no_sweep_code(c))
 

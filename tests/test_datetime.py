@@ -87,7 +87,9 @@ def parse_label(line: str):
         r"(Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:–(Mon|Tue|Wed|Thu|Fri|Sat|Sun))?", label
     ):
         days |= set(range(_WD.index(a), _WD.index(b or a) + 1))
-    ords = {int(n) for n in re.findall(r"([1-5])(?:st|nd|rd|th)\b", label)}
+    ords = set()
+    for a, b in re.findall(r"([1-5])(?:st|nd|rd|th)\b(?:–([1-5])(?:st|nd|rd|th))?", label):
+        ords |= set(range(int(a), int(b or a) + 1))
     return days, (ords or None)
 
 
@@ -95,8 +97,8 @@ def parse_label(line: str):
 
 
 @pytest.fixture(scope="module")
-def all_rows(bay_area_gdf, socal_gdf, chicago_gdf):
-    return pd.concat([bay_area_gdf, socal_gdf, chicago_gdf], ignore_index=True)
+def all_rows(bay_area_gdf, socal_gdf, central_ca_gdf, chicago_gdf):
+    return pd.concat([bay_area_gdf, socal_gdf, central_ca_gdf, chicago_gdf], ignore_index=True)
 
 
 @pytest.fixture(scope="module")
@@ -597,7 +599,7 @@ def _desc_days(desc: str):
     return days
 
 
-@pytest.mark.parametrize("region", ["bay_area", "socal"])
+@pytest.mark.parametrize("region", ["bay_area", "socal", "central_ca"])
 def test_committed_codes_agree_with_their_descriptions(region, request):
     """A code's weekdays are the ones its source description names."""
     gdf = request.getfixturevalue(f"{region}_gdf")

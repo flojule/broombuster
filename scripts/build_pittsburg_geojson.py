@@ -62,7 +62,7 @@ def main():
         raise FileNotFoundError(f"inputs missing in {_DIR}; run rebuild_city_data.py pittsburg")
     residential, commercial = (geopandas.read_file(p) for p in paths[:2])
     print(f"  {len(residential)} residential zones, {len(commercial)} commercial route lines")
-    out = build(residential, commercial, citykit.centerlines(paths[2], "contra_costa"))
+    out = build(residential, commercial, citykit.centerlines(paths[2], "tiger"))
     pdf_city.write(out, _DIR / "StreetSweeping.geojson")
 
 

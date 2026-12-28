@@ -1,0 +1,18 @@
+name: "Orange, CA"
+source_updated: "2025-08"
+center: {lat: 33.7982, lon: -117.8331}
+schema: prebuilt
+bbox: [33.771, -117.906, 33.849, -117.744]
+fgb_path: data/orange/StreetSweeping.fgb
+holidays: data/holidays/orange.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # CR&R
+source:
+  local_path: data/orange/StreetSweeping.geojson
+  build: scripts/build_california.py orange
+  arcgis:
+    zones.geojson: https://services5.arcgis.com/HsWup310bJE1lcGa/arcgis/rest/services/Street_Sweeping_Day_view/FeatureServer/0
+  files:   # Orange County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06059_edges.zip
+  notes: |
+    Zones with a weekday; weekly (assumed), hours not published.
+    Rules: https://www.crrwasteservices.com/CityOfOrange/Residential

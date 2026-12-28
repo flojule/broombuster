@@ -1,0 +1,18 @@
+name: "Rancho Santa Margarita, CA"
+source_updated: "2025-07"
+center: {lat: 33.6419, lon: -117.5911}
+schema: prebuilt
+bbox: [33.613, -117.624, 33.657, -117.572]
+fgb_path: data/rancho_santa_margarita/StreetSweeping.fgb
+holidays: data/holidays/rancho_santa_margarita.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # CR&R
+source:
+  local_path: data/rancho_santa_margarita/StreetSweeping.geojson
+  build: scripts/build_california.py rancho_santa_margarita
+  arcgis:
+    sweeping.geojson: https://services3.arcgis.com/tNo51C8FdS7k3M1O/arcgis/rest/services/Street_Sweeping_No_Parking/FeatureServer/1
+  files:   # Orange County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06059_edges.zip
+  notes: |
+    The posted streets with day, weeks and hours.
+    Rules: https://www.cityofrsm.org/FAQ.aspx?QID=279

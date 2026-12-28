@@ -1,0 +1,18 @@
+name: "Ontario, CA"
+source_updated: "2026-08"
+center: {lat: 34.0469, lon: -117.6355}
+schema: prebuilt
+bbox: [33.948, -117.682, 34.094, -117.561]
+fgb_path: data/ontario/StreetSweeping.fgb
+holidays: data/holidays/ontario.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # City of Ontario Integrated Waste
+source:
+  local_path: data/ontario/StreetSweeping.geojson
+  build: scripts/build_california.py ontario
+  arcgis:
+    signs.geojson: https://services3.arcgis.com/hw9dvDTLn0ngkGb1/arcgis/rest/services/survey123_b10facb35a8a4347bf97ba4d52ce2c26_results/FeatureServer/0
+  files:   # San Bernardino County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06071_edges.zip
+  notes: |
+    Sweeping signs with day and AM (7-12) or PM (12-5), each on its side of the street; weekly (assumed).
+    Rules: https://www.ontarioca.gov/government/public-works/parks-streets-maintenance/street-sweeping

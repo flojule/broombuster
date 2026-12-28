@@ -24,6 +24,11 @@ def socal_gdf():
 
 
 @pytest.fixture(scope="session")
+def central_ca_gdf():
+    return data_loader.load_region_data("central_ca")
+
+
+@pytest.fixture(scope="session")
 def chicago_gdf():
     return data_loader.load_region_data("chicago")
 

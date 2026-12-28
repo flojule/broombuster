@@ -1,0 +1,18 @@
+name: "Eastvale, CA"
+source_updated: "2026-06"
+center: {lat: 33.9639, lon: -117.5781}
+schema: prebuilt
+bbox: [33.926, -117.613, 33.993, -117.547]
+fgb_path: data/eastvale/StreetSweeping.fgb
+holidays: data/holidays/eastvale.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # WM (Waste Management)
+source:
+  local_path: data/eastvale/StreetSweeping.geojson
+  build: scripts/build_california.py eastvale
+  arcgis:
+    zones.geojson: https://services8.arcgis.com/0IhsDShsWMvHpVHf/arcgis/rest/services/Street_Sweeping/FeatureServer/0
+  files:   # Riverside County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06065_edges.zip
+  notes: |
+    Zones with weeks, day and hours.
+    Rules: https://www.eastvaleca.gov/government/community-development/community-enhancement-safety/street-sweeping-services/faq-s

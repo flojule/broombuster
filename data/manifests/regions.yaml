@@ -6,8 +6,14 @@ bay_area:
   tz: "America/Los_Angeles"
 socal:
   name: "Southern California"
-  cities: [la_county, los_angeles, long_beach, burbank, glendale, santa_monica, lancaster, palmdale, whittier, pomona, carson, redondo_beach, pico_rivera, monterey_park, cerritos, culver_city, inglewood, lakewood, covina, monrovia, el_segundo]
+  cities: [la_county, los_angeles, long_beach, burbank, glendale, santa_monica, lancaster, palmdale, whittier, pomona, carson, redondo_beach, pico_rivera, monterey_park, cerritos, culver_city, inglewood, lakewood, covina, monrovia, el_segundo, anaheim, irvine, huntington_beach, orange, lake_forest, buena_park, san_clemente, la_habra, placentia, rancho_santa_margarita, brea, dana_point, riverside, moreno_valley, corona, menifee, eastvale, san_jacinto, san_bernardino, ontario, chino, san_diego, chula_vista, carlsbad, vista, san_marcos, la_mesa, oxnard, ventura, santa_barbara]
   center: {lat: 34.040, lon: -118.270}
+  zoom: 11.5
+  tz: "America/Los_Angeles"
+central_ca:
+  name: "Central California"
+  cities: [fresno, visalia, salinas]
+  center: {lat: 36.738, lon: -119.787}
   zoom: 11.5
   tz: "America/Los_Angeles"
 chicago:

@@ -1,0 +1,18 @@
+name: "San Jacinto, CA"
+source_updated: "2025-11"
+center: {lat: 33.7845, lon: -116.9684}
+schema: prebuilt
+bbox: [33.756, -117.048, 33.825, -116.917]
+fgb_path: data/san_jacinto/StreetSweeping.fgb
+holidays: data/holidays/san_jacinto.yaml
+trash: {kind: weekly, holiday_rule: next_day}   # CR&R
+source:
+  local_path: data/san_jacinto/StreetSweeping.geojson
+  build: scripts/build_california.py san_jacinto
+  arcgis:
+    zones.geojson: https://gis01.city.sanjacintoca.gov/server/rest/services/Street_Sweeping_Schedule/FeatureServer/3
+  files:   # Riverside County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06065_edges.zip
+  notes: |
+    Zones with day and weeks; 8 AM-4 PM citywide (city code).
+    Rules: https://ecode360.com/47020718

@@ -1,0 +1,19 @@
+name: "La Mesa, CA"
+source_updated: "2026-10"
+center: {lat: 32.7681, lon: -117.0210}
+schema: prebuilt
+bbox: [32.742, -117.055, 32.798, -116.98]
+fgb_path: data/la_mesa/StreetSweeping.fgb
+holidays: data/holidays/la_mesa.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # EDCO
+source:
+  local_path: data/la_mesa/StreetSweeping.geojson
+  build: scripts/build_california.py la_mesa
+  arcgis:
+    posted.geojson: https://platinum.ci.la-mesa.ca.us/arcgis/rest/services/StreetMaintenance/StreetSweeping/MapServer/2
+    areas.geojson: https://platinum.ci.la-mesa.ca.us/arcgis/rest/services/StreetMaintenance/StreetSweeping/MapServer/4
+  files:   # San Diego County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06073_edges.zip
+  notes: |
+    Posted areas with day, weeks, hours and side; the other areas have no signs.
+    Rules: https://www.cityoflamesa.gov/221/Street-Sweeping

@@ -1,0 +1,18 @@
+name: "San Marcos, CA"
+source_updated: "2024-05"
+center: {lat: 33.1434, lon: -117.1758}
+schema: prebuilt
+bbox: [33.091, -117.231, 33.189, -117.106]
+fgb_path: data/san_marcos/StreetSweeping.fgb
+holidays: data/holidays/san_marcos.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # EDCO
+source:
+  local_path: data/san_marcos/StreetSweeping.geojson
+  build: scripts/build_california.py san_marcos
+  arcgis:
+    sweeping.geojson: https://services1.arcgis.com/e7Mp0AHrN8K5Kx6X/arcgis/rest/services/Street_Sweeping_Dashboard_WFL1/FeatureServer/2
+  files:   # San Diego County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06073_edges.zip
+  notes: |
+    Centerlines with day and weeks; "Posted" ones are ticketed.
+    Rules: https://www.sanmarcosca.gov/Resident-Services/Public-Works

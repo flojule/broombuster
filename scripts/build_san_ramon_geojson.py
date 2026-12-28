@@ -33,7 +33,7 @@ def main():
         raise FileNotFoundError(f"inputs missing in {_DIR}; run rebuild_city_data.py san_ramon")
     zones = geopandas.read_file(zones_path)
     print(f"  {len(zones)} zones")
-    out = build(zones, citykit.centerlines(edges, "contra_costa"))
+    out = build(zones, citykit.centerlines(edges, "tiger"))
     pdf_city.write(out, _DIR / "StreetSweeping.geojson")
 
 

@@ -1,0 +1,18 @@
+name: "San Bernardino, CA"
+source_updated: "2024-10"
+center: {lat: 34.1360, lon: -117.2964}
+schema: prebuilt
+bbox: [34.049, -117.404, 34.232, -117.164]
+fgb_path: data/san_bernardino/StreetSweeping.fgb
+holidays: data/holidays/san_bernardino.yaml
+trash: {kind: weekly, holiday_rule: next_day}   # Burrtec
+source:
+  local_path: data/san_bernardino/StreetSweeping.geojson
+  build: scripts/build_california.py san_bernardino
+  arcgis:
+    zones.geojson: https://services2.arcgis.com/7OxlX3znYaz1cdox/arcgis/rest/services/Street_Sweeping_2024/FeatureServer/0
+  files:   # San Bernardino County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06071_edges.zip
+  notes: |
+    Zones with day and weeks; hours not published.
+    Rules: https://sanbernardino.gov/DocumentCenter/View/2869/Proposed-Burrtec-Integrated-Waste-Agreement-12616-126-pages-PDF

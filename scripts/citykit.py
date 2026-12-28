@@ -208,10 +208,9 @@ COUNTY_CENTERLINES = {
         "name": "FullName",
         "ranges": ("FromLeft", "ToLeft", "FromRight", "ToRight"),
     },
-    # Census TIGER/Line EDGES (public domain), in the manifest's source.files; the county's
-    # own CCC_Streets layer derives from licensed TomTom Dynamap data.
-    "contra_costa": {
-        "url": "https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06013_edges.zip",
+    # Census TIGER/Line EDGES (public domain), one zip per county, in the manifest's source.files.
+    "tiger": {
+        "url": "https://www2.census.gov/geo/tiger/TIGER2026/EDGES",
         "read_where": "MTFCC IN ('S1200', 'S1400', 'S1730')",  # streets, no freeways or paths
         "name": "FULLNAME",
         "ranges": ("LFROMADD", "LTOADD", "RFROMADD", "RTOADD"),
@@ -241,11 +240,11 @@ COUNTY_CENTERLINES = {
 }
 
 
-def centerlines(path, county: str) -> geopandas.GeoDataFrame:
+def centerlines(path, county: str, bbox=None) -> geopandas.GeoDataFrame:
     """A county centerline file as standard_lines plus STREET_KEY; lines without a name are
-    dropped."""
+    dropped; `bbox` (EPSG:4326) reads a part."""
     spec = COUNTY_CENTERLINES[county]
-    raw = geopandas.read_file(path, where=spec.get("read_where"))
+    raw = geopandas.read_file(path, where=spec.get("read_where"), bbox=bbox)
     out = standard_lines(raw, raw[spec["name"]], spec["ranges"])
     out["STREET_KEY"] = out["STREET_NAME"].map(normalize.street_name)
     return out[(out["STREET_NAME"] != "") & out.geometry.notna()].reset_index(drop=True)
