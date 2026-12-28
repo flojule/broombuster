@@ -1,0 +1,18 @@
+name: "Portland, OR"
+source_updated: "2026-12"
+center: {lat: 45.5275, lon: -122.693}
+schema: prebuilt
+bbox: [45.430, -122.840, 45.655, -122.470]
+fgb_path: data/portland/StreetSweeping.fgb
+holidays: data/holidays/portland.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # city-franchised haulers: the user picks the day
+source:
+  local_path: data/portland/StreetSweeping.geojson
+  build: scripts/build_from_maps.py portland
+  arcgis:
+    leaf_routes.geojson: https://www.portlandmaps.com/od/rest/services/COP_OpenData_Transportation/MapServer/72
+  files:   # Multnomah County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_41051_edges.zip
+  notes: |
+    Leaf Day zones where cars are ticketed and towed only; one day a season, November to January.
+    Dates read from https://www.portland.gov/transportation/maintenance/leaf-day

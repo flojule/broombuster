@@ -1,6 +1,7 @@
-"""Sweeping lines and zones onto street blocks (scripts/build_la_county.py,
-scripts/build_california.py): a curb line gives its schedule to the side of the block it runs
-along, a centerline or a zone to both sides. Two days without a side both count on both sides."""
+"""Sweeping lines, zones and street lists onto street blocks (scripts/build_la_county.py,
+scripts/build_california.py, scripts/build_from_maps.py): a curb line gives its schedule to
+the side of the block it runs along, a centerline or a zone to both sides. Two days without
+a side both count on both sides."""
 
 import re
 import sys
@@ -13,9 +14,10 @@ import pandas as pd
 import shapely
 
 from broombuster import normalize, schedule
+from broombuster.cities import CITIES as MANIFESTS
 from broombuster.config import REPO_ROOT
 
-UTM = "EPSG:26911"  # UTM 11N; lengths are within 0.3 % in the rest of California
+UTM = "EPSG:26911"  # UTM 11N; lengths are within 0.3 % on the rest of the West Coast
 NOT_SWEPT = (None, None, None)
 _STEP_M = 8  # sampling step along a curb line
 _ON_LINE_M = 1.5  # a sweeping line this close to the centerline stands for both sides
@@ -147,16 +149,20 @@ def curb_rows(lines, segs, entries, reach_m=22.0, *, sided=True) -> geopandas.Ge
             if sum(own.values()) >= MIN_COVER:
                 ranked = sorted(own, key=lambda e: (-own[e], str(e)))
                 keep = [e for e in ranked if own[e] >= MIN_COVER] or ranked[:1]
-                ticketed = [e for e in keep if e[0] != citykit.COURTESY]
+                paid = [e for e in ranked if e[0] != citykit.COURTESY]
+                # A shorter ticketed stretch outweighs an unticketed one.
+                ticketed = [e for e in paid if e in keep] or [
+                    e for e in paid if own[e] >= MIN_COVER / 2
+                ]
                 sides.setdefault(b, {})[s] = ticketed or keep[:1]
     used = hits.loc[hits["block"].isin(sides), "seg"].nunique()
     print(f"  {used} of {len(segs)} sweeping lines matched to blocks")
     return rows(lines, sides)
 
 
-def zone_rows(lines, zones, entry_of) -> geopandas.GeoDataFrame:
-    """Rows from zones: each block with the entries entry_of(its zones, the one covering most
-    first), a zone counting when it holds at least half the block."""
+def zone_entries(lines, zones, entry_of) -> dict:
+    """{line: [entry]}: entry_of(its zones, the one covering most first), a zone counting when
+    it holds at least half the line."""
     zones = zones.to_crs(UTM)
     zones["geometry"] = zones.geometry.make_valid()
     b, z = zones.sindex.query(lines.geometry.values, predicate="intersects")
@@ -165,12 +171,17 @@ def zone_rows(lines, zones, entry_of) -> geopandas.GeoDataFrame:
     ) / shapely.length(lines.geometry.values[b])
     hit = pd.DataFrame({"b": lines.index.values[b], "z": z, "share": share})
     hit = hit[hit["share"] >= 0.5].sort_values("share", ascending=False, kind="stable")
-    sides = {}
-    for block, g in hit.groupby("b", sort=True):
-        es = [e for e in entry_of(zones.iloc[g["z"].tolist()]) if e[0] is not None]
-        if es:
-            sides[block] = {"L": es, "R": es}
-    return rows(lines, sides)
+    got = {
+        block: [e for e in entry_of(zones.iloc[g["z"].tolist()]) if e[0] is not None]
+        for block, g in hit.groupby("b", sort=True)
+    }
+    return {block: es for block, es in got.items() if es}
+
+
+def zone_rows(lines, zones, entry_of) -> geopandas.GeoDataFrame:
+    """Rows from zones: each block with its zone_entries on both sides."""
+    got = zone_entries(lines, zones, entry_of)
+    return rows(lines, {block: {"L": es, "R": es} for block, es in got.items()})
 
 
 def rows(lines, sides: dict) -> geopandas.GeoDataFrame:
@@ -226,16 +237,28 @@ def axes(polys: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
 # -- Command line
 
 
+def tiger_blocks(data_dir) -> geopandas.GeoDataFrame:
+    """The TIGER/Line streets in the city's bbox (UTM), both sides in the city."""
+    lat0, lon0, lat1, lon1 = MANIFESTS[data_dir.name]["bbox"]
+    (path,) = data_dir.glob("tl_*_edges.zip")
+    out = citykit.centerlines(path, "tiger", bbox=(lon0, lat0, lon1, lat1))
+    return out.assign(IN_L=True, IN_R=True).to_crs(UTM).explode(ignore_index=True)
+
+
 def main(places: dict, blocks) -> None:
     """Build data/<city>/StreetSweeping.geojson, the city named on the command line: `places`
-    gives its function(blocks, read), `blocks(data_dir)` its blocks (UTM, with IN_L / IN_R)."""
+    gives its function(blocks, read), `blocks(data_dir)` its blocks (UTM, with IN_L / IN_R);
+    read("zones") is the frame of zones.geojson, read("map.pdf") the path of that file."""
     if len(sys.argv) != 2 or sys.argv[1] not in places:
         sys.exit(f"usage: {Path(sys.argv[0]).name} <{'|'.join(places)}>")
     city = sys.argv[1]
     data_dir = Path(REPO_ROOT) / "data" / city
 
     def read(name):
-        g = geopandas.read_file(data_dir / f"{name}.geojson")
+        path = data_dir / (name if "." in name else f"{name}.geojson")
+        if path.suffix == ".pdf":
+            return path
+        g = geopandas.read_file(path)
         drawn = g.geometry.notna() & ~g.geometry.is_empty
         return g[drawn].reset_index(drop=True) if drawn.any() else g  # a table has no shapes
 

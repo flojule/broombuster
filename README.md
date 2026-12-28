@@ -1,6 +1,6 @@
 # BroomBuster
 
-Street-sweeping map for the San Francisco Bay Area, Southern and Central California, and Chicago ([sources](data/README.md#sources)).
+Street-sweeping map for the San Francisco Bay Area, Southern and Central California, Portland, Bellingham and Chicago ([sources](data/README.md#sources)).
 
 ## Run
 

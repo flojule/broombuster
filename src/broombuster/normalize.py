@@ -87,7 +87,8 @@ _SUFFIX_ABBR = {
     )
     for word in words.split()
 }
-_DIR_ABBR = {v: k for k, v in _DIR_EXPAND.items()}  # NORTH -> N
+# NORTH or N -> N
+_DIR_ABBR = {name: abbr for abbr, word in _DIR_EXPAND.items() for name in (abbr, word)}
 _ORDINAL_TOKEN_RE = re.compile(r"(\d+)([A-Za-z]+)")
 
 

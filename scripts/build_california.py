@@ -27,26 +27,22 @@ from curbkit import (
     no_day,
     rows,
     said,
+    tiger_blocks,
     zone_rows,
 )
-
-from broombuster.cities import CITIES as MANIFESTS
 
 _SIGN_NEAR_M = 15  # a sign stands at most this far from its street's centerline
 
 
 def blocks(data_dir) -> geopandas.GeoDataFrame:
-    """The TIGER/Line streets in the city's bbox (UTM); San Diego's are its own."""
+    """The city's TIGER/Line streets (UTM); San Diego's are its own."""
     if data_dir.name == "san_diego":
         raw = geopandas.read_file(data_dir / "street_sweeping_datasd.geojson")
         ranges = "llowaddr", "lhighaddr", "rlowaddr", "rhighaddr"
         own = citykit.standard_lines(raw, raw["rd20full"], ranges).assign(IN_L=True, IN_R=True)
         own = own.to_crs(UTM).explode()
         return own[~own.index.duplicated()]
-    lat0, lon0, lat1, lon1 = MANIFESTS[data_dir.name]["bbox"]
-    (path,) = data_dir.glob("tl_*_edges.zip")
-    out = citykit.centerlines(path, "tiger", bbox=(lon0, lat0, lon1, lat1))
-    return out.assign(IN_L=True, IN_R=True).to_crs(UTM).explode(ignore_index=True)
+    return tiger_blocks(data_dir)
 
 
 def one_side(out, facing):

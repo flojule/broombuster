@@ -1,0 +1,10 @@
+# Leaf Day: the city publishes each zone's date.
+# Trash: no pickup on Christmas and New Year's Day; the rest of the week is one day later; read
+# from search excerpts.
+source: https://www.portland.gov/bps/garbage-recycling/news/2025/12/9/holiday-garbage-and-recycling-tips
+last_verified: 2026-12-28
+holidays:
+  - {date: 2026-01-01, name: New Year's Day, suspends: [trash]}
+  - {date: 2026-12-25, name: Christmas Day, suspends: [trash]}
+  - {date: 2027-01-01, name: New Year's Day, suspends: [trash]}
+  - {date: 2027-12-25, name: Christmas Day, suspends: [trash]}

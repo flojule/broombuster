@@ -119,10 +119,18 @@ Street View validated ([validation](../docs/validation.md)): Oakland, San Franci
 | Salinas | city curb lines (ArcGIS): weeks, day, hours | Monterey County TIGER/Line EDGES | every line; signs still being installed (city) |
 | Fresno | city residential zones (ArcGIS): one weekday a month; hours from the city page | Fresno County TIGER/Line EDGES | every zone; tickets only where posted, not mapped by the city |
 | Visalia | city zones (ArcGIS): one weekday a month | Tulare County TIGER/Line EDGES | every zone; tickets only where posted, not mapped by the city; hours not published |
+| Richmond | city map (PDF): two days a month per zone, hours; city signs (ArcGIS): the day of each side | Contra Costa County TIGER/Line EDGES | every zone; without a sign, both days on both sides; commercial streets (weekly, day not published) -> `POSTED` |
+| East Palo Alto | city map (PDF): each curb in the color of its schedule | San Mateo County TIGER/Line EDGES | solid curbs; dashed ("Non-Enforceable") -> `NT` |
+| Palo Alto | city posted routes (PDF): dates of each side, 2027 | Santa Clara County TIGER/Line EDGES | posted routes only; hours not published; El Camino Real ("as needed") left out |
+| Vallejo | city downtown map (PDF, 2018), read by hand | Solano County TIGER/Line EDGES | downtown only |
+| Rohnert Park | hauler's "Timed Streets" list, read by hand | Sonoma County TIGER/Line EDGES | listed streets only; hours not published |
+| Portland | city Leaf Day routes (ArcGIS); dates from the city page | Multnomah County TIGER/Line EDGES | tow zones only (NW 2-4 and 6-9, SW 1-2, NE 14), one day a season; hours not published |
+| Bellingham | city downtown map (PDF, 2025), read by hand | Whatcom County TIGER/Line EDGES | downtown only |
 
 Southern and Central California (`scripts/build_la_county.py`, `scripts/build_california.py`, shared code in `scripts/curbkit.py`):
 a curb line gives its schedule to the block side it runs along, a centerline or a zone to both sides; two days without a side count
-on both. Holidays and tickets come from search excerpts of the city pages (Riverside's holidays: its calendar). TIGER/Line: Census 2026, public domain.
+on both. Holidays and tickets come from search excerpts of the city pages (Riverside's holidays: its calendar).
+`richmond/zones.fgb` holds the hatched areas of the city's map, taken by color (`scripts/build_from_maps.py`). TIGER/Line: Census 2026, public domain.
 
 San Mateo County centerlines: County of San Mateo ISD GIS, which cannot vouch for their accuracy.
 

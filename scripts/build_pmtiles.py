@@ -346,10 +346,12 @@ def coverage(city_key: str) -> list[dict]:
     k = math.cos(math.radians(city["center"]["lat"]))  # ground meters per EPSG:3857 unit
     geoms = shapely.simplify(gdf.geometry.values, 30 / k)
     area = shapely.union_all(shapely.buffer(geoms, 350 / k, quad_segs=2)).buffer(-200 / k)
+    parts = shapely.get_parts(area.simplify(95 / k))
+    smallest = min(0.75, max(_km2(p.exterior, k) for p in parts))  # a small city keeps its largest
     keep = [
         shapely.Polygon(p.exterior, [h for h in p.interiors if _km2(h, k) > 2])
-        for p in shapely.get_parts(area.simplify(95 / k))
-        if _km2(p.exterior, k) > 0.75
+        for p in parts
+        if _km2(p.exterior, k) >= smallest
     ]
     shape = geopandas.GeoSeries([shapely.MultiPolygon(keep)], crs="EPSG:3857").to_crs("EPSG:4326")
     out = [_feature(shape.set_precision(1e-4).iloc[0], {"city": city_key})]

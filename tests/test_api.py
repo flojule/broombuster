@@ -35,7 +35,7 @@ def test_health_and_cities(client):
     health = client.get("/health").json()
     assert health["status"] == "ok" and health["version"]
     regions = client.get("/api/cities").json()
-    assert set(regions) == {"bay_area", "socal", "central_ca", "chicago"}
+    assert set(regions) == {"bay_area", "socal", "central_ca", "portland", "bellingham", "chicago"}
     assert regions["chicago"]["tz"] == "America/Chicago"
     assert {"name", "center", "zoom", "tz"} <= set(regions["bay_area"])
 

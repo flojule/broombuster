@@ -1,0 +1,19 @@
+name: "East Palo Alto, CA"
+source_updated: "2025-10"
+center: {lat: 37.4688, lon: -122.1411}
+schema: prebuilt
+bbox: [37.445, -122.160, 37.495, -122.110]
+fgb_path: data/east_palo_alto/StreetSweeping.fgb
+holidays: data/holidays/recology_san_mateo_county.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # Recology San Mateo County
+source:
+  local_path: data/east_palo_alto/StreetSweeping.geojson
+  build: scripts/build_from_maps.py east_palo_alto
+  files:   # San Mateo County streets (public domain); the city's map
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06081_edges.zip
+    - data/east_palo_alto/street_sweeping_map.pdf
+  notes: |
+    street_sweeping_map.pdf: download by hand (the site drops scripts):
+    https://www.cityofepa.org/sites/default/files/fileattachments/public_works/project/21365/street_sweeping_map.pdf
+    The map draws each curb in the color of its schedule, dashed where parking is not enforced.
+    Rules: https://www.cityofepa.org/publicworks/project/2021-street-sweeping-signage-project

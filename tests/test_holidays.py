@@ -36,9 +36,15 @@ def ymd(d):
 # -- Holiday files
 
 
+_NO_HOLIDAYS = {"bellingham"}  # the hauler collects on holidays; no sweeping holiday published
+
+
 @pytest.mark.parametrize("city", sorted(CITIES))
 def test_every_city_has_a_holiday_file_with_this_and_next_year(city):
     days = holidays.for_city(city)
+    if city in _NO_HOLIDAYS:
+        assert not days
+        return
     assert days, f"{city}: no holidays file"
     today = datetime.date.today()
     years = {d.year for d in days}
@@ -94,6 +100,10 @@ _HAYWARD = [_NEW_YEAR, _MLK, ("Lincoln's Birthday", _on(2, 12)), ("Presidents' D
             ("Admission Day", _on(9, 9)), ("Indigenous Peoples' Day", _nth(10, 0, 2)), _VETERANS,
             _THANKSGIVING, _DAY_AFTER, ("Christmas Eve", _on(12, 24)), _CHRISTMAS,
             ("New Year's Eve", _on(12, 31))]  # fmt: skip
+_RICHMOND = [_NEW_YEAR, _MLK, ("Presidents' Day", _nth(2, 0, 3)),
+             ("Farm Workers Movement Day", _on(3, 31)), _MEMORIAL, _JUNETEENTH, _JULY_4, _LABOR,
+             ("Admission Day", _on(9, 9)), ("Indigenous Peoples' Day", _nth(10, 0, 2)), _VETERANS,
+             _THANKSGIVING, _DAY_AFTER, _CHRISTMAS]  # fmt: skip
 
 # city: [(holidays, suspends, observed)]; observed: "date" (the date only), "both" (plus the
 # weekday a weekend date is observed on), "weekday" (only the observed weekday).
@@ -139,7 +149,17 @@ _EXPECTED = {
     "cupertino": [(_TRASH, ["trash"], "date")],
     "milpitas": [(_TRASH, ["trash"], "date")],
     "los_gatos": [(_TRASH, ["trash"], "date")],
+    "richmond": [
+        (_RICHMOND, ["sweeping"], "weekday"),
+        ([_NEW_YEAR, _LABOR, _THANKSGIVING, _CHRISTMAS], ["trash"], "date"),
+    ],
+    "east_palo_alto": [(_XMAS_NEW_YEAR, ["trash"], "date")],
+    "palo_alto": [(_TRASH, ["trash"], "date")],
+    "vallejo": [(_TRASH, ["trash"], "date")],
+    "portland": [(_XMAS_NEW_YEAR, ["trash"], "date")],
+    "bellingham": [],
 }
+_EXPECTED["rohnert_park"] = _EXPECTED["sonoma_county"]  # the same hauler
 # Southern and Central California: sweeping holidays, how they are observed, trash holidays.
 _PRESIDENTS = ("Presidents' Day", _nth(2, 0, 3))
 _EVE, _NEW_YEAR_EVE = ("Christmas Eve", _on(12, 24)), ("New Year's Eve", _on(12, 31))
@@ -304,8 +324,11 @@ def test_for_region_is_the_client_copy():
 
 
 @pytest.fixture(scope="module")
-def data_codes(bay_area_gdf, socal_gdf, central_ca_gdf, chicago_gdf):
-    rows = pd.concat([bay_area_gdf, socal_gdf, central_ca_gdf, chicago_gdf], ignore_index=True)
+def data_codes(bay_area_gdf, socal_gdf, central_ca_gdf, portland_gdf, bellingham_gdf, chicago_gdf):
+    rows = pd.concat(
+        [bay_area_gdf, socal_gdf, central_ca_gdf, portland_gdf, bellingham_gdf, chicago_gdf],
+        ignore_index=True,
+    )
     codes = pd.concat([rows["DAY_EVEN"], rows["DAY_ODD"]]).dropna().unique()
     return sorted(c for c in codes if normalize.is_text(c) and not analysis.is_no_sweep_code(c))
 

@@ -1,0 +1,16 @@
+name: "Rohnert Park, CA"
+source_updated: "2026-12"
+center: {lat: 38.348, lon: -122.695}
+schema: prebuilt
+bbox: [38.315, -122.730, 38.385, -122.650]
+fgb_path: data/rohnert_park/StreetSweeping.fgb
+holidays: data/holidays/sonoma_county.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # Recology Sonoma Marin: the user picks the day
+source:
+  local_path: data/rohnert_park/StreetSweeping.geojson
+  build: scripts/build_from_maps.py rohnert_park
+  files:   # Sonoma County streets (public domain)
+    - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06097_edges.zip
+  notes: |
+    "Timed Streets" (posted no-parking) only; streets and weekdays read from
+    https://www.recology.com/recology-sonoma-marin/rohnert-park/schedule/
