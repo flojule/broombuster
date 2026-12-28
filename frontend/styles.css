@@ -79,7 +79,7 @@
                         --rim: inset 0 0 0 1px var(--border); --blur: none; --sheen: none; }
     }
     /* Clear: controls over the map. Regular: menus and the alert. */
-    :is(#map-ctrl, .area-label) {
+    #map-ctrl {
       background: var(--sheen), var(--glass); box-shadow: var(--rim), var(--shadow-1);
       -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
     }
@@ -88,7 +88,7 @@
       -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
     }
     /* While the map moves (body.map-moving), the controls turn near-opaque instead of re-blurring. */
-    body.map-moving :is(#map-ctrl, .area-label) {
+    body.map-moving #map-ctrl {
       background: var(--glass-regular); -webkit-backdrop-filter: none; backdrop-filter: none;
     }
     /* Fills on a surface (iOS's grey control fill, the blue tint); on body, so they follow the theme. */
@@ -497,12 +497,6 @@
     .sc-week span > b { min-width: 25px; line-height: 25px; font-weight: 500; font-variant-numeric: tabular-nums; }
     .sc-week .wk-now > b { border-radius: 50%; background: var(--text); color: var(--card); font-weight: 700; }
     #signs.compact .sc-x { display: none; }  /* it would cover the target (js/signs.js) */
-
-    /* ── Area labels (zoomed out): one per available area; a click flies to it ── */
-    .area-label {
-      min-height: var(--tap); padding: 8px 16px; border-radius: var(--pill);
-      color: var(--text); font-size: var(--fs-sm); font-weight: 700;
-    }
 
     .cal-scroll::-webkit-scrollbar { display: none; }
     .cal-day {

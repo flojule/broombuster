@@ -1,0 +1,19 @@
+name: "Pico Rivera, CA"
+source_updated: "2023-08"
+center: {lat: 33.9890, lon: -118.0906}
+schema: prebuilt
+bbox: [33.948, -118.126, 34.030, -118.038]
+fgb_path: data/pico_rivera/StreetSweeping.fgb
+holidays: data/holidays/pico_rivera.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # NASA Services
+source:
+  local_path: data/pico_rivera/StreetSweeping.geojson
+  build: scripts/build_la_county.py pico_rivera
+  arcgis:
+    sweeping.geojson: https://services2.arcgis.com/OCysFFatYM3MITwS/arcgis/rest/services/STREET_SWEEPING_SCHEDULE/FeatureServer/0
+    # Los Angeles County address centerlines (citykit.COUNTY_CENTERLINES), streets only.
+    centerlines.geojson:
+      url: https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/eGIS_Addressing_ROAD_LINES/FeatureServer/0
+      where: "(LCity_L='Pico Rivera' OR LCity_R='Pico Rivera') AND Type IN ('Minor','Primary','Secondary','Highway','Unknown')"
+  notes: |
+    Rules: https://www.pico-rivera.org/parking-enforcement/

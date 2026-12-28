@@ -1,0 +1,19 @@
+name: "Santa Monica, CA"
+source_updated: "2026-12"
+center: {lat: 34.0252, lon: -118.4804}
+schema: prebuilt
+bbox: [33.994, -118.518, 34.053, -118.441]
+fgb_path: data/santa_monica/StreetSweeping.fgb
+holidays: data/holidays/santa_monica.yaml
+trash: {kind: weekly, holiday_rule: next_day}   # City of Santa Monica
+source:
+  local_path: data/santa_monica/StreetSweeping.geojson
+  build: scripts/build_la_county.py santa_monica
+  arcgis:
+    sweeping.geojson: https://gis.santamonica.gov/server/rest/services/Street_Sweeping/MapServer/0
+    # Los Angeles County address centerlines (citykit.COUNTY_CENTERLINES), streets only.
+    centerlines.geojson:
+      url: https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/eGIS_Addressing_ROAD_LINES/FeatureServer/0
+      where: "(LCity_L='Santa Monica' OR LCity_R='Santa Monica') AND Type IN ('Minor','Primary','Secondary','Highway','Unknown')"
+  notes: |
+    Hours have no AM / PM. Rules: https://www.santamonica.gov/street-sweeping

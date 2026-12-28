@@ -38,6 +38,7 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 | S5 | Coverage is the regions listed in the [data sources](../data/README.md#sources). | I |
 | S6 | Language: US English. | I |
 | S7 | Out of scope: native apps, other languages, ticket payment. | I |
+| S8 | A place is added when it tickets cars on sweeping days, also when its data has no hours: they are left to the sign. | I |
 
 ## 3. Functions
 
@@ -70,6 +71,7 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 | F28 | Zoomed in, each side shall show its sign's days and times as plain text beside its curb. | D |
 | F29 | A curb shall be one color: red Today, amber Tomorrow, else a light color that differs between the two sides; the calendar's bars tell the sides apart by the same hues. | D |
 | F30 | For saved cars and homes, the app shall show weather alerts that change where to park (Red Flag, snow, flood). (Should) | D |
+| F31 | Zoomed out past the streets, the map shall name the covered cities, the ones with the most covered streets first, and shade the area of their covered streets; tapping a name, or picking it from a list shown on keyboard or screen-reader focus, zooms to that city. | D |
 
 ## 4. UI/UX rules
 
@@ -98,7 +100,7 @@ D demonstration, M measurement. Priority: Must unless marked Should.
 |---|---|---|
 | D1 | Schedules come from official city or contractor data, with each region's holidays applied. | I |
 | D2 | Oakland, San Francisco, Berkeley and Alameda sweeping and parking data: Street View mismatch rate at most 5 % at the 95 % upper bound, per city ([validation](validation.md)). | M |
-| D3 | Unknown is shown as unknown, never guessed. | T |
+| D3 | Unknown is shown as unknown, never guessed: a zone with two sweep days and no side given is "Check sign", with both days named. | T |
 | D4 | A failed live source (closures, alerts) is shown as nothing known, never as an error. | T |
 | D5 | A region's data is rebuilt within 30 days of a change in its source. (Should; proposed) | I |
 | D6 | Every other region is listed as unvalidated in the [data sources](../data/README.md#sources). | I |

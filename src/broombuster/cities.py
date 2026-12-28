@@ -55,7 +55,7 @@ def in_bbox(city_key: str, lat: float, lon: float) -> bool:
 
 def region_bbox(region_key: str) -> tuple[float, float, float, float]:
     """(lat_min, lon_min, lat_max, lon_max) around every city of a region."""
-    boxes = [CITIES[ck]["bbox"] for ck in REGIONS[region_key]["cities"]]
+    boxes = region_boxes(region_key)
     return (
         min(b[0] for b in boxes),
         min(b[1] for b in boxes),
@@ -64,9 +64,20 @@ def region_bbox(region_key: str) -> tuple[float, float, float, float]:
     )
 
 
+def region_boxes(region_key: str) -> list[list[float]]:
+    """The bbox of each city of a region."""
+    return [CITIES[ck]["bbox"] for ck in REGIONS[region_key]["cities"]]
+
+
+def _box_dist2(bbox, lat: float, lon: float) -> float:
+    """Squared degrees from a point to a bbox (0 inside)."""
+    lat_min, lon_min, lat_max, lon_max = bbox
+    return max(lat_min - lat, 0, lat - lat_max) ** 2 + max(lon_min - lon, 0, lon - lon_max) ** 2
+
+
 def region_for_point(lat: float, lon: float) -> str:
-    """Region whose center is nearest (lat, lon)."""
-    return min(REGIONS, key=lambda rk: _dist2(REGIONS[rk]["center"], lat, lon))
+    """Region of the city whose bbox is nearest (lat, lon); js/core.js nearestRegion."""
+    return min(REGIONS, key=lambda rk: min(_box_dist2(b, lat, lon) for b in region_boxes(rk)))
 
 
 def city_for_point(lat: float, lon: float, region_key: str) -> str:

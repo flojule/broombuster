@@ -31,6 +31,7 @@
   <link rel="modulepreload" href="/vendor/maplibre-gl.mjs">
   <link rel="prefetch" href="/vendor/maplibre-gl-worker.mjs">
   <link rel="preload" href="/api/cities" as="fetch" crossorigin>
+  <link rel="prefetch" id="coverage" href="/coverage.geojson">
   <link rel="stylesheet" href="/vendor/maplibre-gl.css">
   <script defer src="/vendor/pmtiles.js"></script>
 
@@ -71,6 +72,7 @@
 </svg>
 
 <a class="skip-link" href="#map">Skip to map</a>
+<select id="city-jump" class="skip-link" aria-label="Go to a covered city"><option value="">Go to a city</option></select>
 <h1 class="sr-only">BroomBuster</h1>
 <main id="app-screen">
   <div id="status-strip" aria-hidden="true"></div>

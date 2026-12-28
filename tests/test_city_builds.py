@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 from shapely.geometry import LineString, MultiLineString, box
 
-from broombuster import holidays, normalize, schedule, schemas
+from broombuster import holidays, normalize, resolve, schedule, schemas
 
 pytest.importorskip("pdfplumber")  # the `scripts` extra
 
@@ -19,6 +19,7 @@ import build_berkeley_geojson as berkeley
 import build_emeryville_geojson as emeryville
 import build_fairfield_geojson as fairfield
 import build_hayward_geojson as hayward
+import build_la_county as la_county
 import build_milpitas_geojson as milpitas
 import build_napa_geojson as napa
 import build_oakley_geojson as oakley
@@ -737,3 +738,104 @@ def test_albany_address_limit_beats_divider_beats_whole_street():
     out = albany.build(table, lines).set_index("L_F_ADD")
     assert [out.loc[n].DAY_ODD for n in (1201, 901, 1001)] == ["W3", "M1", "M2"]
     assert out.loc[901].DAY_EVEN == "W4" and out.loc[901].TIME_ODD == "10AM–2PM"
+
+
+# -- Los Angeles County
+
+
+def _utm_blocks(*coords):
+    """Blocks in UTM meters with even addresses on the left."""
+    sides = {"L_F_ADD": 100, "L_T_ADD": 198, "R_F_ADD": 101, "R_T_ADD": 199}
+    rec = [{"STREET_NAME": "Main St", **sides, "IN_L": True, "IN_R": True} for _ in coords]
+    return geopandas.GeoDataFrame(rec, geometry=[LineString(c) for c in coords], crs="EPSG:26911")
+
+
+def _curbs(*coords):
+    return geopandas.GeoDataFrame(geometry=[LineString(c) for c in coords], crs="EPSG:26911")
+
+
+_X, _Y = 380_000, 3_768_000
+
+
+def _at(*xy):
+    return [(_X + x, _Y + y) for x, y in xy]
+
+
+def test_la_curb_lines_land_on_their_side_and_not_on_the_cross_street():
+    lines = _utm_blocks(_at((0, 0), (100, 0)), _at((100, 0), (100, 90)))
+    segs = _curbs(_at((0, 6), (100, 6)), _at((100, -6), (0, -6)))  # left, right (drawn backwards)
+    out = la_county.curb_rows(lines, segs, [("ME", "Every Mon", None), ("TE", "Every Tue", None)])
+    assert len(out) == 1
+    assert (out["DAY_EVEN"][0], out["DAY_ODD"][0]) == ("ME", "TE")
+
+
+def test_la_curb_lines_off_the_centerline_keep_their_sides():
+    lines = _utm_blocks(_at((0, 0), (100, 0)))
+    segs = _curbs(_at((0, 13), (100, 13)), _at((0, 3), (100, 3)))  # both drawn 8 m too far left
+    out = la_county.curb_rows(lines, segs, [("ME", "Every Mon", None), ("TE", "Every Tue", None)])
+    assert (out["DAY_EVEN"][0], out["DAY_ODD"][0]) == ("ME", "TE")
+
+
+def test_la_centerline_entry_fills_only_a_side_without_a_curb_line():
+    lines = _utm_blocks(_at((0, 0), (100, 0)))
+    segs = _curbs(_at((0, 6), (100, 6)), _at((0, 0), (100, 0)))
+    out = la_county.curb_rows(lines, segs, [("ME", "Every Mon", None), ("TE", "Every Tue", None)])
+    assert len(out) == 1
+    assert (out["DAY_EVEN"][0], out["DAY_ODD"][0]) == ("ME", "TE")
+
+
+@pytest.mark.parametrize(
+    ("raw", "want"),
+    [
+        ("9-11", "9AM-11AM"),
+        ("10-12", "10AM-12PM"),
+        ("12-3", "12PM-3PM"),
+        ("8:30-10:30", "8:30AM-10:30AM"),
+        ("3-5", "3–5, see sign"),  # 3 AM or 3 PM
+        ("9AM-11AM", "9AM-11AM"),
+    ],
+)
+def test_la_hours_without_am_pm(raw, want):
+    assert la_county.hours(raw) == want
+
+
+def test_la_noon_reads_with_and_without_twelve():
+    assert la_county.entry("Every Mon", "10 a.m.-Noon")[2] == "10AM–12PM"
+    assert la_county.entry("Every Mon", "10 AM-12 NOON")[2] == "10AM–12PM"
+
+
+def test_la_same_parity_on_both_sides_keeps_each_side_its_own_day():
+    """Fraser Ave: odd ranges on both sides; the car on the right reads the right side."""
+    lines = _utm_blocks(_at((0, 0), (100, 0)))
+    ranges = {"L_F_ADD": 10301, "L_T_ADD": 10399, "R_F_ADD": 10201, "R_T_ADD": 10299}
+    out = la_county.rows(
+        lines.assign(**ranges), {0: {"L": [("FE", "", None)], "R": [("ME", "", None)]}}
+    )
+    row = out.iloc[0]
+    left, right = (resolve._side_parity(row, side) for side in (True, False))
+    assert (row[f"DAY_{left.upper()}"], row[f"DAY_{right.upper()}"]) == ("FE", "ME")
+
+
+def test_la_blocks_in_zones_with_other_hours_name_them_all():
+    lines = _utm_blocks(_at((0, 0), (100, 0)))
+    zone = {"Day_Short": "Tue", "Weeks": "1 & 3"}
+    ring = box(_X - 10, _Y - 50, _X + 110, _Y + 50)
+    zones = geopandas.GeoDataFrame(
+        [{**zone, "Posted_Time": "8 am - 10 am"}, {**zone, "Posted_Time": "10 am - 12 pm"}],
+        geometry=[ring, ring],
+        crs="EPSG:26911",
+    )
+    out = la_county.los_angeles(lines, lambda name: zones)
+    assert out["DESC_EVEN"][0] == "Tue 10AM–12PM (weeks 1 & 3) or Tue 8AM–10AM (weeks 1 & 3)"
+
+
+def test_la_zone_with_two_days_is_check_the_sign():
+    lines = _utm_blocks(_at((0, 0), (100, 0)))
+    zone = {"Day_Short": "Mon/Tue", "Posted_Time": "8AM-10AM", "Weeks": "1 & 3"}
+    ring = box(_X - 10, _Y - 50, _X + 110, _Y + 50)
+    zones = geopandas.GeoDataFrame([zone], geometry=[ring], crs="EPSG:26911")
+    out = la_county.los_angeles(lines, lambda name: zones)
+    for side in ("EVEN", "ODD"):
+        assert out[f"DAY_{side}"][0] == "POSTED"
+        assert out[f"DESC_{side}"][0] == "Mon or Tue, weeks 1 & 3"
+        assert schedule.time_window(out[f"TIME_{side}"][0]) == (480, 600)

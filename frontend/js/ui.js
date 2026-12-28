@@ -208,8 +208,8 @@ function _applyDark(on) {
   // Our street and layer sources and layers carry over (themed paint re-applied): lines and
   // areas under the new basemap's labels, point markers over them.
   map.setStyle(_mapStyle, { transformStyle: (prev, next) => {
-    const base = tuneBasemap(next).layers;
-    if (!prev?.sources?.[TILES_SOURCE]) return { ...next, layers: base };
+    const tuned = tuneBasemap(next), base = tuned.layers;
+    if (!prev?.sources?.[TILES_SOURCE]) return tuned;
     const overlay = id => id.startsWith(LAYER_PREFIX);
     const ours = prev.layers.filter(l => ZONE_LAYERS.includes(l.id) || overlay(l.source || ''))
       .map(l => l.metadata?.bbTheme ? { ...l, paint: { ...l.paint, ...themePaint(l.metadata.bbTheme) } } : l);
@@ -217,7 +217,7 @@ function _applyDark(on) {
     const at = base.findIndex(l => l.id === firstLabelLayer(base));
     const layers = at < 0 ? [...base, ...under, ...over] : [...base.slice(0, at), ...under, ...base.slice(at), ...over];
     const srcs = Object.fromEntries(Object.entries(prev.sources).filter(([k]) => k === TILES_SOURCE || k === LABELS_SOURCE || overlay(k)));
-    return { ...next, sources: { ...next.sources, ...srcs }, layers };
+    return { ...tuned, sources: { ...tuned.sources, ...srcs }, layers };
   } });
   map.once('idle', () => { scheduleUrgencyUpdate(); remarkTarget(); });  // feature-state may be gone
 }
@@ -370,6 +370,17 @@ function goToAddress(hit, label) {
 document.getElementById('btn-zoom-in').addEventListener('click', () => map?.zoomIn());
 document.getElementById('btn-zoom-out').addEventListener('click', () => map?.zoomOut());
 const btnView = document.getElementById('btn-view'), btnNorth = document.getElementById('btn-north');
+
+// ── The covered cities for keyboards and screen readers: a list shown when focused ──
+const _cityJump = document.getElementById('city-jump');
+async function fillCityJump() {
+  const { features } = await (await fetch(document.getElementById('coverage').href)).json();
+  const cities = features.filter(f => f.properties.name).sort((a, b) => a.properties.name.localeCompare(b.properties.name));
+  _cityJump.append(...cities.map(f => new Option(f.properties.name, f.geometry.coordinates.join())));
+}
+_cityJump.addEventListener('change', () => {
+  if (_cityJump.value) map?.flyTo({ center: _cityJump.value.split(',').map(Number), zoom: STREET_READ_ZOOM });
+});
 
 // ── "Not covered" under the target ────────────────────────────────────────────
 const mapHint = document.getElementById('map-hint');

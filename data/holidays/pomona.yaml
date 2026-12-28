@@ -1,0 +1,26 @@
+# Sweeping: not enforced on the holidays the city lists.
+# Trash (Athens Services): a pickup on a holiday is the next day.
+# Read from search excerpts of the page (it refuses automated reading).
+source: https://www.pomonaca.gov/government/departments/public-works/street-sweeping
+last_verified: 2026-12-28
+holidays:
+  - {date: 2026-01-01, name: New Year's Day, suspends: [sweeping, trash]}
+  - {date: 2026-01-19, name: Martin Luther King Jr. Day, suspends: [sweeping]}
+  - {date: 2026-02-16, name: Presidents' Day, suspends: [sweeping]}
+  - {date: 2026-05-25, name: Memorial Day, suspends: [sweeping, trash]}
+  - {date: 2026-07-04, name: Independence Day, suspends: [sweeping, trash]}
+  - {date: 2026-09-07, name: Labor Day, suspends: [sweeping, trash]}
+  - {date: 2026-11-11, name: Veterans Day, suspends: [sweeping]}
+  - {date: 2026-11-26, name: Thanksgiving Day, suspends: [sweeping, trash]}
+  - {date: 2026-11-27, name: Day after Thanksgiving, suspends: [sweeping]}
+  - {date: 2026-12-25, name: Christmas Day, suspends: [sweeping, trash]}
+  - {date: 2027-01-01, name: New Year's Day, suspends: [sweeping, trash]}
+  - {date: 2027-01-18, name: Martin Luther King Jr. Day, suspends: [sweeping]}
+  - {date: 2027-02-15, name: Presidents' Day, suspends: [sweeping]}
+  - {date: 2027-05-31, name: Memorial Day, suspends: [sweeping, trash]}
+  - {date: 2027-07-04, name: Independence Day, suspends: [sweeping, trash]}
+  - {date: 2027-09-06, name: Labor Day, suspends: [sweeping, trash]}
+  - {date: 2027-11-11, name: Veterans Day, suspends: [sweeping]}
+  - {date: 2027-11-25, name: Thanksgiving Day, suspends: [sweeping, trash]}
+  - {date: 2027-11-26, name: Day after Thanksgiving, suspends: [sweeping]}
+  - {date: 2027-12-25, name: Christmas Day, suspends: [sweeping, trash]}

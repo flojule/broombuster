@@ -7,7 +7,7 @@
 source: local_path (raw input), url (downloaded to local_path), arcgis ({file:
 layer URL | {url, where}}, saved as GeoJSON next to local_path), files (extra
 inputs; URLs are downloaded next to local_path), build (script producing
-local_path), notes (how to get inputs by hand).
+local_path, with its arguments), notes (how to get inputs by hand).
 """
 
 import subprocess
@@ -49,6 +49,7 @@ def rebuild(city_key: str) -> None:
     src = city["source"]
     local = _ROOT / src["local_path"]
     print(f"{city['name']}")
+    local.parent.mkdir(parents=True, exist_ok=True)
     if src.get("url"):
         _download(src["url"], local)
     for name, layer in (src.get("arcgis") or {}).items():
@@ -65,7 +66,7 @@ def rebuild(city_key: str) -> None:
         elif not path.exists():
             sys.exit(f"missing {f}:\n{src.get('notes', '')}")
     if src.get("build"):
-        subprocess.run([sys.executable, str(_ROOT / src["build"])], cwd=_ROOT, check=True)
+        subprocess.run([sys.executable, *src["build"].split()], cwd=_ROOT, check=True)
     if not local.exists():
         sys.exit(f"missing {src['local_path']}:\n{src.get('notes', '')}")
     gdf = data_loader.build_city_fgb(city_key)

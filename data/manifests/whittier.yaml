@@ -1,0 +1,20 @@
+name: "Whittier, CA"
+source_updated: "2026-11"
+center: {lat: 33.9791, lon: -118.0386}
+schema: prebuilt
+bbox: [33.926, -118.073, 34.033, -117.963]
+fgb_path: data/whittier/StreetSweeping.fgb
+holidays: data/holidays/whittier.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # Athens Services
+source:
+  local_path: data/whittier/StreetSweeping.geojson
+  build: scripts/build_la_county.py whittier
+  arcgis:
+    posted.geojson: https://services6.arcgis.com/ep2P4aOWGVVBct0i/arcgis/rest/services/StreetSweepingParkingRestrictions/FeatureServer/57
+    # Los Angeles County address centerlines (citykit.COUNTY_CENTERLINES), streets only.
+    centerlines.geojson:
+      url: https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/eGIS_Addressing_ROAD_LINES/FeatureServer/0
+      where: "(LCity_L='Whittier' OR LCity_R='Whittier') AND Type IN ('Minor','Primary','Secondary','Highway','Unknown')"
+  notes: |
+    Posted streets only; the restriction holds every week, swept or not.
+    Rules: https://www.cityofwhittier.org/government/public-works/street-sweeping

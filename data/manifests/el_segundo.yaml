@@ -1,0 +1,21 @@
+name: "El Segundo, CA"
+source_updated: "2021-02"
+center: {lat: 33.9251, lon: -118.4105}
+schema: prebuilt
+bbox: [33.899, -118.430, 33.934, -118.369]
+fgb_path: data/el_segundo/StreetSweeping.fgb
+holidays: data/holidays/el_segundo.yaml
+trash: {kind: weekly, holiday_rule: shift_week}   # EDCO
+source:
+  local_path: data/el_segundo/StreetSweeping.geojson
+  build: scripts/build_la_county.py el_segundo
+  arcgis:
+    mon.geojson: https://services9.arcgis.com/NtAn3q92p40X6z9O/arcgis/rest/services/Street_Cleaning/FeatureServer/1
+    tue.geojson: https://services9.arcgis.com/NtAn3q92p40X6z9O/arcgis/rest/services/Street_Cleaning/FeatureServer/3
+    wed.geojson: https://services9.arcgis.com/NtAn3q92p40X6z9O/arcgis/rest/services/Street_Cleaning/FeatureServer/5
+    thu.geojson: https://services9.arcgis.com/NtAn3q92p40X6z9O/arcgis/rest/services/Street_Cleaning/FeatureServer/7
+    fri.geojson: https://services9.arcgis.com/NtAn3q92p40X6z9O/arcgis/rest/services/Street_Cleaning/FeatureServer/9
+    # Los Angeles County address centerlines (citykit.COUNTY_CENTERLINES), streets only.
+    centerlines.geojson:
+      url: https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/eGIS_Addressing_ROAD_LINES/FeatureServer/0
+      where: "(LCity_L='El Segundo' OR LCity_R='El Segundo') AND Type IN ('Minor','Primary','Secondary','Highway','Unknown')"

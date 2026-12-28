@@ -1,0 +1,13 @@
+# Sweeping: the city does not sweep on nine holidays, but does not say that tickets stop: none is
+# assumed.
+# Trash (WM, holidays common to its cities): holidays do not move pickups.
+# Read from search excerpts of the page (it refuses automated reading).
+source: https://www.wm.com/us/en/location/ca/carson/trash-pickup-carson-ca
+last_verified: 2026-12-28
+holidays:
+  - {date: 2026-01-01, name: New Year's Day, suspends: [trash]}
+  - {date: 2026-11-26, name: Thanksgiving Day, suspends: [trash]}
+  - {date: 2026-12-25, name: Christmas Day, suspends: [trash]}
+  - {date: 2027-01-01, name: New Year's Day, suspends: [trash]}
+  - {date: 2027-11-25, name: Thanksgiving Day, suspends: [trash]}
+  - {date: 2027-12-25, name: Christmas Day, suspends: [trash]}

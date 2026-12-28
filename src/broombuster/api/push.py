@@ -205,10 +205,11 @@ def due(
     since: datetime.datetime,
     now: datetime.datetime,
     notify: auth.Notify,
+    **homes,
 ) -> list[tuple[str, dict, int]]:
     """The reminders of an account's cars and homes due in (since, now] at the times
     `notify` picks: (key, message, ttl_s). A key is the event's uid and the reminder's
-    offset from its start."""
+    offset from its start. `homes`: calfeed.pickups' city_of."""
     out = []
 
     def add(uid, item, start, at, title, what, where, end):
@@ -234,7 +235,7 @@ def due(
         for at in sorted(times):
             add(sw.uid, sw.car_id, sw.start, at, f"Move {sw.car_name}", sw.when, sw.where, end)
     if notify.trash_evening is not None:
-        for pk in calfeed.pickups(prefs, now):
+        for pk in calfeed.pickups(prefs, now, **homes):
             if pk.day - now.astimezone(pk.start.tzinfo).date() <= datetime.timedelta(days=1):
                 where = f"{', '.join(pk.streams)} · {pk.address or pk.label}"
                 at = evening(pk.start, notify.trash_evening)
@@ -243,29 +244,33 @@ def due(
     return out
 
 
-def run_once(locate, now: datetime.datetime) -> None:
+def run_once(locate, now: datetime.datetime, **homes) -> None:
     """Send every reminder due since LOOKBACK that was not sent yet, to each subscription
     whose person wants it then; a failed send is tried again until LOOKBACK has passed."""
     for account_id, prefs, subs in auth.push_targets():
         try:
-            _remind(account_id, prefs, subs, locate, now)
+            _remind(account_id, prefs, subs, locate, now, **homes)
         except Exception:  # one account's bad data stops no one else's reminders
             log.exception("push reminders failed for an account")
 
 
-def _remind(account_id: str, prefs: dict, subs: list, locate, now: datetime.datetime) -> None:
+def _remind(
+    account_id: str, prefs: dict, subs: list, locate, now: datetime.datetime, **homes
+) -> None:
     by_notify: dict[str | None, list] = {}
     for sub in subs:
         by_notify.setdefault(sub["notify"], []).append(sub)
     for text, group in by_notify.items():
-        for key, message, ttl in due(prefs, locate, now - LOOKBACK, now, auth.notify_of(text)):
+        for key, message, ttl in due(
+            prefs, locate, now - LOOKBACK, now, auth.notify_of(text), **homes
+        ):
             for sub in group:
                 claim = f"{key} {hashlib.sha256(sub['endpoint'].encode()).hexdigest()[:16]}"
                 if auth.claim_push(account_id, claim) and not deliver(sub, message, ttl):
                     auth.release_push(account_id, claim)
 
 
-def start(locate: Callable[[float, float], calfeed.CarSpot | None]) -> threading.Event:
+def start(locate: Callable[[float, float], calfeed.CarSpot | None], **homes) -> threading.Event:
     """Look for due reminders every CHECK_S in a background thread; set the returned
     event to stop it."""
     stop = threading.Event()
@@ -273,7 +278,7 @@ def start(locate: Callable[[float, float], calfeed.CarSpot | None]) -> threading
     def loop() -> None:
         while not stop.wait(CHECK_S):
             try:
-                run_once(locate, datetime.datetime.now(datetime.UTC))
+                run_once(locate, datetime.datetime.now(datetime.UTC), **homes)
             except Exception:
                 log.exception("push reminders failed")
 

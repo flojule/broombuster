@@ -22,6 +22,7 @@ to_3857 = _TRANSFORMER_4326_TO_3857.transform  # (lon, lat) -> EPSG:3857 (x, y);
 # Max car-to-centerline distance for the car and home flows: past it, a car is likelier on a
 # street without data than on the nearest one (every validation point lies within 16 m).
 CAR_MAX_DISTANCE_M = 20.0
+CITY_MAX_DISTANCE_M = 60.0  # a home stands farther from its street than a car
 # Past CAR_MAX_DISTANCE_M, how far the car's page still names the nearest street.
 NEARBY_STREET_M = 60.0
 
@@ -104,13 +105,15 @@ def _resolved(row, side, distance_m, point, is_polygon) -> ResolvedCar:
     )
 
 
-def nearest_segment(gdf_3857, lat: float, lon: float) -> ResolvedCar | None:
-    """Nearest segment of any city within CAR_MAX_DISTANCE_M, or None.
+def nearest_segment(
+    gdf_3857, lat: float, lon: float, max_distance_m: float = CAR_MAX_DISTANCE_M
+) -> ResolvedCar | None:
+    """Nearest segment of any city within max_distance_m, or None.
 
     No city filter: bboxes overlap and city centers mislead near borders.
     """
     try:
-        return resolve_car_segment(gdf_3857, lat, lon, max_distance_m=CAR_MAX_DISTANCE_M)
+        return resolve_car_segment(gdf_3857, lat, lon, max_distance_m=max_distance_m)
     except NoSegmentNearby:
         return None
 
@@ -124,12 +127,15 @@ def in_region(region_key: str, lat: float, lon: float) -> bool:
 def locate(gdf_3857, lat: float, lon: float, region_key: str):
     """(ResolvedCar | None, city_key) for a point in a region; None outside its bbox.
 
-    The city is the nearest segment's; with no segment in range,
-    cities.city_for_point guesses from the manifest.
+    The city is the nearest segment's, also of one too far for a car; with none within
+    CITY_MAX_DISTANCE_M, cities.city_for_point guesses from the manifest.
     """
     inside = gdf_3857 is not None and in_region(region_key, lat, lon)
     resolved = nearest_segment(gdf_3857, lat, lon) if inside else None
-    city = resolved.segment.get("_city") if resolved is not None else None
+    near = resolved
+    if inside and near is None:
+        near = nearest_segment(gdf_3857, lat, lon, CITY_MAX_DISTANCE_M)
+    city = near.segment.get("_city") if near is not None else None
     return resolved, (city if city in CITIES else city_for_point(lat, lon, region_key))
 
 

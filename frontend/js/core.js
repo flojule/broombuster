@@ -193,19 +193,23 @@ let _selectedId    = null;       // the open car or home
 let _region        = null;       // region under the map center
 let map            = null;
 const START_WAIT_MS  = 8000;     // the longest startup waits on /api/cities or /api/me
-const REGION_RADIUS  = 1.5;      // degrees from a region's center
+const REGION_RADIUS  = 1;        // degrees from a region's nearest city
 const STREET_READ_ZOOM = 13;     // the target reads one street from here
 const PLACE_ZOOM     = 15;       // placing: zoomed in to a curb
-const AREA_ZOOM      = 10;       // below: area labels instead of streets (the tiles' minzoom)
+const AREA_ZOOM      = 10;       // below: city names instead of streets (the tiles' minzoom)
 const isShort = () => window.matchMedia('(max-height: 500px)').matches;  // a phone on its side
 const isDesktop = () => window.matchMedia('(min-width: 768px), (orientation: landscape) and (max-height: 500px)').matches;  // = styles.css
 
-// Key of the region whose center is nearest (lat, lon) within `radius` degrees; else null.
+// Key of the region of the city whose box is nearest (lat, lon) within `radius` degrees; else null.
 function nearestRegion(lat, lon, radius = Infinity) {
+  const out = (lo, v, hi) => Math.max(lo - v, 0, v - hi);
   let best = null, bestD = radius ** 2;
   for (const [key, r] of Object.entries(regions)) {
-    const d = (r.center.lat - lat) ** 2 + (r.center.lon - lon) ** 2;
-    if (d < bestD) { bestD = d; best = key; }
+    const { lat: y, lon: x } = r.center;
+    for (const [s, w, n, e] of r.boxes || [[y, x, y, x]]) {  // none in a copy stored by an older version
+      const d = out(s, lat, n) ** 2 + out(w, lon, e) ** 2;
+      if (d < bestD) { bestD = d; best = key; }
+    }
   }
   return best;
 }

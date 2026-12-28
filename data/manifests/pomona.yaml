@@ -1,0 +1,20 @@
+name: "Pomona, CA"
+source_updated: "2026-11"
+center: {lat: 34.0613, lon: -117.7521}
+schema: prebuilt
+bbox: [34.016, -117.832, 34.115, -117.709]
+fgb_path: data/pomona/StreetSweeping.fgb
+holidays: data/holidays/pomona.yaml
+trash: {kind: weekly, holiday_rule: next_day}   # Athens Services
+source:
+  local_path: data/pomona/StreetSweeping.geojson
+  build: scripts/build_la_county.py pomona
+  arcgis:
+    sweeping.geojson: https://services.arcgis.com/uhcc7qx0gSnzEgBx/arcgis/rest/services/Updated_Street_Sweeping_Routes_WFL1/FeatureServer/9
+    # Los Angeles County address centerlines (citykit.COUNTY_CENTERLINES), streets only.
+    centerlines.geojson:
+      url: https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/eGIS_Addressing_ROAD_LINES/FeatureServer/0
+      where: "(LCity_L='Pomona' OR LCity_R='Pomona') AND Type IN ('Minor','Primary','Secondary','Highway','Unknown')"
+  notes: |
+    Early, AM and PM routes; the hours are not published.
+    Rules: https://www.pomonaca.gov/government/departments/public-works/street-sweeping

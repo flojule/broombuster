@@ -1,0 +1,19 @@
+name: "Carson, CA"
+source_updated: "2025-11"
+center: {lat: 33.8361, lon: -118.2636}
+schema: prebuilt
+bbox: [33.793, -118.291, 33.892, -118.204]
+fgb_path: data/carson/StreetSweeping.fgb
+holidays: data/holidays/carson.yaml
+trash: {kind: weekly, holiday_rule: none}   # WM; its holidays are not published
+source:
+  local_path: data/carson/StreetSweeping.geojson
+  build: scripts/build_la_county.py carson
+  arcgis:
+    sweeping.geojson: https://services1.arcgis.com/D9ezssdp37tr9wbT/arcgis/rest/services/Street_Sweeping_Routes_2025/FeatureServer/48
+    # Los Angeles County address centerlines (citykit.COUNTY_CENTERLINES), streets only.
+    centerlines.geojson:
+      url: https://services.arcgis.com/RmCCgQtiZLDCtblq/arcgis/rest/services/eGIS_Addressing_ROAD_LINES/FeatureServer/0
+      where: "(LCity_L='Carson' OR LCity_R='Carson') AND Type IN ('Minor','Primary','Secondary','Highway','Unknown')"
+  notes: |
+    Start hour only.
