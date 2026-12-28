@@ -156,10 +156,32 @@ def dana_point(r):
     return dated(r["Day"], re.sub(r"(\d) ?30(?=[AP]M)", r"\1:30", str(r["Time"]).upper()))
 
 
-def riverside(z):
-    # Route "501A" is swept in the morning, "501P" in the afternoon.
-    time = {"A": "7:30AM-11:30AM", "P": "11:30AM-3:30PM"}.get(str(z["StreetSweepRoute"])[-1])
-    return dated(z["StreetSweepDay"], time)
+def riverside(lines, read):
+    """Routes with an odd number are swept in the 1st & 3rd weeks, even ones in the 2nd & 4th;
+    "206/7" is 207 on the odd side and 206 on the even side, "30911" the same day AM and PM."""
+
+    def of(z, odd):
+        route = str(z["StreetSweepRoute"])
+        first = odd if "/" in route else int(route[2] if route[:1].isdigit() else 0) % 2
+        half = ("P", "A")[odd] if route == "30911" else route[-1]
+        time = {"A": "7:30AM-11:30AM", "P": "11:30AM-3:30PM"}.get(half)
+        return dated(f"{'1st & 3rd' if first else '2nd & 4th'} {z['StreetSweepDay']}", time)
+
+    zones = read("zones")
+    odd, out = (zone_rows(lines, zones, lambda z, o=o: [of(z.iloc[0], o)]) for o in (True, False))
+    # Without house numbers (sides named by compass), both schedules count on both sides.
+    known = out.reindex(columns=["SIDE_EVEN"])["SIDE_EVEN"].isna()
+    cols = ["DAY_ODD", "DESC_ODD", "TIME_ODD"]
+    differ = (odd[cols].fillna("") != out[cols].fillna("")).any(axis=1)
+    out.loc[known, cols] = odd.loc[known, cols]
+    return pd.concat([out, odd[~known & differ]], ignore_index=True)
+
+
+def corona(z):
+    """Every 14 days from the first date given, past the last one (their rhythm has held)."""
+    end = datetime.date(citykit.sweep_years()[1], 12, 31)
+    days = pd.date_range(pd.to_datetime(z["Sweep1"], unit="ms").date(), end, freq="14D").date
+    return citykit.dates_code(days), f"Every other {day_words(z['DAY'])[0]}", None
 
 
 def moreno_valley(lines, read):
@@ -347,10 +369,9 @@ CITIES = {
         lambda z: entry(f"{z['WEEK']} {z['DAY']}", z["TIME"].replace("10-12 PM", "10AM-12PM"))
     ),
     "dana_point": drawn(dana_point, sided=True),
-    "riverside": zoned(riverside),
+    "riverside": riverside,
     "moreno_valley": moreno_valley,
-    # Every other week; the layer's dates have run out, so every week counts.
-    "corona": zoned(lambda z: entry(f"Every other {z['DAY']}")),
+    "corona": zoned(corona),
     "menifee": drawn(menifee),
     "eastvale": zoned(lambda z: dated(f"{z['Weeks']} {z['Day']}", z["Time"])),
     "san_jacinto": zoned(lambda z: entry(z["SCHEDULE"], "8AM-4PM")),

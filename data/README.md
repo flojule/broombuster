@@ -98,9 +98,9 @@ Street View validated ([validation](../docs/validation.md)): Oakland, San Franci
 | Rancho Santa Margarita | city posted streets (ArcGIS): weeks, day, hours | Orange County TIGER/Line EDGES | every line |
 | Brea | city zones (ArcGIS): weeks, day, hours | Orange County TIGER/Line EDGES | every zone |
 | Dana Point | city curb lines (ArcGIS): day, hours | Orange County TIGER/Line EDGES | every line; `ARTERIAL` without hours; no word on which are ticketed (assumed all) |
-| Riverside | city zones (ArcGIS): day; A / P routes read as the two windows of the city page | Riverside County TIGER/Line EDGES | every zone, every week (1st & 3rd or 2nd & 4th is not in the layer) |
+| Riverside | city zones (ArcGIS): day, route; weeks from the route number, as on the city's map (2015); hours from the city page | Riverside County TIGER/Line EDGES | every zone; holidays from the city's 2026 calendar |
 | Moreno Valley | city zones and calendar table (ArcGIS), dates to the end of 2027 | Riverside County TIGER/Line EDGES | every zone; hours not published |
-| Corona | city areas (ArcGIS), every other week | Riverside County TIGER/Line EDGES | every area, every week (the published dates ended in September 2026) |
+| Corona | city areas (ArcGIS), dates to February 2027, continued every 14 days | Riverside County TIGER/Line EDGES | every area; hours not published |
 | Menifee | city centerlines (ArcGIS): weeks, day; the city counts full weeks (read as Monday to Friday) | Riverside County TIGER/Line EDGES | every line with a day; hours not published |
 | Eastvale | city zones (ArcGIS): weeks, day, hours | Riverside County TIGER/Line EDGES | zones with a day |
 | San Jacinto | city zones (ArcGIS): weeks, day; hours from the city code | Riverside County TIGER/Line EDGES | every zone |
@@ -122,7 +122,7 @@ Street View validated ([validation](../docs/validation.md)): Oakland, San Franci
 
 Southern and Central California (`scripts/build_la_county.py`, `scripts/build_california.py`, shared code in `scripts/curbkit.py`):
 a curb line gives its schedule to the block side it runs along, a centerline or a zone to both sides; two days without a side count
-on both. Holidays and tickets come from search excerpts of the city pages. TIGER/Line: Census 2026, public domain.
+on both. Holidays and tickets come from search excerpts of the city pages (Riverside's holidays: its calendar). TIGER/Line: Census 2026, public domain.
 
 San Mateo County centerlines: County of San Mateo ISD GIS, which cannot vouch for their accuracy.
 

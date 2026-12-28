@@ -10,9 +10,9 @@ source:
   local_path: data/corona/StreetSweeping.geojson
   build: scripts/build_california.py corona
   arcgis:
-    zones.geojson: https://services3.arcgis.com/4pohxs3ZXJsQTQod/arcgis/rest/services/Street_Sweeping_Areas/FeatureServer/0
+    zones.geojson: https://gis.coronaca.gov/server/rest/services/PropertyInformation/Street_Sweeping_Dates/FeatureServer/4
   files:   # Riverside County streets (public domain)
     - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06065_edges.zip
   notes: |
-    Areas swept every other week; the dates in the layer ran out in September 2026: every week counts.
+    Areas swept every other week; the layer gives dates to February 2027, continued every 14 days.
     Rules: https://www.coronaca.gov/departments/maintenance-services

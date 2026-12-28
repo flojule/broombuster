@@ -896,3 +896,22 @@ def test_ontario_sign_direction_gives_the_side():
     assert sorted([out["DAY_EVEN"][0], out["DAY_ODD"][0]]) == ["ME", "TE"]
     east = resolve._side_parity(out.iloc[0], False).upper()
     assert (out[f"DAY_{east}"][0], out[f"TIME_{east}"][0]) == ("ME", "7AM–12PM")
+
+
+def test_riverside_weeks_follow_the_route_number_and_the_side():
+    """Odd routes 1st & 3rd weeks, even ones 2nd & 4th; "206/7" gives each side its own."""
+    ranges = {"L_F_ADD": 101, "L_T_ADD": 199, "R_F_ADD": 100, "R_T_ADD": 198}
+    lines = geopandas.GeoDataFrame(
+        [{"STREET_NAME": "A ST", **ranges, "IN_L": True, "IN_R": True}] * 3,
+        geometry=[LineString([(0, y), (100, y)]) for y in (0, 1000, 2000)],
+        crs=curbkit.UTM,
+    )
+    zones = geopandas.GeoDataFrame(
+        {"StreetSweepRoute": ["201A", "206/7", "30911"], "StreetSweepDay": ["Tuesday"] * 3},
+        geometry=[g.buffer(50) for g in lines.geometry],
+        crs=curbkit.UTM,
+    )
+    out = california.riverside(lines, lambda _: zones)
+    got = out[["DAY_ODD", "TIME_ODD", "DAY_EVEN", "TIME_EVEN"]].fillna("").values.tolist()
+    am, pm = "7:30AM–11:30AM", "11:30AM–3:30PM"
+    assert got == [["T13", am, "T13", am], ["T13", "", "T24", ""], ["T13", am, "T13", pm]]

@@ -14,5 +14,7 @@ source:
   files:   # Riverside County streets (public domain)
     - https://www2.census.gov/geo/tiger/TIGER2026/EDGES/tl_2026_06065_edges.zip
   notes: |
-    Zones with a weekday. Weeks (1st & 3rd or 2nd & 4th) are not in the layer: every week counts. A / P routes: 7:30-11:30 AM / 11:30 AM-3:30 PM (city page).
+    Zones with a weekday and a route number: odd routes 1st & 3rd weeks, even ones 2nd & 4th, as on the city's map
+    (https://riversideca.gov/publicworks/sites/riversideca.gov.publicworks/files/Street%20Sweeping%20Schedule.pdf).
+    A / P routes: 7:30-11:30 AM / 11:30 AM-3:30 PM (city page).
     Rules: https://riversideca.gov/publicworks/streets/street-sweeping/street-sweeping-calendar
