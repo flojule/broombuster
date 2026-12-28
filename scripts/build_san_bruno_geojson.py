@@ -12,13 +12,12 @@ streets, not just those posted for removal of cars, are swept twice per month". 
 sides share the schedule. "1st & 3rd Mon / 2nd & 4th Thu" becomes the dates of both.
 """
 
-import datetime
 import re
 from pathlib import Path
 
 import citykit
 import geopandas
-import pdf_city
+import pandas as pd
 
 from broombuster import normalize, schedule
 from broombuster.config import REPO_ROOT
@@ -37,15 +36,11 @@ def _words(text: str) -> str:
     )
 
 
-def _dates(codes, years=(2026, 2027)) -> str:
-    """DATES code of every day any of `codes` sweeps in `years`."""
-    day, end = datetime.date(years[0], 1, 1), datetime.date(years[-1], 12, 31)
-    out = []
-    while day <= end:
-        if any(schedule.sweeps_on(c, day) for c in codes):
-            out.append(day.isoformat())
-        day += datetime.timedelta(1)
-    return "DATES:" + ",".join(out)
+def _dates(codes) -> str:
+    """DATES code of every day any of `codes` sweeps in sweep_years."""
+    first, last = citykit.sweep_years()
+    days = pd.date_range(f"{first}-01-01", f"{last}-12-31").date
+    return citykit.dates_code(d for d in days if any(schedule.sweeps_on(c, d) for c in codes))
 
 
 def entry(days, hours, notes) -> tuple:
@@ -71,23 +66,21 @@ def entry(days, hours, notes) -> tuple:
 def build(routes: geopandas.GeoDataFrame, lines: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
     """Standard-schema rows: county blocks along a curb route."""
     curbs = routes[~routes["Notes"].fillna("").str.contains("island|lot", case=False)]
-    curbs = curbs[curbs.geometry.notna()].to_crs("EPSG:26910")
+    curbs = curbs[curbs.geometry.notna()].to_crs(citykit.UTM)
     zones = curbs.set_geometry(curbs.geometry.buffer(_BUFFER_M))
     out = citykit.zone_blocks(
         lines, zones, lambda r: entry(r["DayOfWeek"], r["TimeOfDay"], r["Notes"]), min_share=0.6
     )
-    out["STREET_NAME"] = out["STREET_NAME"].map(pdf_city.street_label)
+    out["STREET_NAME"] = out["STREET_NAME"].map(citykit.street_label)
     return out
 
 
 def main():
     data_dir = Path(REPO_ROOT) / "data" / "san_bruno"
     inputs = [data_dir / "routes.geojson", data_dir / "centerlines.geojson"]
-    if not all(p.exists() for p in inputs):
-        raise FileNotFoundError(f"inputs missing in {data_dir}; run rebuild_city_data.py san_bruno")
     routes = geopandas.read_file(inputs[0])
     lines = citykit.centerlines(inputs[1], "san_mateo")
-    pdf_city.write(build(routes, lines), data_dir / "StreetSweeping.geojson")
+    citykit.write(build(routes, lines), data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

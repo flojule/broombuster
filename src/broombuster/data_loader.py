@@ -1,6 +1,7 @@
 """City FlatGeobufs: load at runtime, build from raw input (schema: data/README.md)."""
 
 import os
+from pathlib import Path
 
 import geopandas
 import pandas as pd
@@ -56,6 +57,17 @@ def apply_corrections(gdf: geopandas.GeoDataFrame, path: str) -> geopandas.GeoDa
     return gdf
 
 
+def write_fgb(gdf, path: Path) -> None:
+    """Write beside the target, then rename, so a failed write keeps the old file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp.fgb")
+    try:
+        gdf.to_file(tmp, driver="FlatGeobuf")
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
 def build_city_fgb(city_key: str) -> geopandas.GeoDataFrame:
     """Normalize a city's raw input (`source.local_path`) and write its FGB.
 
@@ -88,13 +100,5 @@ def build_city_fgb(city_key: str) -> geopandas.GeoDataFrame:
     out = gdf[[c for c in SCHEMA_COLS if c in gdf.columns] + ["geometry"]]
     if out.crs and not out.crs.equals("EPSG:4326"):
         out = out.to_crs("EPSG:4326")
-    os.makedirs(os.path.dirname(fgb_path), exist_ok=True)
-    # Write beside the target, then rename, so a failed write keeps the old file.
-    tmp_path = os.path.splitext(fgb_path)[0] + ".tmp.fgb"
-    try:
-        out.to_file(tmp_path, driver="FlatGeobuf")
-        os.replace(tmp_path, fgb_path)
-    finally:
-        if os.path.exists(tmp_path):
-            os.remove(tmp_path)
+    write_fgb(out, Path(fgb_path))
     return out

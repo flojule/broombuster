@@ -15,7 +15,6 @@ from pathlib import Path
 
 import citykit
 import geopandas
-import pdf_city
 
 from broombuster import holidays
 from broombuster.config import REPO_ROOT
@@ -32,12 +31,9 @@ def entry(route, years, off) -> tuple[str, str]:
     leaf = citykit.code_from_text(route["Leaf_Rte"])
     if not (standard and leaf):
         raise ValueError(f"unreadable schedule in route {route['RouteName']}")
-    days = [
-        d
-        for y in years
-        for m in range(1, 13)
-        for d in citykit.month_dates(route["Leaf_Rte" if m in _LEAF_MONTHS else "StandardRt"], y, m)
-    ]
+    days = citykit.month_by_month(
+        lambda _, m: route["Leaf_Rte" if m in _LEAF_MONTHS else "StandardRt"], years
+    )
     return citykit.dates_code(days, off), f"{standard[1]}; Oct–Jan {leaf[1]}"
 
 
@@ -47,7 +43,7 @@ def rows(lines, zones, years, off) -> geopandas.GeoDataFrame:
     by_route = {r["RouteName"]: entry(r, years, off) for _, r in zones.iterrows()}
     entries = [by_route[r] for r in blocks["RouteName"]]
     out = blocks[["STREET_NAME", "L_F_ADD", "L_T_ADD", "R_F_ADD", "R_T_ADD", "geometry"]].copy()
-    out["STREET_NAME"] = out["STREET_NAME"].map(pdf_city.street_label)
+    out["STREET_NAME"] = out["STREET_NAME"].map(citykit.street_label)
     return citykit.set_sides(out, entries)
 
 
@@ -57,7 +53,7 @@ def main():
     zones = geopandas.read_file(data_dir / "zones.geojson")
     off = {d for d, h in holidays.for_city("napa").items() if "sweeping" in h["suspends"]}
     print(f"  {len(zones)} route areas, {len(lines)} swept segments")
-    pdf_city.write(
+    citykit.write(
         rows(lines, zones, citykit.sweep_years(), off), data_dir / "StreetSweeping.geojson"
     )
 

@@ -7,11 +7,11 @@ const ZONE_LAYERS  = ['zones-fill', 'zones-active', 'zones-band', 'zones-ward', 
 const HOVER_LAYERS = ['zones-fill', 'zones-line'];  // what the target reads
 const STREET_LINE_LAYERS = ['zones-line', 'zones-side-even', 'zones-side-odd'];
 
-// A color by feature-state `key` (color(u), default URGENCY[u][prop]); transparent until computed.
+// A color by feature-state `key` (color(u), default URGENCY[u][prop]); transparent without data or until computed.
 function _urgCase(prop, key = 'urgency', color = u => URGENCY[u][prop]) {
   return [
     'match', ['coalesce', ['feature-state', key], ''],
-    ...['today', 'tomorrow', 'safe', 'nodata', 'none'].flatMap(u => [u, color(u)]),
+    ...['today', 'tomorrow', 'safe', 'none'].flatMap(u => [u, color(u)]),
     'rgba(0,0,0,0)',
   ];
 }
@@ -218,12 +218,11 @@ function themePaint(kind) {
   const halo = dark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.95)';
   const [k, key] = kind.split(':');
   if (k === 'side') {  // red today, amber tomorrow, none without data, else the side's light color
-    const by = h => _urgCase('line', key, u => u === 'nodata' ? 'rgba(0,0,0,0)'
-      : isSoon(u) || u === 'none' ? lineColor(u) : bodyVar(`--side-${h}-light`));
+    const by = h => _urgCase('line', key, u => isSoon(u) || u === 'none' ? lineColor(u) : bodyVar(`--side-${h}-light`));
     return { 'line-color': _byHue(key, by) };
   }
   return {
-    line:   { 'line-color': _urgCase('line', key, u => u === 'nodata' ? 'rgba(0,0,0,0)' : lineColor(u)) },
+    line:   { 'line-color': _urgCase('line', key, lineColor) },
     casing: { 'line-color': ['match', ['coalesce', ['feature-state', 'urgency'], ''],  // dark under today and tomorrow, light under Clear
       'safe', dark ? 'rgba(0,0,0,0)' : 'rgba(255,255,255,0.95)', dark ? 'rgba(0,0,0,0.75)' : 'rgba(15,23,42,0.55)'] },
     ward:  { 'line-color': dark ? 'rgba(245,248,252,0.75)' : 'rgba(20,28,46,0.7)' },
@@ -531,7 +530,7 @@ function _verdictFor(v, now) {
   const none = v.none;
   const skip = sweepSkip(_tilesRegion, props.city);
   // No line to show is no sweeping, unless the data can't tell.
-  const verdict = es => !es.length || (none && !es.some(e => BroomUrgency.unknownReason(e.code, now))) ? 'none'
+  const verdict = es => !es.length || (none && !es.some(e => BroomUrgency.isUnknown(e.code, now))) ? 'none'
     : BroomUrgency.checkDaySweeping(es, now, skip);
   const u = { urgency: verdict(entries) };
   if (split) {

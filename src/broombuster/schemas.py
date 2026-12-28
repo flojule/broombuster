@@ -428,7 +428,7 @@ def _normalize_chicago(gdf: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
 
 
 def _normalize_prebuilt(gdf: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
-    """A GeoJSON built by scripts/build_<city>_geojson.py: missing standard columns added."""
+    """A GeoJSON built by scripts/build_*.py: missing standard columns added."""
     out = gdf.copy()
     for col in SCHEDULE_COLS:
         if col not in out.columns:
@@ -438,7 +438,7 @@ def _normalize_prebuilt(gdf: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
             out[col] = np.nan
     if "STREET_NAME" in out.columns:
         _add_key_and_display(out)
-    else:
+    else:  # an empty file has no columns
         out["STREET_KEY"] = out["STREET_DISPLAY"] = ""
     return out
 

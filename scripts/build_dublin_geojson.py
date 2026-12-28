@@ -12,7 +12,6 @@ from pathlib import Path
 
 import citykit
 import geopandas
-import pdf_city
 
 from broombuster.config import REPO_ROOT
 
@@ -24,7 +23,7 @@ def build(seg: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
         code, desc, time = citykit.side_entry(s["Frequency_"])
         if not code or s.geometry is None:
             continue
-        rec = {"geometry": s.geometry, "STREET_NAME": pdf_city.street_label(s["Street_Nam"])}
+        rec = {"geometry": s.geometry, "STREET_NAME": citykit.street_label(s["Street_Nam"])}
         for side in ("EVEN", "ODD"):
             rec[f"DAY_{side}"], rec[f"DESC_{side}"], rec[f"TIME_{side}"] = code, desc, time
         rows.append(rec)
@@ -35,7 +34,7 @@ def main():
     data_dir = Path(REPO_ROOT) / "data" / "dublin"
     seg = geopandas.read_file(data_dir / "segments.geojson")
     print(f"  {len(seg)} swept street lines")
-    pdf_city.write(build(seg), data_dir / "StreetSweeping.geojson")
+    citykit.write(build(seg), data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

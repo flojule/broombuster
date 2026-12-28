@@ -14,7 +14,6 @@ from pathlib import Path
 
 import citykit
 import geopandas
-import pdf_city
 
 from broombuster.config import REPO_ROOT
 
@@ -26,7 +25,7 @@ def main():
     blocks = citykit.zones_to_blocks(lines, routes[["RouteSchedule", "geometry"]])
     citykit.set_sides(blocks, blocks["RouteSchedule"].map(citykit.side_entry))
     print(f"  {len(routes)} routes, {len(blocks)} of {len(lines)} blocks in a route")
-    pdf_city.write(blocks.drop(columns=["RouteSchedule"]), data_dir / "StreetSweeping.geojson")
+    citykit.write(blocks.drop(columns=["RouteSchedule"]), data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

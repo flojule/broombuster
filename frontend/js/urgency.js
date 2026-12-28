@@ -105,11 +105,9 @@
     };
   }
 
-  // Weeks start on Sunday in US zones, else Monday (ISO).
-  function sundayFirst(tz) { return /^(America|US)\//.test(tz || '') || tz === 'Pacific/Honolulu'; }
-  function weekColumn(p, sunday) { var w = pyWeekday(p.y, p.m, p.d); return sunday ? (w + 1) % 7 : w; }
-  function weekStart(p, sunday) { return addDays(p, -weekColumn(p, sunday)); }
-  function weekdayOrder(sunday) { return sunday ? [6, 0, 1, 2, 3, 4, 5] : [0, 1, 2, 3, 4, 5, 6]; }
+  // Weeks start on Sunday.
+  function weekColumn(p) { return (pyWeekday(p.y, p.m, p.d) + 1) % 7; }
+  function weekStart(p) { return addDays(p, -weekColumn(p)); }
 
   // Sorted, valid days of a 'DATES:' code; null for any other code.
   function parseDatesCode(code) {
@@ -260,14 +258,14 @@
     return HALF_DAY[s.toUpperCase()] ? s.toUpperCase() : s;
   }
 
-  // Why the data can't say when a code sweeps: 'day' (none known), 'expired' (its dates ran out), else ''.
-  function unknownReason(code, now) {
-    if (typeof code !== 'string') return '';
+  // Whether the data can't say when a code sweeps: no day known, or its dates ran out.
+  function isUnknown(code, now) {
+    if (typeof code !== 'string') return false;
     var c = code.trim().toUpperCase();
-    if (UNDATED[c] === 1) return 'day';
+    if (UNDATED[c] === 1) return true;
     var r = codeRule(code);
-    if (!r) return c && !NO_SWEEP[c] && c !== COURTESY ? 'day' : '';
-    if (!r.dates || !r.dates.length) return '';
+    if (!r) return !!c && !NO_SWEEP[c] && c !== COURTESY;
+    if (!r.dates || !r.dates.length) return false;
     // The off-season is the longest gap across a new year (wrap-around included).
     var last = r.dates[r.dates.length - 1], first = r.dates[0], gap = diffDays(last, _nextOn(last, first));
     for (var i = 1; i < r.dates.length; i++) {
@@ -276,7 +274,7 @@
     }
     var k = dayKey(now.y, now.m, now.d);
     var end = gap < YEAR_ROUND_GAP ? last : addDays(_nextOn(last, first), -1);
-    return k > dayKey(end.y, end.m, end.d) ? 'expired' : '';
+    return k > dayKey(end.y, end.m, end.d);
   }
   // The first day after `after` with the month and day of `md`.
   function _nextOn(after, md) {
@@ -285,18 +283,13 @@
   }
   var YEAR_ROUND_GAP = 45;
 
-  // {y} of a seasonal date list's season when its last date is past, else null.
+  // Whether every entry is a seasonal date list whose last date is past.
   function seasonOver(entries, now) {
-    var last = null, k = dayKey(now.y, now.m, now.d);
-    for (var i = 0; i < entries.length; i++) {
-      if (unknownReason(entries[i].code, now)) return null;
-      var r = codeRule(entries[i].code);
-      if (!r || !r.dates) return null;
-      var d = r.dates[r.dates.length - 1];
-      if (!d || dayKey(d.y, d.m, d.d) >= k) return null;
-      if (!last || d.y > last.y) last = d;
-    }
-    return last && { y: last.y };
+    var k = dayKey(now.y, now.m, now.d);
+    return entries.length > 0 && entries.every(function (e) {
+      var r = codeRule(e.code), d = r && r.dates && r.dates[r.dates.length - 1];
+      return !!d && dayKey(d.y, d.m, d.d) < k && !isUnknown(e.code, now);
+    });
   }
 
   var LEAD_MIN = 6 * 60;  // a sweep starting this soon (even after midnight) is today's
@@ -313,7 +306,7 @@
     var tmr = addDays(now, 1), tomorrow = false, unknown = false;
     for (var i = 0; i < entries.length; i++) {
       var code = entries[i].code, t = entries[i].time || '', w = timeWindow(t);
-      if (unknownReason(code, now)) unknown = true;
+      if (isUnknown(code, now)) unknown = true;
       if (_sweptToday(entries[i], now, skip)) return 'today';
       if (sweepsOn(code, tmr.y, tmr.m, tmr.d, skip, t)) {
         if (minutesUntil(now, tmr, w ? w[0] : 0) <= LEAD_MIN) return 'today';
@@ -497,7 +490,7 @@
       return a.filter(Boolean).sort(function (x, y) { return start(x) - start(y); }).join(', ');
     }
     function side(label, ts) { return (label + ' ' + j(ts)).trim(); }
-    if (oneSide) return j(per.even.concat(per.odd));
+    if (oneSide) return j(per.even.concat(per.odd.filter(function (t) { return per.even.indexOf(t) < 0; })));
     if (!per.odd.length) return side(labels[0] + ' side', per.even);
     if (!per.even.length) return side(labels[1] + ' side', per.odd);
     if (per.even.join() === per.odd.join()) return j(per.even);
@@ -511,10 +504,8 @@
     entries: function (list) { return list.map(_ent); },
     dayKey: function (p) { return dayKey(p.y, p.m, p.d); },
     weekday: function (p) { return pyWeekday(p.y, p.m, p.d); },
-    sundayFirst: sundayFirst,
     weekColumn: weekColumn,
     weekStart: weekStart,
-    weekdayOrder: weekdayOrder,
     isoDay: isoDay,
     parseIso: parseIso,
     dayLabel: dayLabel,
@@ -528,7 +519,7 @@
     holidaySkip: holidaySkip,
     datesInRange: datesInRange,
     nowForTimeZone: nowForTimeZone,
-    unknownReason: unknownReason,
+    isUnknown: isUnknown,
     seasonOver: seasonOver,
     sweepDays: sweepDays,
     timeDisplay: timeDisplay,

@@ -10,7 +10,6 @@ import citykit
 import geopandas
 import numpy as np
 import pandas as pd
-import pdf_city
 import shapely
 
 from broombuster import normalize, schedule
@@ -198,7 +197,7 @@ def rows(lines, sides: dict) -> geopandas.GeoDataFrame:
                 row[f"DAY_{side}"], row[f"DESC_{side}"], row[f"TIME_{side}"] = e
             out.append(row)
     gdf = geopandas.GeoDataFrame(out, geometry="geometry", crs=UTM).to_crs("EPSG:4326")
-    gdf["STREET_NAME"] = gdf["STREET_NAME"].map(pdf_city.street_label)
+    gdf["STREET_NAME"] = gdf["STREET_NAME"].map(citykit.street_label)
     return gdf.drop(columns=["IN_L", "IN_R"])
 
 
@@ -243,4 +242,4 @@ def main(places: dict, blocks) -> None:
     lines = blocks(data_dir)
     out = places[city](lines, read)
     print(f"  {len(out)} rows on {len(lines)} blocks in {city}")
-    pdf_city.write(out, data_dir / "StreetSweeping.geojson")
+    citykit.write(out, data_dir / "StreetSweeping.geojson")

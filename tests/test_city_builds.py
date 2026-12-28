@@ -361,7 +361,7 @@ def test_oakland_layer_codes_become_grammar_codes_and_windows():
     ):
         r = _oakland(DAY_EVEN=raw, TIME_EVEN="M2")
         assert (code, desc) == (r.DAY_EVEN, r.DESC_EVEN), raw
-        assert schedule._rule(r.DAY_EVEN) is not None or raw == "missing"
+        assert schedule.rule(r.DAY_EVEN) is not None or raw == "missing"
     assert _oakland(DAY_EVEN="MWF", TIME_EVEN="M1").TIME_EVEN == "12AM–3AM"
 
 

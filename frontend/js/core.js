@@ -6,8 +6,7 @@ const URGENCY = {
               fill: 'rgba(245,159,0,0.40)',  band: '#e69500' },
   safe:     { color: 'var(--urg-safe)',     short: 'Clear', icon: 'check',
               fill: 'rgba(63,140,92,0.12)',  band: '#3f8c5c' },
-  nodata:   { color: 'var(--urg-nodata)',   short: 'No data', icon: 'help',
-              fill: 'rgba(0,0,0,0)', band: 'rgba(0,0,0,0)' },
+  nodata:   { color: 'var(--urg-nodata)',   short: 'No data', icon: 'help' },
   none:     { color: 'var(--muted)',       short: 'No sweeping',
               fill: 'rgba(120,130,150,0.10)', band: '#64748b' },
 };

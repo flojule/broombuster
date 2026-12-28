@@ -66,7 +66,7 @@ def client_key(ip: str) -> str:
 
 
 # -- Rate limits
-# (path prefix, requests per minute per client). /address and /geocode also call
+# (path prefix, requests per minute per client). /api/address and /api/geocode also call
 # third-party services, so they get less.
 LIMITS = (
     ("/api/address", 20),

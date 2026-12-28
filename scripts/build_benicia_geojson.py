@@ -16,7 +16,6 @@ from pathlib import Path
 import citykit
 import geopandas
 import pandas as pd
-import pdf_city
 
 from broombuster import normalize
 from broombuster.config import REPO_ROOT
@@ -28,7 +27,6 @@ _BROCHURE = {
 }
 _DOWNTOWN, _PRIORITY = "Every Monday and Friday Morning", "Every Thursday Night"
 _FIRST_ST = {normalize.street_name("FIRST ST"), normalize.street_name("1ST ST")}
-_UTM = "EPSG:26910"
 
 
 def entry(scheduled: str) -> tuple[str, str, str | None]:
@@ -43,8 +41,8 @@ def entry(scheduled: str) -> tuple[str, str, str | None]:
 
 def off_first_street(lines: geopandas.GeoDataFrame) -> pd.Series:
     """Lettered-street blocks numbered 100-199 that meet First Street."""
-    first = lines[lines["STREET_KEY"].isin(_FIRST_ST)].to_crs(_UTM).union_all()
-    near = lines.to_crs(_UTM).distance(first) < 5
+    first = lines[lines["STREET_KEY"].isin(_FIRST_ST)].to_crs(citykit.UTM).union_all()
+    near = lines.to_crs(citykit.UTM).distance(first) < 5
     lettered = lines["STREET_NAME"].str.match(r"[EW] [A-L] ST$")
     return near & lettered & citykit.in_range(lines, 100, 199)
 
@@ -65,7 +63,7 @@ def rows(lines: geopandas.GeoDataFrame, zones: geopandas.GeoDataFrame) -> geopan
     out = geopandas.GeoDataFrame(pd.concat(parts, ignore_index=True), crs="EPSG:4326")
     entries = [entry(s) for s in out["ScheduledD"]]
     out = out[["STREET_NAME", "L_F_ADD", "L_T_ADD", "R_F_ADD", "R_T_ADD", "geometry"]].copy()
-    out["STREET_NAME"] = out["STREET_NAME"].map(pdf_city.street_label)
+    out["STREET_NAME"] = out["STREET_NAME"].map(citykit.street_label)
     return citykit.set_sides(out, entries)
 
 
@@ -74,7 +72,7 @@ def main():
     lines = citykit.centerlines(data_dir / "centerlines.geojson", "solano")
     zones = geopandas.read_file(data_dir / "zones.geojson")
     print(f"  {len(zones)} areas, {len(lines)} blocks")
-    pdf_city.write(rows(lines, zones), data_dir / "StreetSweeping.geojson")
+    citykit.write(rows(lines, zones), data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

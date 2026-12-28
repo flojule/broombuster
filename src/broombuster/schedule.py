@@ -15,7 +15,7 @@ _HALF_DAY = {"AM": (0, 720), "PM": (720, 1440)}
 
 
 @functools.lru_cache(maxsize=4096)
-def _rule(code):
+def rule(code):
     """("dates", {date}) | ("weekly", {weekday}, {ordinal} | None) | None."""
     if not isinstance(code, str):
         return None
@@ -39,7 +39,7 @@ def _rule(code):
 
 def sweeps_on(code, day: datetime.date) -> bool:
     """urgency.js sweepsOn: does `code` sweep on `day` (holidays aside)?"""
-    r = _rule(code)
+    r = rule(code)
     if r is None:
         return False
     if r[0] == "dates":

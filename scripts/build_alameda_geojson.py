@@ -17,7 +17,6 @@ from pathlib import Path
 import citykit
 import geopandas
 import pandas as pd
-import pdf_city
 
 from broombuster import normalize
 from broombuster.config import REPO_ROOT
@@ -71,7 +70,7 @@ def _unranged(cand: geopandas.GeoDataFrame):
     parts = cand[[not any(r) for r in cand["_rng"]]]
     if parts.empty:
         return None
-    x0, y0, x1, y1 = parts.to_crs("EPSG:26910").total_bounds
+    x0, y0, x1, y1 = parts.to_crs(citykit.UTM).total_bounds
     if max(x1 - x0, y1 - y0) > _UNRANGED_SPREAD_M:
         return None
     return parts.geometry.union_all()
@@ -153,7 +152,7 @@ def join(schedule: pd.DataFrame, lines: geopandas.GeoDataFrame) -> geopandas.Geo
 def _record(name, geom, rng, entries) -> dict:
     rec = {
         "geometry": geom,
-        "STREET_NAME": pdf_city.street_label(name),
+        "STREET_NAME": citykit.street_label(name),
         "L_F_ADD": float(rng[0]) or None,
         "L_T_ADD": float(rng[1]) or None,
         "R_F_ADD": float(rng[2]) or None,
@@ -167,11 +166,9 @@ def _record(name, geom, rng, entries) -> dict:
 def main():
     data_dir = Path(REPO_ROOT) / "data" / "alameda"
     inputs = [data_dir / "schedule.geojson", data_dir / "centerlines.geojson"]
-    if not all(p.exists() for p in inputs):
-        raise FileNotFoundError(f"inputs missing in {data_dir}; run rebuild_city_data.py alameda")
     schedule, lines = (geopandas.read_file(p) for p in inputs)
     print(f"  {len(schedule)} blocks in the city's schedule")
-    pdf_city.write(join(schedule, lines), data_dir / "StreetSweeping.geojson")
+    citykit.write(join(schedule, lines), data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

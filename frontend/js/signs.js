@@ -71,22 +71,19 @@ function _ruleHTML({ color, mark, text, detail, said }) {
 // Escaped text with each time range kept on one line.
 const _keepTimes = html => html.replace(_RANGE, t => `<span class="sc-time">${t}</span>`);
 
-// A side's color as its curb on the map: red today, amber tomorrow, else light, by side.
-const curbColor = (u, hue) => isSoon(u) || u === 'none' || !hue ? `var(--line-${u})` : `var(--side-${hue}-light)`;
+// A side's color as its curb on the map: red today, amber tomorrow, none without data, else light, by side.
+const curbColor = (u, hue) => u === 'nodata' ? 'transparent' : isSoon(u) || u === 'none' || !hue ? `var(--line-${u})` : `var(--side-${hue}-light)`;
 
-// How long one can park on a side: {u, text}. "Clear until" only when every sweep's day is known.
+// How long one can park on a side: {u, text}.
 function sideVerdict({ entries, lines, rows }, now, skip) {
   const U = BroomUrgency, u = entries.length ? U.checkDaySweeping(entries, now, skip) : 'none';
   if (u === 'nodata') return { u, text: 'No data' };
   if (u === 'none' || !lines.length) return { u: 'none', text: u !== 'none' && U.seasonOver(entries, now) ? 'Season over' : 'No sweeping' };
-  if (u === 'today') {
-    const { state, at } = U.sweepDeadline(entries, now, skip);
-    return { u, text: state === 'running' ? 'Sweeping now' : !at ? 'Today'
-      : `${at !== 'midnight' && U.sweptLaterToday(entries, now, skip) ? 'Today' : 'Tonight'} ${at}` };
-  }
-  const w = clearUntilWords(...rows, now, skip, entries);
-  if (u === 'tomorrow') return { u, text: `Tomorrow${w?.at || ''}` };
-  return { u, text: w ? entries.some(e => U.unknownReason(e.code, now)) ? w.long.replace('Clear until', 'Sweeps') : w.long : 'Clear' };
+  if (u === 'safe') return { u, text: clearUntilWords(...rows, now, skip, entries)?.long || 'Clear' };
+  const { state, at } = U.sweepDeadline(entries, now, skip);
+  if (state === 'running') return { u, text: 'Sweeping now' };
+  const tonight = at === 'midnight' || (u === 'today' && at && !U.sweptLaterToday(entries, now, skip));
+  return { u, text: [tonight ? 'Tonight' : URGENCY[u].short, at].filter(Boolean).join(' ') };
 }
 
 // A side's row: its curb's color, its name, the verdict; opened, its posted schedule under it.
@@ -121,8 +118,7 @@ function clearUntilWords(even, odd, now, skip, entries) {
   if (at === ' midnight') day = BroomUrgency.addDays(day, -1);
   const far = BroomUrgency.diffDays(now, day) >= 7;
   const wd = far ? BroomUrgency.dayLabel(day) : BroomUrgency.WEEKDAYS[BroomUrgency.weekday(day)];
-  const short = far ? monthDay(day) : wd;
-  return { short: `Clear until ${short}`, long: `Clear until ${wd}${at}`, at };
+  return { short: `Clear until ${far ? monthDay(day) : wd}`, long: `Clear until ${wd}${at}` };
 }
 
 // A rule's glyph (i-<kind>).

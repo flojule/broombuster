@@ -69,8 +69,7 @@ def street_rows(lines, segs, entries):
 
 def alternate_months(words, odd: bool, time=None):
     """entry of a weekday swept in the odd (or even) months only."""
-    days = [d for y in citykit.sweep_years() for m in range(1, 13) if m % 2 == odd
-            for d in citykit.month_dates(words, y, m)]  # fmt: skip
+    days = citykit.month_by_month(lambda _, m: words if m % 2 == odd else None)
     _, desc, t = entry(words, time)
     return citykit.dates_code(days), f"{desc}, {'odd' if odd else 'even'} months", t
 
@@ -181,8 +180,7 @@ def menifee(r):
         return NOT_SWEPT
     after = datetime.timedelta(["Mon", "Tue", "Wed", "Thu", "Fri"].index(*day_words(r["SS_Days"])))
     mondays = re.sub(r"[A-Z][a-z]+day", "Monday", r["SS_Days"])
-    days = [d + after for y in citykit.sweep_years() for m in range(1, 13)
-            for d in citykit.month_dates(mondays, y, m)]  # fmt: skip
+    days = [d + after for d in citykit.month_by_month(lambda *_: mondays)]
     return citykit.dates_code(days), f"{entry(r['SS_Days'])[1]}, full weeks", None
 
 

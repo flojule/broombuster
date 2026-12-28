@@ -1,8 +1,7 @@
 // ── Toasts ────────────────────────────────────────────────────────────────────
 const _toastContainer = document.getElementById('toast-container');
-// opts: ms, or {ms, retry, action: {label, run}, sticky}; with Retry or sticky it stays until closed.
+// opts: {ms, retry, action: {label, run}, sticky}; with Retry or sticky it stays until closed.
 function showToast(msg, isError = false, opts = {}) {
-  if (typeof opts === 'number') opts = { ms: opts };
   if ([..._toastContainer.children].some(t => t.dataset.msg === msg)) return;
   const el = document.createElement('div');
   el.className = 'toast' + (isError ? ' error' : '') + (opts.retry || opts.action || opts.sticky ? ' has-btn' : '')
@@ -273,7 +272,7 @@ function streetNear(m) {
   return queryNear(map.project(c), r, HOVER_LAYERS).length > 0;
 }
 
-// A line feature's segment nearest screen point c: {d (px), dir (screen), geo ([east, south]), at}; null for a zone.
+// A line feature's segment nearest screen point c: {d (px), geo ([east, south]), at}; null for a zone.
 function nearestSegment(f, c) {
   const g = f.geometry;
   const parts = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
@@ -286,7 +285,7 @@ function nearestSegment(f, c) {
       const d = Math.hypot(a.x + t * dx - c.x, a.y + t * dy - c.y);
       const [p0, p1] = [part[i], part[i + 1]];
       const geo = [(p1[0] - p0[0]) * Math.cos(p0[1] * Math.PI / 180), p0[1] - p1[1]];
-      if (!best || d < best.d) best = { d, dir: [dx, dy], geo, at: { x: a.x + t * dx, y: a.y + t * dy } };
+      if (!best || d < best.d) best = { d, geo, at: { x: a.x + t * dx, y: a.y + t * dy } };
     }
   }
   return best;

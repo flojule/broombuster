@@ -18,14 +18,12 @@ from pathlib import Path
 import citykit
 import geopandas
 import pandas as pd
-import pdf_city
 
 from broombuster import holidays, normalize
 from broombuster.config import REPO_ROOT
 
 _SEASON = 2026  # FallSweep_Nov/Dec/Jan cover Nov 2026 - Jan 2027 (layer edited 2026-11-01)
 _ROUTE_M = 10.0  # a block within this distance of a commercial route line is on the route
-_UTM = "EPSG:26910"
 
 
 def _month_words(zone, year: int, month: int) -> str:
@@ -40,12 +38,7 @@ def _month_words(zone, year: int, month: int) -> str:
 
 def residential_entry(zone, years, off) -> tuple[str, str]:
     """(code, desc) of a residential area."""
-    days = [
-        d
-        for y in years
-        for m in range(1, 13)
-        for d in citykit.month_dates(_month_words(zone, y, m), y, m)
-    ]
+    days = citykit.month_by_month(lambda y, m: _month_words(zone, y, m), years)
     regular = citykit.code_from_text(zone["Regular_Schedule"])
     fall = citykit.code_from_text(zone["Base_Fall_Schedule"])
     if not (regular and fall):
@@ -56,7 +49,7 @@ def residential_entry(zone, years, off) -> tuple[str, str]:
 def rows(lines, zones, routes, years, off) -> geopandas.GeoDataFrame:
     """Standard-schema rows: blocks on a commercial route, then blocks in a residential area."""
     lines = lines.assign(_id=range(len(lines)))
-    buf = routes.to_crs(_UTM)
+    buf = routes.to_crs(citykit.UTM)
     buf["geometry"] = buf.buffer(_ROUTE_M)
     buf = buf.dissolve("Routes").reset_index()[["Routes", "geometry"]].to_crs("EPSG:4326")
     com = citykit.zones_to_blocks(lines, buf, min_share=0.6)
@@ -66,7 +59,7 @@ def rows(lines, zones, routes, years, off) -> geopandas.GeoDataFrame:
     entries += [by_zone[o] for o in res["OBJECTID"]]
     out = geopandas.GeoDataFrame(pd.concat([com, res], ignore_index=True), crs="EPSG:4326")
     out = out[["STREET_NAME", "L_F_ADD", "L_T_ADD", "R_F_ADD", "R_T_ADD", "geometry"]]
-    out["STREET_NAME"] = out["STREET_NAME"].map(pdf_city.street_label)
+    out["STREET_NAME"] = out["STREET_NAME"].map(citykit.street_label)
     return citykit.set_sides(out, entries)
 
 
@@ -78,7 +71,7 @@ def main():
     off = {d for d, h in holidays.for_city("fairfield").items() if "sweeping" in h["suspends"]}
     print(f"  {len(zones)} residential areas, {len(routes)} commercial route lines")
     out = rows(lines, zones, routes, citykit.sweep_years(), off)
-    pdf_city.write(out, data_dir / "StreetSweeping.geojson")
+    citykit.write(out, data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

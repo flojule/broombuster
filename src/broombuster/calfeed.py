@@ -229,33 +229,21 @@ def sweeps(
                     where += f", {spot.labels[side == 'odd']} side"
                 w = schedule.time_window(time)
                 uid = f"sweep-{car['id']}-{day:%Y%m%d}-{side}-{w[0] if w else 'day'}@broombuster"
+                end = None
                 if w:
-                    end_day = day + datetime.timedelta(days=1) if w[1] <= w[0] else day
-                    yield Sweep(
-                        uid,
-                        car["id"],
-                        name,
-                        day,
-                        _at(day, w[0], tz),
-                        _at(end_day, w[1], tz),
-                        TIMED_ALARMS,
-                        where,
-                        normalize.time_display(time),
-                        spot.address,
-                    )
-                else:
-                    yield Sweep(
-                        uid,
-                        car["id"],
-                        name,
-                        day,
-                        _at(day, 0, tz),
-                        None,
-                        DAY_ALARMS,
-                        where,
-                        "",
-                        spot.address,
-                    )
+                    end = _at(day + datetime.timedelta(days=w[1] <= w[0]), w[1], tz)
+                yield Sweep(
+                    uid,
+                    car["id"],
+                    name,
+                    day,
+                    _at(day, w[0] if w else 0, tz),
+                    end,
+                    TIMED_ALARMS if w else DAY_ALARMS,
+                    where,
+                    normalize.time_display(time) if w else "",
+                    spot.address,
+                )
 
 
 class Pickup(NamedTuple):
@@ -274,13 +262,12 @@ def pickups(
     prefs: dict,
     now: datetime.datetime,
     *,
-    lookups: int = TRASH_LOOKUPS,
     city_of: Callable[[float, float], str] = _city_guess,
 ):
     """The trash pickups at an account's homes, by day, in each home's city clock.
-    `city_of` gives a home's city. At most `lookups` uncached ReCollect lookups; other
+    `city_of` gives a home's city. At most TRASH_LOOKUPS uncached ReCollect lookups; other
     homes use cached answers."""
-    homes = prefs.get("homes") or []
+    homes, lookups = prefs.get("homes") or [], TRASH_LOOKUPS
     for i, home in enumerate(homes):
         region = region_for_point(home["lat"], home["lon"])
         if region is None:

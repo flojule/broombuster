@@ -16,13 +16,10 @@ from pathlib import Path
 
 import citykit
 import geopandas
-import pdf_city
 import yaml
 from shapely.geometry import Point
 
 from broombuster.config import REPO_ROOT
-
-_UTM = "EPSG:26910"
 
 
 def _divider(lines, name):
@@ -58,7 +55,7 @@ def _rank(where: str) -> int:
 def build(table: dict, lines: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
     """Standard-schema rows: each block of a listed street with its zone's schedule."""
     lines = lines.reset_index(drop=True)
-    utm = lines.to_crs(_UTM)
+    utm = lines.to_crs(citykit.UTM)
     dividers = {k: _divider(utm, k) for k in ("SOLANO", "MARIN", "SANPABLO")}
     rows = sorted(table["streets"], key=lambda r: _rank(r[2]))
     out = []
@@ -83,7 +80,7 @@ def build(table: dict, lines: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
             rec[f"DAY_{par}"], rec[f"DESC_{par}"], rec[f"TIME_{par}"] = entry
         out.append(rec)
     gdf = geopandas.GeoDataFrame(out, geometry="geometry", crs="EPSG:4326")
-    gdf["STREET_NAME"] = gdf["STREET_NAME"].map(pdf_city.street_label)
+    gdf["STREET_NAME"] = gdf["STREET_NAME"].map(citykit.street_label)
     return gdf
 
 
@@ -93,7 +90,7 @@ def main():
     lines = citykit.centerlines(data_dir / "centerlines.geojson", "alameda")
     out = build(table, lines)
     print(f"  {len(table['streets'])} zone rows, {len(out)} of {len(lines)} blocks swept")
-    pdf_city.write(out, data_dir / "StreetSweeping.geojson")
+    citykit.write(out, data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

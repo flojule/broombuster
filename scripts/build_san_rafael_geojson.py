@@ -16,7 +16,6 @@ from pathlib import Path
 
 import citykit
 import geopandas
-import pdf_city
 
 from broombuster import normalize
 from broombuster.config import REPO_ROOT
@@ -56,7 +55,7 @@ def main():
     zones = geopandas.read_file(data_dir / "zones.geojson")
     lines = streets(geopandas.read_file(data_dir / "streets.geojson"))
     print(f"  {len(zones)} zones, {len(lines)} swept blocks")
-    pdf_city.write(join(zones, lines), data_dir / "StreetSweeping.geojson")
+    citykit.write(join(zones, lines), data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

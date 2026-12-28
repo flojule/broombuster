@@ -11,8 +11,8 @@ Public Works (DPW). This means your street is swept twice a month."
 import io
 import re
 
+import citykit
 import mvrs
-import pdf_city
 import requests
 
 DPW_PDF = "https://www.townofcortemadera.org/DocumentCenter/View/4722"
@@ -45,7 +45,7 @@ def dpw_rows(lines) -> list[tuple[str, str]]:
 def main():
     resp = requests.get(DPW_PDF, timeout=60, headers={"User-Agent": "Mozilla/5.0"})
     resp.raise_for_status()
-    dpw = dpw_rows(pdf_city.pdf_lines([io.BytesIO(resp.content)]))
+    dpw = dpw_rows(citykit.pdf_lines([io.BytesIO(resp.content)]))
     if len(dpw) < 50:
         raise SystemExit(f"{DPW_PDF}: {len(dpw)} streets; has the schedule changed?")
     mvrs.build("corte_madera", "Corte Madera", EVERY, dpw)

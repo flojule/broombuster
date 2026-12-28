@@ -21,7 +21,6 @@ from pathlib import Path
 
 import citykit
 import geopandas
-import pdf_city
 
 from broombuster import normalize
 from broombuster.config import REPO_ROOT
@@ -68,12 +67,10 @@ def main():
     paths = [
         _DIR / f for f in ("Street-Sweeping-List.pdf", "routes.geojson", "tl_2026_06013_edges.zip")
     ]
-    if not all(p.exists() for p in paths):
-        raise FileNotFoundError(f"inputs missing in {_DIR}; run rebuild_city_data.py oakley")
-    by_name = schedules(pdf_city.pdf_lines(paths[:1]))
+    by_name = schedules(citykit.pdf_lines(paths[:1]))
     print(f"  {len(by_name)} streets in the city's list")
     out = build(by_name, geopandas.read_file(paths[1]), citykit.centerlines(paths[2], "tiger"))
-    pdf_city.write(out, _DIR / "StreetSweeping.geojson")
+    citykit.write(out, _DIR / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

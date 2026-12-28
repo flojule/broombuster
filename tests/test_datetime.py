@@ -328,6 +328,7 @@ VERDICT_CASES = [
     ([("WE", "9AM-11AM")], now(WED, 12, 0), "safe", "Clear until Wed Oct 21 9AM"),
     ([("THE", "9AM-11AM")], now(WED, 7, 0), "tomorrow", "Tomorrow 9AM"),
     ([("THE", "12AM-3AM")], now(WED, 20, 0), "today", "Tonight midnight"),
+    ([("THE", "12AM-3AM")], now(WED, 15, 0), "tomorrow", "Tonight midnight"),
     ([("WE", "")], now(WED, 7, 0), "today", "Today"),
     ([], now(WED), "none", "No sweeping"),
     ([("BOGUS", "9AM-11AM")], now(WED), "nodata", "No data"),
@@ -339,7 +340,8 @@ require(dir + '/urgency.js');
 const src = f => fs.readFileSync(`${dir}/${f}`, 'utf8');
 const fn = (f, name) => src(f).match(new RegExp(`^function ${name}\\([\\s\\S]*?^}`, 'm'))[0];
 const monthDay = src('core.js').match(/^const monthDay = .*$/m)[0];
-const verdict = new Function([monthDay, fn('signs.js', 'clearUntilWords'),
+const urgency = src('core.js').match(/^const URGENCY = [\s\S]*?^};$/m)[0];
+const verdict = new Function([monthDay, urgency, fn('signs.js', 'clearUntilWords'),
   fn('signs.js', 'sideVerdict'), 'return sideVerdict;'].join('\n'))();
 const cases = JSON.parse(fs.readFileSync(0, 'utf8'));
 process.stdout.write(JSON.stringify(cases.map(([rows, at]) => {
@@ -488,7 +490,7 @@ def test_day_label_and_iso_day():
 
 def test_frontend_uses_region_clock():
     """Browser-local calendar fields would put a Bay Area car on Chicago's day."""
-    allowed = {("core.js", "_isNight"), ("urgency.js", "d.get")}  # unknown-zone fallback
+    allowed = {("urgency.js", "d.get")}  # unknown-zone fallback
     pat = re.compile(
         r"\.(getDate|getDay|getHours|getMinutes|getMonth|getFullYear|"
         r"toDateString|toLocaleDateString|toLocaleTimeString|toLocaleString)\("
@@ -633,6 +635,8 @@ def test_format_dates_by_month_across_years():
 def test_calendar_day_text_for_a_known_side_has_no_side_label():
     items = [{"side": "even", "time": "9AM-11AM"}]
     assert js(("dayText", [items, ["West", "East"], True])) == ["9AM–11AM"]
+    both = [{"side": s, "time": "9AM-11AM"} for s in ("even", "odd")]
+    assert js(("dayText", [both, None, True])) == ["9AM–11AM"]
 
 
 @needs_node
@@ -650,7 +654,7 @@ def test_a_year_round_date_list_runs_out_but_a_season_ends():
         ("checkDaySweeping", [seasonal, winter, None]),
         ("seasonOver", [seasonal, winter]),
     )
-    assert got == ["nodata", None, "safe", {"y": 2026}]
+    assert got == ["nodata", False, "safe", True]
 
 
 @needs_node
@@ -660,11 +664,11 @@ def test_date_lists_across_a_new_year():
     span = ",".join(f"{2026 + (m < 7)}-{m:02d}-14" for m in (*range(7, 13), *range(1, 7)))
     winter = "2026-11-14,2026-12-14,2027-01-14,2027-02-14,2027-03-14"
     got = js(
-        ("unknownReason", ["DATES:" + span, {"y": 2027, "m": 7, "d": 20, "min": 600}]),
-        ("unknownReason", ["DATES:" + winter, {"y": 2027, "m": 7, "d": 20, "min": 600}]),
-        ("unknownReason", ["DATES:" + winter, {"y": 2027, "m": 11, "d": 15, "min": 600}]),
+        ("isUnknown", ["DATES:" + span, {"y": 2027, "m": 7, "d": 20, "min": 600}]),
+        ("isUnknown", ["DATES:" + winter, {"y": 2027, "m": 7, "d": 20, "min": 600}]),
+        ("isUnknown", ["DATES:" + winter, {"y": 2027, "m": 11, "d": 15, "min": 600}]),
     )
-    assert got == ["expired", "", "expired"]
+    assert got == [True, False, True]
 
 
 @needs_node
@@ -681,28 +685,10 @@ def test_a_sweep_after_midnight_is_tonight_not_today():
     assert got == ["today", False, True]
 
 
-def test_week_starts_on_sunday_in_us_regions():
-    """The calendar's weeks start on Sunday in a US region's zone, Monday elsewhere (ISO)."""
-    wed = {"y": 2026, "m": 11, "d": 25}
-    sun = {"y": 2026, "m": 11, "d": 29}
-    got = js(
-        ("sundayFirst", ["America/Los_Angeles"]),
-        ("sundayFirst", ["Europe/Paris"]),
-        ("weekStart", [wed, True]),
-        ("weekStart", [wed, False]),
-        ("weekColumn", [sun, True]),
-        ("weekColumn", [sun, False]),
-        ("weekdayOrder", [True]),
-    )
-    assert got == [
-        True,
-        False,
-        {"y": 2026, "m": 11, "d": 22},
-        {"y": 2026, "m": 11, "d": 23},
-        0,
-        6,
-        [6, 0, 1, 2, 3, 4, 5],
-    ]
+def test_week_starts_on_sunday():
+    wed, sun = {"y": 2026, "m": 11, "d": 25}, {"y": 2026, "m": 11, "d": 29}
+    got = js(("weekStart", [wed]), ("weekColumn", [sun]), ("weekColumn", [wed]))
+    assert got == [{"y": 2026, "m": 11, "d": 22}, 0, 3]
 
 
 def test_region_clock_read_once_a_minute_stays_exact():

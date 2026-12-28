@@ -15,7 +15,6 @@ from pathlib import Path
 
 import citykit
 import geopandas
-import pdf_city
 import requests
 
 from broombuster.config import REPO_ROOT
@@ -76,7 +75,7 @@ def street_parts(listed: str) -> tuple[list[str], str]:
         names = [f"{m[1]} East", f"{m[1]} West"]
     else:
         names = [listed]
-    labels = [pdf_city.street_label(n.replace(".", " ")).split() for n in names]
+    labels = [citykit.street_label(n.replace(".", " ")).split() for n in names]
     labels = [" ".join([*t[:-1], _TYPES.get(t[-1], t[-1])]) for t in labels]
     return [_ALIASES.get(n, n) for n in labels], note
 
@@ -113,4 +112,4 @@ def build(city_key: str, town: str, every: dict[str, str], extra=()) -> None:
         raise SystemExit(f"{PAGE}: {len(listed)} streets for {town}; has the page changed?")
     lines = citykit.centerlines(data_dir / "centerlines.geojson", "marin")
     entries = [*listed, *every.items(), *extra]
-    pdf_city.write(join(entries, lines), data_dir / "StreetSweeping.geojson")
+    citykit.write(join(entries, lines), data_dir / "StreetSweeping.geojson")

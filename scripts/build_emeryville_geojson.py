@@ -15,13 +15,11 @@ from pathlib import Path
 
 import citykit
 import geopandas
-import pdf_city
 
 from broombuster.config import REPO_ROOT
 
 # The layer's TimeOfDay domain: 8pm-5am, 8am-noon.
 _TIME = {1: ("8PM-5AM", ""), 2: ("8AM-12PM", "")}
-_UTM = "EPSG:26910"
 _CURB_M = 2.5  # a route line farther than this from the centerline is one side's
 
 
@@ -39,8 +37,8 @@ def _side(block, route) -> str | None:
 
 def join(routes: geopandas.GeoDataFrame, lines: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
     """Standard-schema rows: each county block with the route lines running along it."""
-    routes = routes[routes["DayOfWeek"].notna() & routes["DayOfMonth"].notna()].to_crs(_UTM)
-    blocks = lines.to_crs(_UTM).reset_index(drop=True)
+    routes = routes[routes["DayOfWeek"].notna() & routes["DayOfMonth"].notna()].to_crs(citykit.UTM)
+    blocks = lines.to_crs(citykit.UTM).reset_index(drop=True)
     by_block = {}  # block index: [(side or None, schedule words, time)]
     for i, r in citykit.blocks_along(blocks, routes):
         route = routes.loc[r]
@@ -65,8 +63,8 @@ def join(routes: geopandas.GeoDataFrame, lines: geopandas.GeoDataFrame) -> geopa
                 entry = code, desc + more, time
                 rec[f"DAY_{par}"], rec[f"DESC_{par}"], rec[f"TIME_{par}"] = entry
         rows.append(rec)
-    out = geopandas.GeoDataFrame(rows, geometry="geometry", crs=_UTM).to_crs("EPSG:4326")
-    out["STREET_NAME"] = out["STREET_NAME"].map(pdf_city.street_label)
+    out = geopandas.GeoDataFrame(rows, geometry="geometry", crs=citykit.UTM).to_crs("EPSG:4326")
+    out["STREET_NAME"] = out["STREET_NAME"].map(citykit.street_label)
     return out
 
 
@@ -76,7 +74,7 @@ def main():
     routes = geopandas.read_file(data_dir / "routes.geojson")
     out = join(routes, lines)
     print(f"  {len(routes)} route lines, {len(out)} of {len(lines)} blocks swept")
-    pdf_city.write(out, data_dir / "StreetSweeping.geojson")
+    citykit.write(out, data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":

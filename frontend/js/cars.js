@@ -21,7 +21,7 @@ function _confirmSide(car, sched) {
   showToast('Which side?', false, { ms: 8000, action: { label: 'Pick', run: () => cars.includes(car) && openItem(car.id) } });
 }
 
-// Rules at a car (permit area, meter, ...): id -> [{theme, label, rule, asof, city}],
+// Rules at a car (permit area, meter, ...): id -> [{theme, label, rule, warn}],
 // refetched when it moves and after RULES_TTL_MS. Returns whether new rules arrived.
 const placeRules = {};
 const _rulesAt = {};  // id -> "lat,lon@fetch time slot" the rules are for
@@ -276,12 +276,12 @@ function schedNow(sched) { return regionNow(sched?.region || _region, undefined,
 function carSide(car) {
   return carSchedules[car.id] && (car.side === 'even' || car.side === 'odd') ? car.side : null;
 }
-// The car's side's schedule entries (both sides' while it is not picked).
-function _sweepEntries(car) {
-  const sched = carSchedules[car.id], side = carSide(car);
-  return BroomUrgency.entries(side === 'even' ? sched.schedule_even : side === 'odd' ? sched.schedule_odd
-    : [...sched.schedule_even, ...sched.schedule_odd]);
+// The car's schedule rows [even, odd]: a picked side leaves the other empty.
+function carRows(car) {
+  const { schedule_even: even, schedule_odd: odd } = carSchedules[car.id], side = carSide(car);
+  return [side === 'odd' ? [] : even, side === 'even' ? [] : odd];
 }
+const _sweepEntries = car => BroomUrgency.entries(carRows(car).flat());
 // The car's verdict on the live clock: 'today', 'tomorrow', 'nodata', 'safe'; null while loading.
 function sweepUrgency(car) {
   const sched = carSchedules[car.id];
@@ -312,9 +312,7 @@ function deadlineText(car) {
 function clearUntilText(car) {
   const sched = carSchedules[car.id];
   if (!sched || sched.covered === false) return null;
-  const side = carSide(car);
-  return clearUntilWords(side === 'odd' ? [] : sched.schedule_even, side === 'even' ? [] : sched.schedule_odd,
-                         schedNow(sched), schedSkip(sched), _sweepEntries(car));
+  return clearUntilWords(...carRows(car), schedNow(sched), schedSkip(sched), _sweepEntries(car));
 }
 
 // The verdict's words for the car's row (short) and page (long).
@@ -328,7 +326,7 @@ function carWords(car) {
 function _otherSideUnknown(car) {
   const sched = carSchedules[car.id], now = schedNow(sched);
   if (carSide(car) || !sched || sched.covered === false) return false;
-  return [sched.schedule_even, sched.schedule_odd].some(r => BroomUrgency.entries(r).some(e => BroomUrgency.unknownReason(e.code, now)));
+  return _sweepEntries(car).some(e => BroomUrgency.isUnknown(e.code, now));
 }
 
 // Verdict: icon + short words shown, long words for screen readers (U1).

@@ -14,7 +14,6 @@ from pathlib import Path
 
 import citykit
 import geopandas
-import pdf_city
 
 from broombuster import normalize
 from broombuster.config import REPO_ROOT
@@ -34,7 +33,7 @@ def entry(schedule) -> tuple:
 def build(routes: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
     """Standard-schema rows, one per scheduled route line."""
     out = geopandas.GeoDataFrame(
-        {"STREET_NAME": routes["Street_Name"].fillna("").map(pdf_city.street_label)},
+        {"STREET_NAME": routes["Street_Name"].fillna("").map(citykit.street_label)},
         geometry=routes.geometry,
         crs=routes.crs,
     )
@@ -45,9 +44,7 @@ def build(routes: geopandas.GeoDataFrame) -> geopandas.GeoDataFrame:
 def main():
     data_dir = Path(REPO_ROOT) / "data" / "san_mateo_county"
     src = data_dir / "routes.geojson"
-    if not src.exists():
-        raise FileNotFoundError(f"{src} missing; run rebuild_city_data.py san_mateo_county")
-    pdf_city.write(
+    citykit.write(
         build(geopandas.read_file(src).to_crs("EPSG:4326")), data_dir / "StreetSweeping.geojson"
     )
 

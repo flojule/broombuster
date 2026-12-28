@@ -17,7 +17,6 @@ from pathlib import Path
 
 import citykit
 import geopandas
-import pdf_city
 
 from broombuster.config import REPO_ROOT
 
@@ -42,7 +41,7 @@ def build(lines, zones, commercial, posted) -> geopandas.GeoDataFrame:
         entry[i] = citykit.side_entry(schedule_words(commercial.loc[r, "SWEEPING_SCHEDULE"]))
     out = lines.loc[sorted(entry)].copy()
     citykit.set_sides(out, [entry[i] for i in out.index])
-    out["STREET_NAME"] = out["STREET_NAME"].map(pdf_city.street_label)
+    out["STREET_NAME"] = out["STREET_NAME"].map(citykit.street_label)
     return out
 
 
@@ -54,7 +53,7 @@ def main():
     )
     out = build(lines, zones, commercial, posted)
     print(f"  {len(out)} of {len(lines)} blocks swept")
-    pdf_city.write(out, data_dir / "StreetSweeping.geojson")
+    citykit.write(out, data_dir / "StreetSweeping.geojson")
 
 
 if __name__ == "__main__":
